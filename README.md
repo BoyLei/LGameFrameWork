@@ -1,5 +1,7 @@
 # LGameFramework
 
+AI 协作从 [AGENTS.md](AGENTS.md) 开始；多人协作的目录、代码和资源约定见 [工程规范 v0.1（讨论草案）](Docs/Standards/ProjectConventions.md)。C# 规则见 [CSharpStyle.md](Docs/Standards/CSharpStyle.md)，编辑器格式设置见 [.editorconfig](.editorconfig)。当前目标先做单机版本，网络、热更新与美术细则保留为 TODO。
+
 Unity 2022.3 游戏框架第一版，资源模块基于 Addressables 1.21.21。
 现有工程记录为 **2022.3.62f3c1（中国版）**；目标 API 为用户指定的 2022.3.62f1。
 没有改写 ProjectVersion.txt。请优先使用现有工程对应的编辑器打开。

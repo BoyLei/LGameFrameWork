@@ -1,0 +1,47 @@
+# AI 协作入口
+
+本文件适用于整个仓库。开始任务前阅读本文、[工程规范草案](Docs/Standards/ProjectConventions.md)，[C# 代码规范](Docs/Standards/CSharpStyle.md)，以及所修改模块的现有文档。默认使用中文沟通和编写说明。
+
+## 项目目标与当前范围
+
+- 目标：多人协作开发的中重度 MMO 手游；当前先完成单机玩法与工程基础。
+- 战斗使用 C#。未来网络方向为 TCP 状态同步；网络、服务器接入、HybridCLR 热更新及美术细则均为 TODO，未经任务要求不实现。
+- 当前资源管理使用 Addressables。它与是否启用热更新是两回事，不因暂缓热更新而替换资源系统。
+- 规范处于 v0.1 讨论阶段。本文中的操作边界立即用于 AI 协作；详细命名、模块划分等提案以任务中用户的确认和最终文档更新为准。不要将草案提案描述为团队已批准决策。
+
+## 先核实事实
+
+- 版本以 `ProjectSettings/ProjectVersion.txt`、`Packages/manifest.json` 和包锁为准，禁止为满足旧文档而自动改版本。
+- 当前编辑器记录为 `2022.3.62f3c1`。旧文档另有 `2022.3.62f1` 目标描述，尚待统一。
+- 不假定 HybridCLR、网络、场景管理、对象池或完整启动流程已经接入。
+- 资源模块从 `README.md`、`Docs/ResourceSystem/` 和实际实现了解；历史验证记录不等于本次运行结果。
+
+## 修改位置与依赖
+
+- `Assets/LGameFramework/Runtime`：与游戏业务无关的通用能力。
+- `Assets/Game/Runtime/Features/<Feature>`：具体玩法与业务；启动装配在 `Bootstrap`。
+- `Assets/Game/Content`：游戏使用的资源；`Assets/Scenes`、`Assets/Settings` 沿用现有位置。
+- Editor 工具、示例、测试分别放入相应目录与程序集；Runtime 不依赖 UnityEditor。
+- 依赖方向：Game / Samples → Framework.Runtime → Addressables；Framework.Runtime 不依赖 Game。
+- 不批量搬迁目录、重命名序列化类型、拆分程序集或引入新依赖来顺便“规范化”。先说明迁移影响，按当前任务范围执行。
+
+## Unity 与资源安全
+
+- 移动和重命名 Unity 资产必须同时保留对应 `.meta` 和 GUID；不手改场景、Prefab 或资源中的 GUID 来绕过引用问题。
+- 新增 `Assets` 下的文件和文件夹需有对应 `.meta`；不要提交 Library、Temp、Logs、UserSettings 或 IDE 生成产物。
+- 保留 Visible Meta Files 与 Force Text 设置。不要覆盖已有的、与本任务无关的工作区修改。
+- 业务通过 `IResourceService` 获取动态资源，不直接调用 Addressables 或 `Resources.Load`。后端和专用编辑器工具允许使用 Addressables。
+- 资源 API 与释放在 Unity 主线程执行。每次成功加载都要明确句柄所有者及释放时机；页面/关卡可使用 `ResourceScope`。
+- 异步加载结束后将句柄交给 `scope.Own`，以处理作用域先关闭的情况。不要假定现有 API 支持取消、进度、场景加载或缓存。
+- `InstantiateAsync` 返回的实例通过句柄释放；不要另行 `Destroy` / `Addressables.Release`。手动克隆已加载 Prefab 时，加载句柄必须存活到全部克隆销毁后。
+
+## 工作与交付
+
+1. 检查工作区状态，阅读实际文件后说明修改范围；不依据推测声称代码存在或功能通过。
+2. 新代码与实质修改区域遵循 CSharpStyle.md 和 .editorconfig；不顺带格式化旧代码或第三方代码。
+3. 行为变更验证对应生命周期、失败路径及必要回归；文档变更只做相应静态检查。
+4. 可运行 `python3 Tools/validate_framework.py` 检查现有静态契约；此脚本不是 Unity 编译或通用架构分析器。架构批准变更后同步更新检查。
+5. 资源生命周期可在 Unity EditMode 运行 `ResourceServiceTests`；`Tools/test_resource_lifecycle.py` 使用替身验证，不能替代 Unity、Bundle 或 Player 验收。
+6. 交付说明修改文件、验证结果、未验证内容和遗留 TODO；涉及约定变化时同步文档，避免出现多个相互冲突的规则来源。
+
+用户当前明确指令优先于仓库规范。发现规范冲突时指出具体条款与影响，不擅自扩大任务。
