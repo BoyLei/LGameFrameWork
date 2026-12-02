@@ -1,5 +1,15 @@
-# Project-owned C# only. Do not reformat vendor or Unity template sources.
+# Project-owned C#, tool scripts and Markdown. Do not reformat vendor or Unity template sources.
 root = true
+
+[*.md]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+
+[Tools/**.{py,sh,ps1,command,bat,md}]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
 
 [{Assets/Game,Assets/LGameFramework}/**/*.cs]
 charset = utf-8

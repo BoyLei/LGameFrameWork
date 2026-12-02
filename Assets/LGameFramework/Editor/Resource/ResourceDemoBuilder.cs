@@ -10,10 +10,10 @@ namespace LGameFramework.Editor
         [MenuItem("LGameFramework/Resources/Create Demo Addressable")]
         public static void CreateDemoAddressable()
         {
-            const string folder = "Assets/Game/Content/Prefabs";
+            const string folder = "Assets/LGameFramework/Samples/ResourceDemo/Prefabs";
             const string path = folder + "/AddressableDemoCube.prefab";
             if (!AssetDatabase.IsValidFolder(folder))
-                AssetDatabase.CreateFolder("Assets/Game/Content", "Prefabs");
+                AssetDatabase.CreateFolder("Assets/LGameFramework/Samples/ResourceDemo", "Prefabs");
             if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
             {
                 var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);

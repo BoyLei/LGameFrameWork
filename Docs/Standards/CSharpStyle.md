@@ -2,11 +2,25 @@
 
 2026-11-29 起用于新代码和实质修改的代码。已有代码按任务逐步统一，不进行全仓格式化，也不为风格修改序列化字段或类型。
 
+全局规范维护于 [BoyLei/agent-standards](https://github.com/BoyLei/agent-standards)，通用 C# 基线见其中的 `standards/CSharp.md`。本文保留本项目的具体约定；项目明确规范优先于全局默认。更新通用规则时，同步维护全局规范正文并重新运行其 `tools/install.py`，不要手改生成的全局 `AGENTS.md`。
+
+本工程的日常同步入口为 `python3 Tools/sync_agent_standards.py`，用途、远程／本地仓库地址、安装目标与恢复方式见 [工具说明](../../Tools/AgentStandards.md)。编写可重复使用的工具时，同时遵循全局仓库的 `standards/ToolScripts.md`（工具脚本规范）。
+
 ## 来源与适配
 
 以 [.NET runtime C# Coding Style](https://github.com/dotnet/runtime/blob/main/docs/coding-guidelines/coding-style.md) 的通用风格为基础，结合 [Unity 官方风格指南入口](https://activation.unity3d.com/resources/c-sharp-style-guide-unity-6) 的 Unity 场景，形成以下项目规则。本文是项目的实际依据，不将外部文档整份作为强制要求，也不声称逐条采用 Unity 6 指南。
 
 主要差异：保留现有私有字段 `camelCase`，不采用 runtime 的 `_camelCase`、`s_` 字段前缀。语法和 API 以工程 Unity 2022.3 的实际支持范围为准；不直接照搬现代 .NET 或 Unity 6 示例。编译器能力参考 [Unity 2022.3 文档](https://docs.unity3d.com/2022.3/Documentation/Manual/CSharpCompiler.html)。
+
+## 设计与抽象约束
+
+- 从满足当前需求的最小实现开始。不为假设的未来需求预建扩展点、配置项、通用框架或抽象层。
+- 默认使用具体类型。只有存在明确的替换、依赖隔离、外部契约或测试边界需求时才引入接口；不为每个类配套接口，也不因“以后可能替换”而增加接口。
+- 参数只传入完成操作实际需要的数据或依赖。只需要一个值时，不传入整个配置、上下文或服务容器；也不把本来属于同一概念的对象机械拆成大量参数。
+- 不为减少参数数量而创建只有一次用途、没有独立含义的参数对象。多个值具有共同业务含义、约束或生命周期时，再考虑封装。
+- 分层、包装和方法提取应能说明当前收益，例如隔离外部依赖、集中业务规则、消除真实重复或降低理解成本。仅转发调用、改名或增加跳转且没有明确收益时，不增加这一层。
+- 先确认重复代码是否表达同一规则，再决定是否复用。不要仅因代码形状相似，就将不同业务或生命周期的逻辑合并。
+- 失败处理遵循实际契约。对外部输入和可能失效的 Unity 对象做必要检查；内部约定被破坏时，不用静默返回、默认值或空实现掩盖问题。
 
 ## 命名
 

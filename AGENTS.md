@@ -1,13 +1,13 @@
 # AI 协作入口
 
-本文件适用于整个仓库。开始任务前阅读本文、[工程规范草案](Docs/Standards/ProjectConventions.md)，[C# 代码规范](Docs/Standards/CSharpStyle.md)，以及所修改模块的现有文档。默认使用中文沟通和编写说明。
+本文件适用于整个仓库。开始任务前阅读本文、[工程规范草案](Docs/Standards/ProjectConventions.md)，[C# 代码规范](Docs/Standards/CSharpStyle.md)、[资源目录规范](Docs/Standards/ResourceStructure.md)，以及所修改模块的现有文档。默认使用中文沟通和编写说明。
 
 ## 项目目标与当前范围
 
 - 目标：多人协作开发的中重度 MMO 手游；当前先完成单机玩法与工程基础。
 - 战斗使用 C#。未来网络方向为 TCP 状态同步；网络、服务器接入、HybridCLR 热更新及美术细则均为 TODO，未经任务要求不实现。
 - 当前资源管理使用 Addressables。它与是否启用热更新是两回事，不因暂缓热更新而替换资源系统。
-- 规范处于 v0.1 讨论阶段。本文中的操作边界立即用于 AI 协作；详细命名、模块划分等提案以任务中用户的确认和最终文档更新为准。不要将草案提案描述为团队已批准决策。
+- CSharpStyle.md 与 ResourceStructure.md 已落地 v0.1；工程总览中的其他建议仍待讨论。本文操作边界用于 AI 协作，不将 TODO 或未确认提案描述为已批准决策。
 
 ## 先核实事实
 
@@ -20,7 +20,8 @@
 
 - `Assets/LGameFramework/Runtime`：与游戏业务无关的通用能力。
 - `Assets/Game/Runtime/Features/<Feature>`：具体玩法与业务；启动装配在 `Bootstrap`。
-- `Assets/Game/Content`：游戏使用的资源；`Assets/Scenes`、`Assets/Settings` 沿用现有位置。
+- 新资源遵循 `Docs/Standards/ResourceStructure.md`：Content/Common 为跨模块共享，Content/Modules/<Module> 为模块专属，Content/Worlds 为地图内容；场景文件统一放 Assets/Scenes。旧的 Content 根级类型目录已调整为三个入口，示例 Prefab 位于框架 Samples/ResourceDemo/Prefabs。
+- 模块默认按共同生命周期分包；Common 不等于常驻。场景内特效/动画/Prefab 等细则仍为 TODO，不擅自补齐。
 - Editor 工具、示例、测试分别放入相应目录与程序集；Runtime 不依赖 UnityEditor。
 - 依赖方向：Game / Samples → Framework.Runtime → Addressables；Framework.Runtime 不依赖 Game。
 - 不批量搬迁目录、重命名序列化类型、拆分程序集或引入新依赖来顺便“规范化”。先说明迁移影响，按当前任务范围执行。
@@ -39,6 +40,7 @@
 
 1. 检查工作区状态，阅读实际文件后说明修改范围；不依据推测声称代码存在或功能通过。
 2. 新代码与实质修改区域遵循 CSharpStyle.md 和 .editorconfig；不顺带格式化旧代码或第三方代码。
+   新增或修改的工具脚本与 Markdown 文档（含 AGENTS.md）统一使用 UTF-8（无 BOM）、LF 换行，并保留文件末尾换行。交付前检查实际文件字节，不仅依赖编辑器显示。
 3. 行为变更验证对应生命周期、失败路径及必要回归；文档变更只做相应静态检查。
 4. 可运行 `python3 Tools/validate_framework.py` 检查现有静态契约；此脚本不是 Unity 编译或通用架构分析器。架构批准变更后同步更新检查。
 5. 资源生命周期可在 Unity EditMode 运行 `ResourceServiceTests`；`Tools/test_resource_lifecycle.py` 使用替身验证，不能替代 Unity、Bundle 或 Player 验收。

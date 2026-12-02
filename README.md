@@ -1,12 +1,14 @@
 # LGameFramework
 
-AI 协作从 [AGENTS.md](AGENTS.md) 开始；多人协作的目录、代码和资源约定见 [工程规范 v0.1（讨论草案）](Docs/Standards/ProjectConventions.md)。C# 规则见 [CSharpStyle.md](Docs/Standards/CSharpStyle.md)，编辑器格式设置见 [.editorconfig](.editorconfig)。当前目标先做单机版本，网络、热更新与美术细则保留为 TODO。
+AI 协作从 [AGENTS.md](AGENTS.md) 开始；多人协作的目录、代码和资源约定见 [工程规范 v0.1（讨论草案）](Docs/Standards/ProjectConventions.md)。C# 规则见 [CSharpStyle.md](Docs/Standards/CSharpStyle.md)，编辑器格式设置见 [.editorconfig](.editorconfig)，新增资源归属与分包方向见 [资源目录规范](Docs/Standards/ResourceStructure.md)。当前目标先做单机版本，网络、热更新与美术细则保留为 TODO。
 
 Unity 2022.3 游戏框架第一版，资源模块基于 Addressables 1.21.21。
 现有工程记录为 **2022.3.62f3c1（中国版）**；目标 API 为用户指定的 2022.3.62f1。
 没有改写 ProjectVersion.txt。请优先使用现有工程对应的编辑器打开。
 
 ## 目录
+
+下方为现有布局；资源根目录已按 [资源目录规范](Docs/Standards/ResourceStructure.md) 调整，具体模块/地图有内容时再创建。
 
 ```text
 Assets/
@@ -21,7 +23,10 @@ Assets/
 │   ├── Runtime/Bootstrap/      # AppMain，装配框架服务
 │   ├── Runtime/Features/       # 以后按 Login、Battle 等业务功能扩展
 │   ├── Editor/                 # 游戏专属编辑器工具，Unity 默认 Editor 编译边界
-│   └── Content/                # Prefabs、UI、Audio、Configs
+│   └── Content/
+│       ├── Common/             # 跨模块共享资源
+│       ├── Modules/            # 模块专属资源
+│       └── Worlds/             # 地图共享与区块内容
 ├── ThirdParty/                 # 外部插件及许可证
 ├── Scenes/                     # 保留现有场景
 └── Settings/                   # 保留现有 URP 设置
@@ -36,7 +41,7 @@ UI、网络、流程、对象池等模块未来按职责加入 Runtime，第一�
 ## 本地快速体验
 
 1. 拉取本分支，等待 Unity Package Manager 导入 Addressables 及 Scriptable Build Pipeline。
-2. 菜单 **LGameFramework → Resources → Create Demo Addressable** 创建 cube Prefab、默认 Addressables Settings 和 `demo/cube` 地址。重复执行保留已有 Prefab/地址设置。
+2. 菜单 **LGameFramework → Resources → Create Demo Addressable** 在 `Assets/LGameFramework/Samples/ResourceDemo/Prefabs` 创建 cube Prefab、默认 Addressables Settings 和 `demo/cube` 地址。重复执行保留已有 Prefab/地址设置。
 3. 打开 SampleScene，新建空物体，挂载 `ResourceDemo`，进入 Play Mode，应出现一个 Cube；销毁示例物体后，实例应被释放。
 4. 首次在 Groups 窗口使用 **Use Asset Database** 模式验证编辑器逻辑。验证真实 Bundle 时执行 **Build → New Build → Default Build Script**，再切换 **Use Existing Build**；Player 构建也需要有效的 Addressables 内容构建。
 5. 在 Test Runner 的 **EditMode** 中运行 `ResourceServiceTests`。
