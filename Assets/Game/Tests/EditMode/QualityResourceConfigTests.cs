@@ -18,6 +18,7 @@ namespace LGame.Game.Tests
         {
             ResourceConfiguration configuration = ResConfig.Get(level);
 
+            Assert.That(ResConfig.Get(level), Is.SameAs(configuration));
             Assert.That(configuration.PrefabIdleSeconds, Is.GreaterThanOrEqualTo(0));
             Assert.That(configuration.AssetIdleSeconds, Is.GreaterThanOrEqualTo(0));
             Assert.That(configuration.DefaultPoolInstanceIdleSeconds, Is.GreaterThanOrEqualTo(0));

@@ -37,6 +37,7 @@ Assets/
     Runtime/Bootstrap/        应用入口、服务装配与退出
     Runtime/Features/         业务功能，随需求增加 Battle、角色等目录
     Editor/                   游戏编辑器工具
+    Config/                   策划生成的 JSON 配置，按功能组织
     Content/
       Common/                 跨模块共享资源
       Modules/<Module>/       模块资源，内部按类型分类
@@ -89,6 +90,7 @@ Tools/                        仓库检查、构建辅助脚本
 - 调用方在退出时取消未交付请求，归还已交付资源。owner 只检查未交付请求对应的 Unity 对象是否仍存活。
 - 资源服务确认全部克隆实际销毁后按缓存规则释放 Prefab 引用。旧示例和对应测试沿用其 `ResourceScope` 及实例句柄约定。
 - 资源与池参数由 Game 层按全局品质选择。配置和生成用法见 [资源配置](../ResourceSystem/resource-config.md)。
+- 策划生成的游戏配置统一存放在 `Assets/Game/Config`。启动期需要的全局配置可以从源 JSON 生成静态 C# 配置，供启动代码直接读取。
 - 场景加载接口由后续场景模块设计。
 - 建议地址使用稳定的小写语义路径，例如 `characters/hero`、`ui/login/panel`。地址不等于物理路径，不依赖随手拼接文件名。
 - Label 表示批次或分类；Group 根据生命周期、共享依赖和构建需要划分，不强制一目录一 Group、一资产一包。

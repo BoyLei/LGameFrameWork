@@ -1,6 +1,8 @@
 # 全局品质与资源配置
 
-策划编辑 [Config/ResourceQuality.json](../../Config/ResourceQuality.json)。生成工具 [generate_resource_config.py](../../Tools/generate_resource_config.py) 从数据生成 Game 层的 `ResConfig.cs`，由 `AppMain` 在启动时读取。这两个文件均随源码提交。仓库来源为 [BoyLei/LGameFrameWork](https://github.com/BoyLei/LGameFrameWork)。
+策划 JSON 统一放在 `Assets/Game/Config`。技能等业务配置可以按功能建子目录，配套的 C# 类型描述各自的数据结构。
+
+资源品质是启动配置。策划编辑 [ResourceQuality.json](../../Assets/Game/Config/ResourceQuality.json)，已有工具 [generate_resource_config.py](../../Tools/generate_resource_config.py) 根据这份 JSON 生成 Game 层的 `ResConfig.cs`。每档只创建一份只读配置，`AppMain` 启动时直接按档位取得。源 JSON 和生成文件都随源码提交。仓库来源为 [BoyLei/LGameFrameWork](https://github.com/BoyLei/LGameFrameWork)。
 
 ## 从仓库根目录生成
 

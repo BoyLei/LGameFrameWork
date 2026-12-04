@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""从策划 JSON 生成资源配置；默认路径相对脚本所属仓库，可用参数覆盖。
+"""从 Assets/Game/Config/ResourceQuality.json 生成启动资源配置。
 
 仓库：https://github.com/BoyLei/LGameFrameWork
 用法：python3 Tools/generate_resource_config.py [--input PATH] [--output PATH] [--check]
+默认输入、输出相对脚本所属仓库，可用参数覆盖。
 依赖 Python 3.8+ 标准库，不联网，不改 Unity 设置。恢复及维护见 Docs/ResourceSystem/resource-config.md。
 """
 
@@ -14,7 +15,7 @@ from pathlib import Path
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_INPUT = ROOT / "Config" / "ResourceQuality.json"
+DEFAULT_INPUT = ROOT / "Assets" / "Game" / "Config" / "ResourceQuality.json"
 DEFAULT_OUTPUT = ROOT / "Assets" / "Game" / "Runtime" / "Settings" / "ResConfig.cs"
 LEVELS = ("Low", "Medium", "High")
 PROFILE_FIELDS = {
@@ -110,7 +111,7 @@ def generate(data):
             arguments[level].append(f"new ResourceConfiguration.Pool({address_literal}, {capacity}, {prewarm}, {ttl})")
 
     lines = [
-        "// 由 Tools/generate_resource_config.py 根据 Config/ResourceQuality.json 生成。",
+        "// 由 Tools/generate_resource_config.py 生成，默认源为 Assets/Game/Config/ResourceQuality.json。",
         "// 来源 https://github.com/BoyLei/LGameFrameWork",
         "using System;",
         "using AddressableResources;",
@@ -120,19 +121,25 @@ def generate(data):
         "    /// <summary>按品质档位提供启动所需的资源及对象池参数。</summary>",
         "    public static class ResConfig",
         "    {",
-        "        /// <summary>读取指定档位的资源配置，非法档位会被拒绝。</summary>",
+    ]
+    for level in LEVELS:
+        lines.extend([
+            f"        private static readonly ResourceConfiguration {level.lower()} = new ResourceConfiguration(",
+            ",\n".join(f"            {argument}" for argument in arguments[level]) + ");",
+            "",
+        ])
+    lines.extend([
+        "        /// <summary>返回指定档位共享的只读资源配置，非法档位会被拒绝。</summary>",
         "        public static ResourceConfiguration Get(GameQualityLevel level)",
         "        {",
         "            switch (level)",
         "            {",
-    ]
+    ])
     for level in LEVELS:
         lines.extend([
             f"                case GameQualityLevel.{level}:",
-            "                    return new ResourceConfiguration(",
-            ",\n".join(f"                        {argument}" for argument in arguments[level]),
+            f"                    return {level.lower()};",
         ])
-        lines[-1] += ");"
     lines.extend([
         "                default:",
         "                    throw new ArgumentOutOfRangeException(nameof(level));",
