@@ -1,0 +1,28 @@
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
+
+namespace AddressableResources
+{
+    /// <summary>持有 Prefab 的加载句柄和已登记且尚未确认销毁的实例数。</summary>
+    internal sealed class PrefabEntry : IResourceReference
+    {
+        internal string Key { get; }
+        internal AsyncOperationHandle Handle { get; }
+        internal int RefCount { get; set; }
+        internal double IdleSince { get; set; }
+
+        internal PrefabEntry(string key, AsyncOperationHandle handle, double idleSince)
+        {
+            Key = key;
+            Handle = handle;
+            IdleSince = idleSince;
+        }
+
+        int IResourceReference.RefCount => RefCount;
+
+        void IResourceReference.Release()
+        {
+            Addressables.Release(Handle);
+        }
+    }
+}

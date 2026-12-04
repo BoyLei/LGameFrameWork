@@ -1,0 +1,1 @@
+{"name":"AddressableResources.Runtime","rootNamespace":"AddressableResources","references":["Unity.Addressables","Unity.ResourceManager"]}

@@ -53,6 +53,9 @@ using UnityEngine;
 
 namespace LGame.Game.Battle
 {
+    /// <summary>
+    /// 控制生命条对象的显示状态。
+    /// </summary>
     public sealed class HealthView : MonoBehaviour
     {
         [SerializeField] private Transform healthBar;
@@ -91,7 +94,9 @@ namespace LGame.Game.Battle
 - 不使用 Wait / Result 阻塞主线程；Unity 对象操作和现有资源服务调用在主线程执行。
 - 等待期间对象可能退出，完成后检查生命周期，必要时回收结果。取消与所有权依各模块实际契约处理，不假设 API 已支持取消。
 - 不静默吞掉异常，不在多层重复记录同一个异常；在能处理的边界恢复或记录并反馈。
-- 公共 API 的 XML 注释说明用途及必要的线程、所有权、失败语义；普通注释说明原因，默认中文。
+- 类声明前必须写明该类的功能与职责，使用中文 XML 文档注释（`/// <summary>`），不要仅重复类名。
+- 重要方法声明前应说明方法用途，以及必要的参数约束、线程、所有权、失败语义或副作用；公共 API 需要说明这些契约时使用 XML 文档注释。名称与实现足以直观表达含义、且没有额外契约的方法可以省略注释。
+- 修改类或方法后，必须检查并同步更新受影响的注释，使其与当前功能、行为和契约一致；不保留过期说明。普通注释说明原因，默认中文。
 
 ## 自动化与执行边界
 
