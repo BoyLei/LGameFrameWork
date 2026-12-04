@@ -21,7 +21,8 @@ namespace AddressableResources
         private readonly Queue<PrewarmRequest> prewarmRequests = new Queue<PrewarmRequest>();
         private readonly Dictionary<UObject, List<AssetEntry>> assetDeliveries = new Dictionary<UObject, List<AssetEntry>>(ObjectReferenceComparer.Instance);
 
-        private ObjectPoolManager poolManager;
+        private readonly ObjectPoolManager poolManager;
+        private ResourceConfiguration.Pool[] startupPrewarms;
         private Transform poolRoot;
         private Transform staging;
         private LinkedListNode<IResourceReference> entryCursor;
@@ -40,7 +41,7 @@ namespace AddressableResources
 
         private void ReportException(Exception exception)
         {
-            Debug.LogException(exception, this);
+            Debug.LogException(exception);
         }
 
         private void EnsureRunning()
@@ -276,7 +277,7 @@ namespace AddressableResources
         {
             // 每个已就绪的预热请求每帧最多创建一个实例。
             int count = prewarmRequests.Count;
-            for (int index = 0; index < count; index++)
+            for (int index = 0; index < count && prewarmRequests.Count != 0; index++)
             {
                 PrewarmRequest prewarm = prewarmRequests.Dequeue();
                 Request request = prewarm.Request;
@@ -419,15 +420,74 @@ namespace AddressableResources
             }
         }
 
-        private void Tick()
+        /// <summary>由应用在 Unity 主线程每帧调用，推进预热、销毁确认和资源回收。</summary>
+        public void Tick()
         {
-            AdvancePrewarms();
-            poolManager.ProcessCleanup(Math.Max(1, DestroyBudget));
-            ScanInstances();
-            EvictIdleEntries();
-            if (isStopping && runtime.LiveInstanceCount == 0 && entries.Count == 0)
+            if (IsShutdownComplete)
             {
+                return;
+            }
+
+            if (startupPrewarms != null)
+            {
+                ResourceConfiguration.Pool[] pending = startupPrewarms;
+                startupPrewarms = null;
+                foreach (ResourceConfiguration.Pool pool in pending)
+                {
+                    ScheduleStartupPrewarm(pool.Address, pool.PrewarmCount);
+                }
+            }
+
+            AdvancePrewarms();
+            poolManager.ProcessCleanup(DestroyBudget);
+            ScanInstances(ScanBudget);
+            EvictIdleEntries(EntryBudget);
+            CompleteShutdownIfDrained();
+        }
+
+        /// <summary>宿主已失去帧驱动时提交剩余销毁，仅释放已确认安全的资源引用。</summary>
+        public void FinishWithoutFrameDriver()
+        {
+            Shutdown();
+            if (IsShutdownComplete)
+            {
+                return;
+            }
+
+            AdvancePrewarms();
+            poolManager.ProcessCleanup(int.MaxValue);
+            ScanInstances(int.MaxValue);
+            EvictIdleEntries(int.MaxValue);
+            CompleteShutdownIfDrained();
+            if (!IsShutdownComplete)
+            {
+                // 宿主可能仍存活，但已没有入口继续驱动。释放节点不代表子实例已确认销毁。
+                DestroyOwnedRoots();
+                Debug.LogError("ResourceManager shutdown interrupted: instances or loads remain pending. Pending handles were retained for safety.");
+            }
+        }
+
+        private void CompleteShutdownIfDrained()
+        {
+            if (isStopping && !IsShutdownComplete && runtime.LiveInstanceCount == 0 && entries.Count == 0)
+            {
+                DestroyOwnedRoots();
                 IsShutdownComplete = true;
+            }
+        }
+
+        private void DestroyOwnedRoots()
+        {
+            if (poolRoot != null)
+            {
+                SubmitDestroy(poolRoot.gameObject);
+                poolRoot = null;
+            }
+
+            if (staging != null)
+            {
+                SubmitDestroy(staging.gameObject);
+                staging = null;
             }
         }
 
@@ -457,9 +517,9 @@ namespace AddressableResources
             return null;
         }
 
-        private void ScanInstances()
+        private void ScanInstances(int budget)
         {
-            int scanCount = Math.Min(runtime.LiveInstanceCount, Math.Max(1, ScanBudget));
+            int scanCount = Math.Min(runtime.LiveInstanceCount, budget);
             for (int index = 0; index < scanCount; index++)
             {
                 InstanceRecord record = runtime.GetNextInstanceRecord();
@@ -476,9 +536,9 @@ namespace AddressableResources
             }
         }
 
-        private void EvictIdleEntries()
+        private void EvictIdleEntries(int budget)
         {
-            int checkCount = Math.Min(entries.Count, Math.Max(1, EntryBudget));
+            int checkCount = Math.Min(entries.Count, budget);
             for (int index = 0; index < checkCount; index++)
             {
                 if (entryCursor == null)

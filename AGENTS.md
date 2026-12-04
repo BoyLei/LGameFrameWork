@@ -31,10 +31,10 @@
 - 移动和重命名 Unity 资产必须同时保留对应 `.meta` 和 GUID；不手改场景、Prefab 或资源中的 GUID 来绕过引用问题。
 - 新增 `Assets` 下的文件和文件夹需有对应 `.meta`；不要提交 Library、Temp、Logs、UserSettings 或 IDE 生成产物。
 - 保留 Visible Meta Files 与 Force Text 设置。不要覆盖已有的、与本任务无关的工作区修改。
-- 业务通过 `IResourceService` 获取动态资源，不直接调用 Addressables 或 `Resources.Load`。后端和专用编辑器工具允许使用 Addressables。
-- 资源 API 与释放在 Unity 主线程执行。每次成功加载都要明确句柄所有者及释放时机；页面/关卡可使用 `ResourceScope`。
-- 异步加载结束后将句柄交给 `scope.Own`，以处理作用域先关闭的情况。不要假定现有 API 支持取消、进度、场景加载或缓存。
-- `InstantiateAsync` 返回的实例通过句柄释放；不要另行 `Destroy` / `Addressables.Release`。手动克隆已加载 Prefab 时，加载句柄必须存活到全部克隆销毁后。
+- 业务通过 `AppMain.Instance.Resources` 访问 ResourceManager。Addressables 的底层调用归资源后端和专用编辑器工具。
+- 资源 API 与释放在 Unity 主线程执行。每次成功交付都需明确业务所有者及归还时机。普通资源通过 `Release` 归还，Prefab 实例通过 `Recycle` 归还。
+- 业务退出时取消尚未交付的请求，并归还已交付资源。请求的 owner 只保护未交付请求。Prefab 句柄由资源服务在确认所有克隆销毁后按缓存规则释放。
+- 旧框架示例和测试仍使用 `IResourceService`。其中异步加载结果交给 `scope.Own`，`InstantiateAsync` 的实例通过句柄释放。手动克隆时加载句柄必须覆盖全部克隆的存活期。
 
 ## 工作与交付
 

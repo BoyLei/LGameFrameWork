@@ -15,8 +15,8 @@ TODO：HybridCLR 热更新、TCP 状态同步网络、美术制作与导入细�
 | Unity | ProjectVersion.txt 记录 2022.3.62f3c1；旧 README 提到的 2022.3.62f1 目标待统一 |
 | 依赖版本 | 以 manifest 与 packages-lock 为准，升级作为独立任务说明原因和验证范围 |
 | 框架 | LGameFramework.Runtime、Editor、Samples、Tests.EditMode 已拆分 |
-| 游戏 | LGame.Game 引用框架 Runtime；启动场景的 UnityAppEntry 驱动 AppMain，当前由 AppMain 管理资源服务并调度共享回收工厂的帧末清理 |
-| 资源能力 | 初始化、加载、实例化、下载大小查询与依赖下载，使用句柄及作用域管理所有权 |
+| 游戏 | LGame.Game 引用框架 Runtime；启动场景的 UnityAppEntry 驱动 AppMain，当前由 AppMain 驱动 ResourceManager 并调度共享回收工厂的帧末清理 |
+| 资源能力 | 游戏资源服务提供回调式加载、实例借还、预热与缓存。旧示例仍验证 Task、句柄和作用域 |
 | 资源配置 | 本次目录检查未发现已提交的 AddressableAssetsData；示例工具可生成配置，仍需实际验证 |
 | 协作设置 | Visible Meta Files、Force Text 已配置 |
 | 验收 | 历史文档记录静态与替身测试；真实 Unity 集成验收仍标为待执行 |
@@ -63,7 +63,7 @@ Tools/                        仓库检查、构建辅助脚本
 
 - Unity 加载构建设置中的首个场景。对于启动时激活的场景对象，Unity 在同一对象上先调用 `Awake`，再调用启用组件的 `OnEnable`。不同对象之间的这些回调没有默认先后保证。Unity 在场景对象的启动回调 `Awake`、`OnEnable` 完成后发出 `SceneManager.sceneLoaded`，随后调用已启用组件的 `Start`。 [Unity 2022.3 执行顺序](https://docs.unity3d.com/2022.3/Documentation/Manual/ExecutionOrder.html#FirstSceneLoad)
 - `UnityAppEntry` 是启动场景上的 Unity 生命周期适配器。它负责必须先于游戏启动的 Unity 或平台设置，在 `Awake` 启动 `AppMain`，在后续帧转发生命周期回调。当前没有额外的启动前设置。首场景 `SampleScene` 中的入口根对象跨场景保留，只有实际启动 `AppMain` 的入口负责关闭。
-- `AppMain` 是普通 C# 启动器，显式启动后可通过 `AppMain.Instance` 访问。读属性不会触发启动。当前它创建并持有 `IResourceService`，保持按需初始化，在 `LateUpdate` 对应的帧末入口调度共享回收工厂，并在入口销毁时释放资源服务。
+- `AppMain` 是普通 C# 启动器，显式启动后可通过 `AppMain.Instance` 访问。读属性不会触发启动。当前它读取全局品质，创建并持有 `ResourceManager`。Unity 的 `Update` 推进资源工作，`LateUpdate` 调度共享回收工厂。业务停用后调用 `RequestStop`，入口继续驱动直到关闭完成。
 - 项目全局使用、全局唯一的静态服务或单例由 `AppMain` 统一装配和启动。需要逐帧执行的服务由 `AppMain` 在对应的 Unity 更新阶段调用。服务自身提供明确的操作入口，并由 `AppMain` 按依赖顺序安排关闭和必要的收尾。
 - 已纳入 `AppMain` 的全局服务不得另设自动启动器或独立帧驱动。静态访问入口用于访问服务，启动、帧更新和关闭的所有权属于项目启动入口。
 - 框架的独立示例和测试由自身启动入口显式装配并驱动所需服务。
@@ -84,12 +84,12 @@ Tools/                        仓库检查、构建辅助脚本
 
 资源目录和分包原则以 [ResourceStructure.md](ResourceStructure.md) 为准：模块专属、全局共享、地图共享分别归属；场景独立分包。场景内部资源细则后续补齐。
 
-现有必须保持的契约：动态资源通过 `IResourceService`；成功加载对应一个有所有者的句柄，使用结束必须释放。框架不提供额外永久缓存；不要把调用方缓存行为当成框架已有能力。
+游戏动态资源通过 `AppMain.Instance.Resources` 交付。普通资源成功交付后配对一次 `Release`，Prefab 实例通过 `Recycle` 归还。服务由启动装配方管理。
 
-- 页面、关卡或功能实例负责自己的 `ResourceScope`，退出时释放；服务由启动装配方管理。不要每个业务组件都创建独立 ResourceService。
-- 将异步结果交给 `scope.Own`，覆盖所有者在 await 期间退出的情况；禁止加载完立即释放仍在使用的资源。
-- 通过实例句柄释放实例；手动克隆 Prefab 必须另行保证加载句柄覆盖全部克隆生命周期。
-- 场景加载与取消尚无统一 API，遇到需求先设计契约，不调用不存在的方法。
+- 调用方在退出时取消未交付请求，归还已交付资源。owner 只检查未交付请求对应的 Unity 对象是否仍存活。
+- 资源服务确认全部克隆实际销毁后按缓存规则释放 Prefab 引用。旧示例和对应测试沿用其 `ResourceScope` 及实例句柄约定。
+- 资源与池参数由 Game 层按全局品质选择。配置和生成用法见 [资源配置](../ResourceSystem/resource-config.md)。
+- 场景加载接口由后续场景模块设计。
 - 建议地址使用稳定的小写语义路径，例如 `characters/hero`、`ui/login/panel`。地址不等于物理路径，不依赖随手拼接文件名。
 - Label 表示批次或分类；Group 根据生命周期、共享依赖和构建需要划分，不强制一目录一 Group、一资产一包。
 - 本地可启动所需资产优先使用本地内容；远端 Profile、CDN、catalog 更新留待热更新模块。

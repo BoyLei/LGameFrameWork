@@ -1,0 +1,32 @@
+{
+  "profiles": {
+    "Low": {
+      "prefabIdleSeconds": 30,
+      "assetIdleSeconds": 0,
+      "defaultPoolInstanceIdleSeconds": 60,
+      "defaultPoolCapacity": 16,
+      "scanBudget": 64,
+      "destroyBudget": 8,
+      "entryBudget": 16
+    },
+    "Medium": {
+      "prefabIdleSeconds": 30,
+      "assetIdleSeconds": 0,
+      "defaultPoolInstanceIdleSeconds": 60,
+      "defaultPoolCapacity": 16,
+      "scanBudget": 64,
+      "destroyBudget": 8,
+      "entryBudget": 16
+    },
+    "High": {
+      "prefabIdleSeconds": 30,
+      "assetIdleSeconds": 0,
+      "defaultPoolInstanceIdleSeconds": 60,
+      "defaultPoolCapacity": 16,
+      "scanBudget": 64,
+      "destroyBudget": 8,
+      "entryBudget": 16
+    }
+  },
+  "pools": {}
+}

@@ -1,136 +1,37 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Serialization;
 using UObject = UnityEngine.Object;
 
 namespace AddressableResources
 {
-    /// <summary>应用级资源服务入口，装配加载后端并协调资源请求、借还和释放流程。</summary>
+    /// <summary>装配加载后端并协调资源请求、借还和释放流程。</summary>
     /// <remarks>
-    /// 所有 API 仅限 Unity 主线程。组件必须挂在根对象并保持激活。
-    /// Owner 仅保护异步请求；业务负责归还已交付资源，关闭时等待 IsShutdownComplete。
+    /// 所有 API 仅限 Unity 主线程。宿主负责驱动 Tick 并等待 IsShutdownComplete。
+    /// Owner 仅保护异步请求，业务负责归还已交付资源。
     /// </remarks>
-    [DisallowMultipleComponent]
-    public sealed partial class ResourceManager : MonoBehaviour
+    public sealed partial class ResourceManager
     {
-        [FormerlySerializedAs("PrefabIdleSeconds")]
-        [SerializeField, Min(0)]
-        private float prefabIdleSeconds = 30f;
+        /// <summary>Prefab 在实例引用归零后的缓存秒数。</summary>
+        public float PrefabIdleSeconds { get; }
 
-        [FormerlySerializedAs("AssetIdleSeconds")]
-        [SerializeField, Min(0)]
-        private float assetIdleSeconds = 0f;
+        /// <summary>普通资源在使用引用归零后的缓存秒数。</summary>
+        public float AssetIdleSeconds { get; }
 
-        [SerializeField, Min(0)]
-        private float defaultPoolInstanceIdleSeconds = 60f;
+        /// <summary>空闲池实例的全局默认秒数。</summary>
+        public float DefaultPoolInstanceIdleSeconds { get; }
 
-        [SerializeField] private PoolQuality poolQuality = PoolQuality.Medium;
+        /// <summary>未配置地址的池容量。</summary>
+        public int DefaultPoolCapacity { get; }
 
-        [SerializeField]
-        private PoolConfiguration[] poolConfigurations = Array.Empty<PoolConfiguration>();
+        /// <summary>每帧检查真实销毁状态的实例数量上限。</summary>
+        public int ScanBudget { get; }
 
-        [FormerlySerializedAs("ScanBudget")]
-        [SerializeField, Min(1)]
-        private int scanBudget = 64;
+        /// <summary>每帧池清理发起的销毁数量上限。</summary>
+        public int DestroyBudget { get; }
 
-        [FormerlySerializedAs("DestroyBudget")]
-        [SerializeField, Min(1)]
-        private int destroyBudget = 8;
-
-        [FormerlySerializedAs("EntryBudget")]
-        [SerializeField, Min(1)]
-        private int entryBudget = 16;
-
-        /// <summary>Prefab 在实例引用归零后的缓存秒数。仅限主线程修改。</summary>
-        public float PrefabIdleSeconds
-        {
-            get => prefabIdleSeconds;
-            set
-            {
-                if (value < 0f || float.IsNaN(value) || float.IsInfinity(value))
-                {
-                    throw new ArgumentOutOfRangeException(nameof(value));
-                }
-
-                prefabIdleSeconds = value;
-            }
-        }
-
-        /// <summary>普通资源在使用引用归零后的缓存秒数。仅限主线程修改。</summary>
-        public float AssetIdleSeconds
-        {
-            get => assetIdleSeconds;
-            set
-            {
-                if (value < 0f || float.IsNaN(value) || float.IsInfinity(value))
-                {
-                    throw new ArgumentOutOfRangeException(nameof(value));
-                }
-
-                assetIdleSeconds = value;
-            }
-        }
-
-        /// <summary>空闲池实例的全局默认秒数，在发起下一轮池清理时读取。</summary>
-        public float DefaultPoolInstanceIdleSeconds
-        {
-            get => defaultPoolInstanceIdleSeconds;
-            set
-            {
-                if (value < 0f || float.IsNaN(value) || float.IsInfinity(value))
-                {
-                    throw new ArgumentOutOfRangeException(nameof(value));
-                }
-
-                defaultPoolInstanceIdleSeconds = value;
-            }
-        }
-
-        /// <summary>每帧检查真实销毁状态的实例数量上限。仅限主线程修改。</summary>
-        public int ScanBudget
-        {
-            get => scanBudget;
-            set
-            {
-                if (value < 1)
-                {
-                    throw new ArgumentOutOfRangeException(nameof(value));
-                }
-
-                scanBudget = value;
-            }
-        }
-
-        /// <summary>每帧池清理发起的销毁数量上限。仅限主线程修改。</summary>
-        public int DestroyBudget
-        {
-            get => destroyBudget;
-            set
-            {
-                if (value < 1)
-                {
-                    throw new ArgumentOutOfRangeException(nameof(value));
-                }
-
-                destroyBudget = value;
-            }
-        }
-
-        /// <summary>每帧检查的资源缓存项数量上限。仅限主线程修改。</summary>
-        public int EntryBudget
-        {
-            get => entryBudget;
-            set
-            {
-                if (value < 1)
-                {
-                    throw new ArgumentOutOfRangeException(nameof(value));
-                }
-
-                entryBudget = value;
-            }
-        }
+        /// <summary>每帧检查的资源缓存项数量上限。</summary>
+        public int EntryBudget { get; }
 
         /// <summary>是否已确认全部实例销毁、加载结束且底层引用归还完毕。</summary>
         public bool IsShutdownComplete { get; private set; }
@@ -138,63 +39,60 @@ namespace AddressableResources
         /// <summary>尚未确认销毁的真实实例数量，包含池内与正在销毁的实例。</summary>
         public int LiveInstanceCount => runtime.LiveInstanceCount;
 
-        private void Awake()
+        /// <summary>应用配置并在宿主下创建池节点，逐地址预热由首次 Tick 发起。</summary>
+        /// <param name="host">由调用方持有的跨场景宿主，关闭完成前保持存活。</param>
+        /// <param name="configuration">服务本次启动使用的资源与池参数。</param>
+        public ResourceManager(Transform host, ResourceConfiguration configuration)
         {
-            if (transform.parent != null)
+            if (host == null)
             {
-                enabled = false;
-                throw new InvalidOperationException("ResourceManager requires a root GameObject");
+                throw new ArgumentNullException(nameof(host));
             }
 
-            poolManager = new ObjectPoolManager(runtime, SubmitDestroy);
+            if (configuration == null)
+            {
+                throw new ArgumentNullException(nameof(configuration));
+            }
+
+            PrefabIdleSeconds = configuration.PrefabIdleSeconds;
+            AssetIdleSeconds = configuration.AssetIdleSeconds;
+            DefaultPoolInstanceIdleSeconds = configuration.DefaultPoolInstanceIdleSeconds;
+            DefaultPoolCapacity = configuration.DefaultPoolCapacity;
+            ScanBudget = configuration.ScanBudget;
+            DestroyBudget = configuration.DestroyBudget;
+            EntryBudget = configuration.EntryBudget;
+            poolManager = new ObjectPoolManager(runtime, SubmitDestroy, DefaultPoolCapacity);
+
+            var addresses = new HashSet<string>(StringComparer.Ordinal);
+            var prewarms = new List<ResourceConfiguration.Pool>();
+            foreach (ResourceConfiguration.Pool pool in configuration.Pools)
+            {
+                if (!addresses.Add(pool.Address))
+                {
+                    throw new ArgumentException("Duplicate pool address: " + pool.Address, nameof(configuration));
+                }
+
+                ConfigurePool(pool.Address, pool.Capacity, pool.IdleSeconds);
+                if (pool.PrewarmCount < 0 || pool.PrewarmCount > pool.Capacity)
+                {
+                    throw new ArgumentException("Pool prewarm count must be between zero and capacity: " + pool.Address, nameof(configuration));
+                }
+
+                if (pool.PrewarmCount > 0)
+                {
+                    prewarms.Add(pool);
+                }
+            }
+
+            startupPrewarms = prewarms.ToArray();
             try
             {
-                var addresses = new HashSet<string>(StringComparer.Ordinal);
-                foreach (PoolConfiguration configuration in poolConfigurations)
-                {
-                    if (!addresses.Add(configuration.Address))
-                    {
-                        throw new InvalidOperationException("Duplicate pool address: " + configuration.Address);
-                    }
-
-                    (int capacity, int prewarmCount) = configuration.GetCounts(poolQuality);
-                    if (capacity >= 0 && (prewarmCount < 0 || prewarmCount > capacity))
-                    {
-                        throw new InvalidOperationException("Pool prewarm count must be between zero and capacity: " + configuration.Address);
-                    }
-
-                    ConfigurePool(configuration.Address, capacity, configuration.IdleSeconds);
-                }
+                InitializeRoots(host);
             }
             catch
             {
-                enabled = false;
+                DestroyOwnedRoots();
                 throw;
-            }
-
-            DontDestroyOnLoad(gameObject);
-            InitializeRoots(transform);
-        }
-
-        private void Start()
-        {
-            foreach (PoolConfiguration configuration in poolConfigurations)
-            {
-                int prewarmCount = configuration.GetCounts(poolQuality).PrewarmCount;
-                ScheduleStartupPrewarm(configuration.Address, prewarmCount);
-            }
-        }
-
-        private void Update()
-        {
-            Tick();
-        }
-
-        private void OnDestroy()
-        {
-            if (!IsShutdownComplete && entries.Count != 0)
-            {
-                Debug.LogError("ResourceManager destroyed before Shutdown completed; live handles retained for safety.", this);
             }
         }
 
@@ -419,7 +317,7 @@ namespace AddressableResources
             return true;
         }
 
-        /// <summary>停止接单并分帧清理。先停用业务，再保持组件激活直到 IsShutdownComplete。</summary>
+        /// <summary>停止接单并分帧清理。先停用业务，再继续驱动 Tick 直到 IsShutdownComplete。</summary>
         /// <remarks>会让普通资源已交付引用失效；等待中的底层加载不会被强制取消。</remarks>
         public void Shutdown()
         {
@@ -429,6 +327,7 @@ namespace AddressableResources
             }
 
             isStopping = true;
+            startupPrewarms = null;
             poolManager.CancelExpiredCleanup();
             // 实例确认与资源卸载由后续帧按各自预算完成。
             assetDeliveries.Clear();
@@ -437,55 +336,8 @@ namespace AddressableResources
                 entry.RefCount = 0;
                 entry.IdleSince = CurrentTime;
             }
-        }
 
-        [Serializable]
-        private sealed class PoolConfiguration
-        {
-            [SerializeField] private string address = string.Empty;
-            [SerializeField, Min(0)] private int capacity = ObjectPoolManager.DefaultCapacity;
-            [SerializeField, Min(-1)] private float idleSeconds = ObjectPoolManager.InheritIdleSeconds;
-
-            [SerializeField] private bool useQualityOverrides;
-            [SerializeField] private QualityCounts low = new QualityCounts(ObjectPoolManager.DefaultCapacity);
-            [SerializeField] private QualityCounts medium = new QualityCounts(ObjectPoolManager.DefaultCapacity);
-            [SerializeField] private QualityCounts high = new QualityCounts(ObjectPoolManager.DefaultCapacity);
-
-            internal string Address => address;
-            internal float IdleSeconds => idleSeconds;
-
-            internal (int Capacity, int PrewarmCount) GetCounts(PoolQuality quality)
-            {
-                if (!useQualityOverrides)
-                {
-                    return (capacity, 0);
-                }
-
-                QualityCounts counts = quality switch
-                {
-                    PoolQuality.Low => low,
-                    PoolQuality.Medium => medium,
-                    PoolQuality.High => high,
-                    _ => throw new ArgumentOutOfRangeException(nameof(quality))
-                };
-                return (counts.Capacity, counts.PrewarmCount);
-            }
-        }
-
-        [Serializable]
-        private struct QualityCounts
-        {
-            [SerializeField, Min(0)] private int capacity;
-            [SerializeField, Min(0)] private int prewarmCount;
-
-            internal int Capacity => capacity;
-            internal int PrewarmCount => prewarmCount;
-
-            internal QualityCounts(int capacity)
-            {
-                this.capacity = capacity;
-                prewarmCount = 0;
-            }
+            CompleteShutdownIfDrained();
         }
     }
 }

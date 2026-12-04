@@ -8,21 +8,22 @@ namespace AddressableResources
     /// <summary>按资源键管理空闲对象池和清理批次，将摘除的实例交回资源服务销毁。</summary>
     internal sealed class ObjectPoolManager
     {
-        internal const int DefaultCapacity = 16;
         internal const float InheritIdleSeconds = -1f;
 
         private readonly Dictionary<string, IObjectPool> pools = new Dictionary<string, IObjectPool>();
         private readonly Queue<GameObject> releasedPoolObjects = new Queue<GameObject>();
         private readonly Queue<GameObjectPool> poolsPendingCleanup = new Queue<GameObjectPool>();
         private readonly ResourceRuntime runtime;
+        private readonly int defaultCapacity;
         private readonly Action<GameObject> submitDestroy;
 
         private (double Cutoff, float DefaultIdleSeconds) activePoolCleanup;
         private (double Cutoff, float DefaultIdleSeconds)? pendingPoolCleanup;
 
-        internal ObjectPoolManager(ResourceRuntime runtime, Action<GameObject> submitDestroy)
+        internal ObjectPoolManager(ResourceRuntime runtime, Action<GameObject> submitDestroy, int defaultCapacity)
         {
             this.runtime = runtime;
+            this.defaultCapacity = defaultCapacity;
             this.submitDestroy = submitDestroy;
         }
 
@@ -48,7 +49,7 @@ namespace AddressableResources
 
         internal int GetCapacity(string key)
         {
-            return pools.TryGetValue(key, out IObjectPool pool) ? RequireGameObjectPool(pool).Capacity : DefaultCapacity;
+            return pools.TryGetValue(key, out IObjectPool pool) ? RequireGameObjectPool(pool).Capacity : defaultCapacity;
         }
 
         /// <summary>为指定资源键返回实例所有池，类型冲突时在创建实例前失败。</summary>
@@ -59,7 +60,7 @@ namespace AddressableResources
                 return RequireGameObjectPool(existingPool);
             }
 
-            var pool = new GameObjectPool(key, DefaultCapacity);
+            var pool = new GameObjectPool(key, defaultCapacity);
             RegisterPool(pool);
             return pool;
         }

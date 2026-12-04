@@ -35,10 +35,11 @@ for name, data in assemblies.items():
         check(reference in assemblies or reference in external, f'Unknown assembly reference: {reference}')
     if '.Editor' in name or '.Tests.' in name:
         check(data.get('includePlatforms') == ['Editor'], f'Editor assembly leaks into Player: {name}')
-runtime = assets / 'LGameFramework/Runtime'
-for path in runtime.rglob('*.cs'):
-    check('using UnityEditor' not in path.read_text(), f'UnityEditor in runtime: {path}')
-    check('using LGame.Game' not in path.read_text(), f'Game dependency in framework: {path}')
+for runtime in (assets / 'LGameFramework/Runtime', assets / 'LGameFramework/AddressableResources-Source/Runtime'):
+    for path in runtime.rglob('*.cs'):
+        source = path.read_text()
+        check('using UnityEditor' not in source, f'UnityEditor in runtime: {path}')
+        check('using LGame.Game' not in source, f'Game dependency in framework: {path}')
 manifest = json.loads((root / 'Packages/manifest.json').read_text())['dependencies']
 locked = json.loads((root / 'Packages/packages-lock.json').read_text())['dependencies']
 for name, version in manifest.items():

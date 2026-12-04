@@ -14,7 +14,7 @@ namespace LGame.Game.Bootstrap
 
         private void Awake()
         {
-            if (!AppMain.TryStart(out app))
+            if (!AppMain.TryStart(transform, out app))
             {
                 Destroy(this);
                 return;
@@ -23,14 +23,37 @@ namespace LGame.Game.Bootstrap
             DontDestroyOnLoad(gameObject);
         }
 
+        private void Update()
+        {
+            app?.Tick();
+        }
+
         private void LateUpdate()
         {
-            app?.ProcessEndOfFrame(reportCleanupException);
+            if (app == null)
+            {
+                return;
+            }
+
+            if (AppMain.Instance == app || AppMain.Instance == null)
+            {
+                app.ProcessEndOfFrame(reportCleanupException);
+            }
+
+            if (app.Resources.IsShutdownComplete)
+            {
+                app = null;
+            }
+        }
+
+        private void OnApplicationQuit()
+        {
+            app?.RequestStop();
         }
 
         private void OnDestroy()
         {
-            app?.Stop();
+            app?.StopWithoutFrameDriver(reportCleanupException);
         }
     }
 }

@@ -2,6 +2,7 @@
   "name": "LGame.Game",
   "rootNamespace": "LGameFramework",
   "references": [
-    "LGameFramework.Runtime"
+    "LGameFramework.Runtime",
+    "AddressableResources.Runtime"
   ]
 }

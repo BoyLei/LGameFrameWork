@@ -1,25 +1,27 @@
 using System;
+using AddressableResources;
+using LGame.Game.Settings;
 using LGameFramework.Core;
-using LGameFramework.Resource;
+using UnityEngine;
 
 /// <summary>
-/// 装配项目级服务，调度帧末清理并负责关闭所持有的服务。
+/// 装配项目级服务，调度当帧和帧末工作，并负责关闭所持有的服务。
 /// </summary>
 public sealed class AppMain
 {
     /// <summary>当前由 Unity 入口启动的实例，应用未运行时为空。</summary>
     public static AppMain Instance { get; private set; }
 
-    /// <summary>由应用持有、按需初始化的资源服务。</summary>
-    public IResourceService Resources { get; }
+    /// <summary>由应用持有的资源服务，使用启动时的品质配置。</summary>
+    public ResourceManager Resources { get; }
 
-    private AppMain()
+    private AppMain(Transform host)
     {
-        Resources = new ResourceService();
+        Resources = new ResourceManager(host, ResConfig.Get(GameQualitySettings.GetQualityLevel()));
     }
 
     /// <summary>由 Unity 主线程调用，启动成功的入口取得关闭责任。</summary>
-    internal static bool TryStart(out AppMain app)
+    internal static bool TryStart(Transform host, out AppMain app)
     {
         if (Instance != null)
         {
@@ -27,9 +29,27 @@ public sealed class AppMain
             return false;
         }
 
-        app = new AppMain();
+        if (host == null || host.parent != null)
+        {
+            throw new ArgumentException("AppMain requires a root GameObject as its host.", nameof(host));
+        }
+
+        app = new AppMain(host);
         Instance = app;
         return true;
+    }
+
+    /// <summary>先停止业务，再在 Unity 主线程请求关闭。资源清理期间仍需保留入口。</summary>
+    public void RequestStop()
+    {
+        Resources.Shutdown();
+        ClearInstanceIfStopped();
+    }
+
+    internal void Tick()
+    {
+        Resources.Tick();
+        ClearInstanceIfStopped();
     }
 
     internal void ProcessEndOfFrame(Action<Exception> reportException)
@@ -37,14 +57,34 @@ public sealed class AppMain
         RecycleFactory.Shared.ProcessPendingReleases(reportException);
     }
 
-    /// <summary>由所属入口在 Unity 主线程调用，释放资源服务并清除实例。</summary>
-    internal void Stop()
+    /// <summary>当 Unity 入口被销毁、后续帧不可用时，尽可能清理并撤下应用实例。</summary>
+    internal void StopWithoutFrameDriver(Action<Exception> reportException)
     {
         try
         {
-            Resources.Dispose();
+            Resources.FinishWithoutFrameDriver();
         }
         finally
+        {
+            ClearInstance();
+            if (Instance == null)
+            {
+                ProcessEndOfFrame(reportException);
+            }
+        }
+    }
+
+    private void ClearInstanceIfStopped()
+    {
+        if (Resources.IsShutdownComplete)
+        {
+            ClearInstance();
+        }
+    }
+
+    private void ClearInstance()
+    {
+        if (ReferenceEquals(Instance, this))
         {
             Instance = null;
         }

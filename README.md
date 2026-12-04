@@ -15,13 +15,15 @@ Assets/
 ├── LGameFramework/
 │   ├── Runtime/
 │   │   ├── Core/                # 框架公共基础
-│   │   └── Resource/            # 资源接口、服务、句柄、作用域、Addressables 后端
+│   │   └── Resource/           # 旧资源服务，由框架示例和测试使用
+│   ├── AddressableResources-Source/  # 游戏使用的 ResourceManager
 │   ├── Editor/Resource/         # 资源编辑器工具（独立 Editor 程序集）
 │   ├── Samples/ResourceDemo/    # 可选示例（独立程序集）
 │   └── Tests/EditMode/          # 资源生命周期测试
 ├── Game/
 │   ├── Runtime/Bootstrap/      # UnityAppEntry 接入 Unity，AppMain 装配并驱动框架服务
 │   ├── Runtime/Features/       # 以后按 Login、Battle 等业务功能扩展
+│   ├── Runtime/Settings/       # 全局品质及生成的资源配置
 │   ├── Editor/                 # 游戏专属编辑器工具，Unity 默认 Editor 编译边界
 │   └── Content/
 │       ├── Common/             # 跨模块共享资源
@@ -35,8 +37,8 @@ Tools/                          # 云端检查工具
 ```
 
 框架借鉴 [UnityGameFramework](https://github.com/EllanJiang/UnityGameFramework/tree/master/Scripts) 的 Runtime/Editor 和职责模块划分，以及 [QFramework](https://github.com/liangxiegame/QFramework/tree/master/QFramework.Unity2018%2B/Assets) 的框架、工具和测试隔离。没有引入其代码。
-依赖方向：Game/Samples → Framework.Runtime → Addressables。Framework.Runtime 不依赖游戏业务或 UnityEditor。
-UI、网络、流程、对象池等模块未来按职责加入 Runtime，第一版不放空实现。
+游戏依赖 AddressableResources.Runtime 和框架 Core。资源运行时依赖 Addressables 和框架 Core。独立示例继续使用框架原有资源接口。
+UI、网络和流程等模块未来按职责加入 Runtime。
 
 ## 本地快速体验
 
@@ -46,40 +48,14 @@ UI、网络、流程、对象池等模块未来按职责加入 Runtime，第一�
 4. 首次在 Groups 窗口使用 **Use Asset Database** 模式验证编辑器逻辑。验证真实 Bundle 时执行 **Build → New Build → Default Build Script**，再切换 **Use Existing Build**；Player 构建也需要有效的 Addressables 内容构建。
 5. 在 Test Runner 的 **EditMode** 中运行 `ResourceServiceTests`。
 
-`SampleScene` 已挂载跨场景的 `UnityAppEntry`。它在 `Awake` 启动 `AppMain`，在 `LateUpdate` 转发帧末回调，在销毁时关闭 `AppMain`。业务通过 `AppMain.Instance.Resources` 访问按需初始化的资源服务。ResourceDemo 使用自己的服务，可独立体验。
+`SampleScene` 的 `UnityAppEntry` 启动跨场景的 `AppMain`，在 `Update` 推进资源服务，在 `LateUpdate` 调度共享回收工厂。业务通过 `AppMain.Instance.Resources` 取得 `ResourceManager`。应用启动时按全局品质选用资源配置，修改和生成见 [全局品质与资源配置](Docs/ResourceSystem/resource-config.md)。
 
-## API
+## 游戏资源 API
 
-所有调用和释放必须发生在 Unity 主线程。内部使用 Task 和 Addressables Completed 回调，未依赖 handle.Task。
-
-```csharp
-using LGameFramework.Resource;
-using UnityEngine;
-
-// resources 来自 AppMain.Instance.Resources，scope 与页面或关卡的生命周期绑定。
-var scope = new ResourceScope();
-var prefab = scope.Own(await resources.LoadAsync<GameObject>("characters/hero"));
-Debug.Log(prefab.Asset.name);
-
-var instance = scope.Own(await resources.InstantiateAsync("characters/hero", parent));
-instance.Asset.transform.localPosition = Vector3.zero;
-
-long bytes = await resources.GetDownloadSizeAsync("chapter-1");
-await resources.DownloadDependenciesAsync("chapter-1");
-
-// 页面退出时执行（不要放在上述异步初始化函数末尾提前释放）：
-scope.Dispose();
-```
-
-- 每次加载返回独立句柄；底层资源与依赖共享由 Addressables 自身引用计数负责。没有额外永久缓存。
-- 单独释放用 `handle.Dispose()`；重复调用安全，释放后访问 Asset 抛出 ObjectDisposedException。
-- Instantiate 返回的句柄释放时走 ReleaseInstance；不要仅调用 Object.Destroy 或自行 Addressables.Release。
-- Load 返回的 Prefab 如果通过 Object.Instantiate 手工实例化，必须让加载句柄活到所有克隆销毁之后；推荐使用本服务 InstantiateAsync。
-- ResourceScope.Own 必须接收加载结果。作用域已关闭时，会立即释放迟到的结果并抛出 ObjectDisposedException。
-- 服务 Dispose 会回收当前仍持有的句柄；进行中的请求在完成/失败后回收，尚未返回的调用可能抛出 ObjectDisposedException。底层网络请求不被中断。
-- 查询/预下载操作完成后立即释放临时 handle；预下载的 Bundle 留在磁盘缓存，不承诺常驻内存。
-- 初始化在同一 Play 会话内共享。服务层失败后允许再次调用，但底层 Addressables 的失败恢复能力由包本身决定；修复无效 Settings/catalog 后建议重启 Play。
-- 异常向调用方传播，业务必须 await 并捕获异常。第一版不提供取消、进度回调、场景加载、catalog 更新、远端 CDN 配置、对象池或业务缓存策略。
+- 在 Unity 主线程操作。通过 `Spawn` 获取 Prefab 实例并配对 `Recycle`。通过 `Load<T>` 获取非 Prefab 资源并配对 `Release`。
+- `Spawn`、`Load` 和 `Prewarm` 返回请求句柄。退出业务时取消未交付请求，并归还已经交付的资源。
+- 关闭应用时先停用业务，再调用 `AppMain.Instance.RequestStop()`。入口继续更新，资源关闭完成后撤下 `AppMain.Instance`。
+- `ResourceDemo` 与 `ResourceServiceTests` 继续使用旧服务的 Task、句柄和作用域，可独立运行。游戏服务的详细规则见 [资源模块设计](Assets/LGameFramework/AddressableResources-Source/DESIGN.md)。
 
 ## 云端验证
 
