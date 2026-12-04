@@ -15,7 +15,7 @@ TODO：HybridCLR 热更新、TCP 状态同步网络、美术制作与导入细�
 | Unity | ProjectVersion.txt 记录 2022.3.62f3c1；旧 README 提到的 2022.3.62f1 目标待统一 |
 | 依赖版本 | 以 manifest 与 packages-lock 为准，升级作为独立任务说明原因和验证范围 |
 | 框架 | LGameFramework.Runtime、Editor、Samples、Tests.EditMode 已拆分 |
-| 游戏 | LGame.Game 引用框架 Runtime；AppMain 仅创建和释放资源服务 |
+| 游戏 | LGame.Game 引用框架 Runtime；启动场景的 UnityAppEntry 驱动 AppMain，当前由 AppMain 管理资源服务并调度共享回收工厂的帧末清理 |
 | 资源能力 | 初始化、加载、实例化、下载大小查询与依赖下载，使用句柄及作用域管理所有权 |
 | 资源配置 | 本次目录检查未发现已提交的 AddressableAssetsData；示例工具可生成配置，仍需实际验证 |
 | 协作设置 | Visible Meta Files、Force Text 已配置 |
@@ -59,11 +59,15 @@ Tools/                        仓库检查、构建辅助脚本
 - `Game/Editor` 目前使用 Unity 默认 Editor 边界；增加独立 asmdef 时显式设置 Editor 平台并验证引用。
 - 保留模板场景及 TutorialInfo，清理应另列任务并先检查引用。
 
-### 项目级唯一服务
+### Unity 入口与项目级唯一服务
 
+- Unity 加载构建设置中的首个场景。对于启动时激活的场景对象，Unity 在同一对象上先调用 `Awake`，再调用启用组件的 `OnEnable`。不同对象之间的这些回调没有默认先后保证。Unity 在场景对象的启动回调 `Awake`、`OnEnable` 完成后发出 `SceneManager.sceneLoaded`，随后调用已启用组件的 `Start`。 [Unity 2022.3 执行顺序](https://docs.unity3d.com/2022.3/Documentation/Manual/ExecutionOrder.html#FirstSceneLoad)
+- `UnityAppEntry` 是启动场景上的 Unity 生命周期适配器。它负责必须先于游戏启动的 Unity 或平台设置，在 `Awake` 启动 `AppMain`，在后续帧转发生命周期回调。当前没有额外的启动前设置。首场景 `SampleScene` 中的入口根对象跨场景保留，只有实际启动 `AppMain` 的入口负责关闭。
+- `AppMain` 是普通 C# 启动器，显式启动后可通过 `AppMain.Instance` 访问。读属性不会触发启动。当前它创建并持有 `IResourceService`，保持按需初始化，在 `LateUpdate` 对应的帧末入口调度共享回收工厂，并在入口销毁时释放资源服务。
 - 项目全局使用、全局唯一的静态服务或单例由 `AppMain` 统一装配和启动。需要逐帧执行的服务由 `AppMain` 在对应的 Unity 更新阶段调用。服务自身提供明确的操作入口，并由 `AppMain` 按依赖顺序安排关闭和必要的收尾。
 - 已纳入 `AppMain` 的全局服务不得另设自动启动器或独立帧驱动。静态访问入口用于访问服务，启动、帧更新和关闭的所有权属于项目启动入口。
 - 框架的独立示例和测试由自身启动入口显式装配并驱动所需服务。
+- 后续由 `AppMain` 先启用使用随包资源的 Loading，再调用更新模块检查和执行必要的更新。更新模块反馈进度，Loading 负责呈现。更新成功后由 `AppMain` 进入并驱动业务。该顺序由 `AppMain` 编排，Loading 从 `AppMain` 启动后才开始工作。这些步骤尚未实现。
 
 ## 4. C# 风格（已落地 v0.1）
 

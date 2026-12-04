@@ -8,8 +8,8 @@
 
 1. 将 `AddressableResources-Source` 目录连同对应的 `.meta` 放进目标工程的 `Assets`，例如 `Assets/Framework/AddressableResources`。该目录包含资源运行时、设计和交接文档。若以不含 `.meta` 的副本导入，Unity 会生成新的 GUID，引用原 GUID 的场景或 Prefab 需要重新绑定组件。 [Unity 资产元数据文档](https://docs.unity3d.com/2022.3/Documentation/Manual/AssetMetadata.html)
 2. 确认目标工程已安装 Addressables，并核对 `ProjectSettings/ProjectVersion.txt` 与 `Packages/packages-lock.json`。原验证使用 Unity 2022.3.62f3c1 和 Addressables 1.22.3。保留目标工程已有配置，一次只导入一份运行时代码。目标工程的实际编译仍待验证。
-3. [运行时 asmdef](Runtime/AddressableResources.Runtime.asmdef) 引用 `LGameFramework.Runtime`、`Unity.Addressables` 和 `Unity.ResourceManager`。仅复制资源目录会缺少 `LGameFramework.Runtime` 依赖。独立导入时使用目标工程现有的框架程序集，或一并导入提供下表所列 Core 对象池、回收工厂和驱动的 `LGameFramework.Runtime` 程序集。框架在运行时自动创建帧末驱动。目标业务 asmdef 引用 `AddressableResources.Runtime`，直接使用 Core 类型时也需引用 `LGameFramework.Runtime`。 [Unity 程序集定义文档](https://docs.unity3d.com/2022.3/Documentation/Manual/ScriptCompilationAssemblyDefinitionFiles.html)
-4. 接入前先查目标工程已有的资源服务和启动入口。独立验证时，可在测试场景的根 GameObject 上挂 `ResourceManager`，给一个真实 Prefab 配置 Addressables 地址，并试跑 `Spawn → Recycle → TrySpawn`。Group、Bundle、Catalog 和内容构建由目标工程维护。
+3. [运行时 asmdef](Runtime/AddressableResources.Runtime.asmdef) 引用 `LGameFramework.Runtime`、`Unity.Addressables` 和 `Unity.ResourceManager`。独立导入时使用目标工程现有的框架程序集，或一并导入提供下表所列 Core 对象池和回收工厂的 `LGameFramework.Runtime` 程序集。目标业务 asmdef 引用 `AddressableResources.Runtime`，直接使用 Core 类型时也需引用 `LGameFramework.Runtime`。 [Unity 程序集定义文档](https://docs.unity3d.com/2022.3/Documentation/Manual/ScriptCompilationAssemblyDefinitionFiles.html)
+4. 接入前先查目标工程已有的资源服务和启动入口。Project3D 已由 `UnityAppEntry` 通过 `AppMain` 调度回收。独立验证时，由测试场景的宿主在 Unity 主线程每帧末调用 `RecycleFactory.Shared.ProcessPendingReleases`，并传入非空异常报告回调，例如 `Debug.LogException`。在测试场景的根 GameObject 上挂 `ResourceManager`，给一个真实 Prefab 配置 Addressables 地址，并试跑 `Spawn → Recycle → TrySpawn`。Group、Bundle、Catalog 和内容构建由目标工程维护。
 
 ## 当前实现
 
@@ -18,7 +18,7 @@
 | [ResourceManager.cs](Runtime/ResourceManager.cs) / [ResourceManager.Operations.cs](Runtime/ResourceManager.Operations.cs) | Unity 入口，直接用 Addressables 加载，并编排实例化、借还、完成回调和缓存释放。 |
 | [ResourceRuntime.cs](Runtime/ResourceRuntime.cs) | 维护 Prefab 加载条目、句柄与真实实例的映射，登记和移除实例，维护 Prefab 实例引用数。 |
 | [InstanceRecord.cs](Runtime/InstanceRecord.cs) / [PrefabEntry.cs](Runtime/PrefabEntry.cs) | 每次真实 Instantiate 登记实例标识、实例对象、Prefab 条目、当前状态与空闲起点，跨借还复用同一记录。Prefab 条目负责底层加载操作、实例引用数和归零后的空闲计时。 |
-| [RecycleFactory.cs](../Runtime/Core/RecycleFactory.cs) / [IRecycle.cs](../Runtime/Core/IRecycle.cs) / [RecycleFactoryDriver.cs](../Runtime/Core/RecycleFactoryDriver.cs) | 框架 Core 提供的托管回收工厂。ResourceManager 和其他程序集通过 `RecycleFactory.Shared` 共用工厂。资源模块目前复用实例记录和 Prefab 条目，归还前解除追踪，提交后由统一驱动在 `LateUpdate` 清理和入池。 |
+| [RecycleFactory.cs](../Runtime/Core/RecycleFactory.cs) / [IRecycle.cs](../Runtime/Core/IRecycle.cs) | 框架 Core 提供的托管回收工厂。ResourceManager 和其他程序集通过 `RecycleFactory.Shared` 共用工厂。资源模块目前复用实例记录和 Prefab 条目，归还前解除追踪，提交后由宿主调度工厂在帧末清理和入池。 |
 | [GameObjectPool.cs](Runtime/GameObjectPool.cs) | 按资源地址保存空闲 GameObject。借出移除节点，归还完成后重新入池。 |
 | [ObjectPoolManager.cs](Runtime/ObjectPoolManager.cs) | 按唯一键注册和查找池，应用地址配置并调度分帧或立即清理。 |
 | [IObjectPool.cs](../Runtime/Core/IObjectPool.cs) / [ObjectPool.cs](../Runtime/Core/ObjectPool.cs) | 框架 Core 中 `LGameFramework.Core` 命名空间下的公开接口和普通 C# 泛型池。泛型池按后进先出保存空闲对象，资源地址、超时与销毁由资源模块管理。 |
@@ -48,7 +48,7 @@
 
 回收工厂移入框架 Core 后，在同一工程中以独立测试程序集调用公开的 `RecycleFactory.Shared`、`IRecycle`、创建和归还入口，确认实际复用以及 `ResourceManager` 使用同一实例。上述回归一并通过，共 10 项。
 
-改用统一帧末驱动后，在同一独立工程筛选运行 11 项资源模块回归及 1 项无 ResourceManager 的驱动用例，全部通过。覆盖提交后等待 `LateUpdate`、重复归还拒绝、清理异常隔离、清理期间新提交的对象下一轮处理，以及原资源生命周期契约。
+旧版使用独立帧末驱动时，在同一独立工程筛选运行 11 项资源模块回归及 1 项无 ResourceManager 的驱动用例，全部通过。覆盖提交后等待 `LateUpdate`、重复归还拒绝、清理异常隔离、清理期间新提交的对象下一轮处理，以及原资源生命周期契约。
 
 通用对象池迁入框架 Core 后，在独立测试程序集运行 3 项 EditMode 用例，验证后进先出、空池、计数、清空及参数校验，全部通过。同一独立工程的 12 项 PlayMode 回归也全部通过。
 

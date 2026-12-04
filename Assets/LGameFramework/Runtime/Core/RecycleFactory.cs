@@ -47,7 +47,9 @@ namespace LGameFramework.Core
         }
 
         /// <summary>清理本轮待归还对象，清理失败时报告异常并继续处理剩余对象。</summary>
-        internal void ProcessPendingReleases(Action<Exception> reportException)
+        /// <remarks>宿主在 Unity 主线程每帧末调用。清理期间提交的归还留到下一轮。</remarks>
+        /// <param name="reportException">非空的清理异常报告回调。</param>
+        public void ProcessPendingReleases(Action<Exception> reportException)
         {
             int count = pendingReleases.Count;
             for (int index = 0; index < count; index++)

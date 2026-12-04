@@ -89,7 +89,7 @@ Shutdown 停止接单、取消未交付请求、安排销毁全部实例，后�
 
 `ResourceManager` 通过 `LGameFramework.Core.RecycleFactory.Shared` 借还 `InstanceRecord` 和 `PrefabEntry`。游戏和其他框架模块也可以引用 `LGameFramework.Runtime` 使用该工厂。工厂按具体类型借出对象并设置 `IRecycle.IsInUse`。调用方解除持续和异步引用后提交归还，工厂立即清除标记并把对象排入待处理队列。已提交的对象不能重复归还，清理成功前不能再借出。
 
-框架在首次场景加载前创建一个跨场景驱动。驱动在 `LateUpdate` 调用待处理对象的 `IRecycle.Release()`，成功后按对象的实际类型入池。清理期间新增的归还由下一轮处理。清理异常会记录，失败的对象不会入池，其余对象继续处理。资源记录和缓存归属仍按管理器实例隔离，归还工厂的时序适用于 C# 条目。
+Project3D 的 `UnityAppEntry` 在 `LateUpdate` 通过 `AppMain` 调用 `RecycleFactory.Shared.ProcessPendingReleases`。独立工程由自己的宿主在 Unity 主线程每帧末显式调用，并提供非空异常报告回调。工厂调用待处理对象的 `IRecycle.Release()`，成功后按对象的实际类型入池。清理期间新增的归还由下一轮处理。清理异常会记录，失败的对象不会入池，其余对象继续处理。资源记录和缓存归属仍按管理器实例隔离，归还工厂的时序适用于 C# 条目。
 
 - `InstanceRecord` 在 Unity 确认对象已销毁、Prefab 实例引用已扣减，并从实例索引、扫描链表及所有待处理队列移除后，才能交回工厂。
 - 显式清池的待销毁队列保存已摘除的 GameObject。提交销毁时已被外部销毁的对象会被跳过，队列不会访问已复用的记录。

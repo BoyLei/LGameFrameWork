@@ -20,7 +20,7 @@ Assets/
 │   ├── Samples/ResourceDemo/    # 可选示例（独立程序集）
 │   └── Tests/EditMode/          # 资源生命周期测试
 ├── Game/
-│   ├── Runtime/Bootstrap/      # AppMain，装配框架服务
+│   ├── Runtime/Bootstrap/      # UnityAppEntry 接入 Unity，AppMain 装配并驱动框架服务
 │   ├── Runtime/Features/       # 以后按 Login、Battle 等业务功能扩展
 │   ├── Editor/                 # 游戏专属编辑器工具，Unity 默认 Editor 编译边界
 │   └── Content/
@@ -46,7 +46,7 @@ UI、网络、流程、对象池等模块未来按职责加入 Runtime，第一�
 4. 首次在 Groups 窗口使用 **Use Asset Database** 模式验证编辑器逻辑。验证真实 Bundle 时执行 **Build → New Build → Default Build Script**，再切换 **Use Existing Build**；Player 构建也需要有效的 Addressables 内容构建。
 5. 在 Test Runner 的 **EditMode** 中运行 `ResourceServiceTests`。
 
-`AppMain` 已迁移至 Game/Runtime/Bootstrap，保留原脚本 GUID。它在 Awake 创建服务、OnDestroy 释放，按需初始化；若需要业务入口，在场景物体上挂载 AppMain。ResourceDemo 使用自己的服务，便于独立体验。
+`SampleScene` 已挂载跨场景的 `UnityAppEntry`。它在 `Awake` 启动 `AppMain`，在 `LateUpdate` 转发帧末回调，在销毁时关闭 `AppMain`。业务通过 `AppMain.Instance.Resources` 访问按需初始化的资源服务。ResourceDemo 使用自己的服务，可独立体验。
 
 ## API
 
@@ -56,7 +56,7 @@ UI、网络、流程、对象池等模块未来按职责加入 Runtime，第一�
 using LGameFramework.Resource;
 using UnityEngine;
 
-// resources 来自 AppMain.Resources；scope 与页面/关卡的生命周期绑定。
+// resources 来自 AppMain.Instance.Resources，scope 与页面或关卡的生命周期绑定。
 var scope = new ResourceScope();
 var prefab = scope.Own(await resources.LoadAsync<GameObject>("characters/hero"));
 Debug.Log(prefab.Asset.name);
