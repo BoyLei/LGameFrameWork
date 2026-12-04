@@ -79,7 +79,6 @@ namespace LGame.Game.Tests
                 GameQualitySettings.SetQualityLevel(previous);
             }
 
-            Assert.That(app.Resources.IsShutdownComplete, Is.True);
             Assert.That(AppMain.Instance, Is.Null);
         }
 

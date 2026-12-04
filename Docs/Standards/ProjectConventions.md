@@ -64,7 +64,7 @@ Tools/                        仓库检查、构建辅助脚本
 
 - Unity 加载构建设置中的首个场景。对于启动时激活的场景对象，Unity 在同一对象上先调用 `Awake`，再调用启用组件的 `OnEnable`。不同对象之间的这些回调没有默认先后保证。Unity 在场景对象的启动回调 `Awake`、`OnEnable` 完成后发出 `SceneManager.sceneLoaded`，随后调用已启用组件的 `Start`。 [Unity 2022.3 执行顺序](https://docs.unity3d.com/2022.3/Documentation/Manual/ExecutionOrder.html#FirstSceneLoad)
 - `UnityAppEntry` 是启动场景上的 Unity 生命周期适配器。它负责必须先于游戏启动的 Unity 或平台设置，在 `Awake` 启动 `AppMain`，在后续帧转发生命周期回调。当前没有额外的启动前设置。首场景 `SampleScene` 中的入口根对象跨场景保留，只有实际启动 `AppMain` 的入口负责关闭。
-- `AppMain` 是普通 C# 启动器，显式启动后可通过 `AppMain.Instance` 访问。读属性不会触发启动。当前它读取全局品质，创建并持有 `ResourceManager`。Unity 的 `Update` 推进资源工作，`LateUpdate` 调度共享回收工厂。业务停用后调用 `RequestStop`，入口继续驱动直到关闭完成。
+- `AppMain` 是普通 C# 启动器，显式启动后可通过 `AppMain.Instance` 访问。读属性不会触发启动。当前它读取全局品质，创建并持有 `ResourceManager`。Unity 的 `Update` 推进资源工作，`LateUpdate` 调度共享回收工厂。业务停用后调用 `RequestStop`，提交资源清理并撤下全局实例。
 - 项目全局使用、全局唯一的静态服务或单例由 `AppMain` 统一装配和启动。需要逐帧执行的服务由 `AppMain` 在对应的 Unity 更新阶段调用。服务自身提供明确的操作入口，并由 `AppMain` 按依赖顺序安排关闭和必要的收尾。
 - 已纳入 `AppMain` 的全局服务不得另设自动启动器或独立帧驱动。静态访问入口用于访问服务，启动、帧更新和关闭的所有权属于项目启动入口。
 - 框架的独立示例和测试由自身启动入口显式装配并驱动所需服务。
@@ -88,7 +88,7 @@ Tools/                        仓库检查、构建辅助脚本
 游戏动态资源通过 `AppMain.Instance.Resources` 交付。普通资源成功交付后配对一次 `Release`，Prefab 实例通过 `Recycle` 归还。服务由启动装配方管理。
 
 - 调用方在退出时取消未交付请求，归还已交付资源。owner 只检查未交付请求对应的 Unity 对象是否仍存活。
-- 资源服务确认全部克隆实际销毁后按缓存规则释放 Prefab 引用。旧示例和对应测试沿用其 `ResourceScope` 及实例句柄约定。
+- 资源服务运行时确认全部克隆实际销毁后按缓存规则释放 Prefab 引用。终止整个服务时，提交全部销毁后归还服务持有的句柄。旧示例和对应测试沿用其 `ResourceScope` 及实例句柄约定。
 - 资源与池参数由 Game 层按全局品质选择。配置和生成用法见 [资源配置](../ResourceSystem/resource-config.md)。
 - 策划生成的游戏配置统一存放在 `Assets/Game/Config`。启动期需要的全局配置可以从源 JSON 生成静态 C# 配置，供启动代码直接读取。
 - 场景加载接口由后续场景模块设计。

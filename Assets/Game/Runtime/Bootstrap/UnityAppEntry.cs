@@ -39,11 +39,6 @@ namespace LGame.Game.Bootstrap
             {
                 app.ProcessEndOfFrame(reportCleanupException);
             }
-
-            if (app.Resources.IsShutdownComplete)
-            {
-                app = null;
-            }
         }
 
         private void OnApplicationQuit()
@@ -53,7 +48,7 @@ namespace LGame.Game.Bootstrap
 
         private void OnDestroy()
         {
-            app?.StopWithoutFrameDriver(reportCleanupException);
+            app?.ClearInstance();
         }
     }
 }

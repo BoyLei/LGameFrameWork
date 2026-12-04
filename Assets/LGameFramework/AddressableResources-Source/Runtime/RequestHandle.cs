@@ -6,7 +6,7 @@ namespace AddressableResources
     {
         private readonly Request request;
 
-        /// <summary>请求是否已终结；默认句柄为 true，取消在本次加载完成或预热下一步时确认。</summary>
+        /// <summary>请求是否已终结。默认句柄为 true。取消在加载完成或预热推进时确认，关闭服务时立即终结请求。</summary>
         public bool IsDone => request == null || request.IsDone;
 
         internal RequestHandle(Request request)

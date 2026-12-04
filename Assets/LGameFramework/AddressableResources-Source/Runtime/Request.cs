@@ -1,3 +1,4 @@
+using System;
 using UObject = UnityEngine.Object;
 
 namespace AddressableResources
@@ -6,6 +7,8 @@ namespace AddressableResources
     internal sealed class Request
     {
         internal UObject Owner { get; set; }
+
+        internal Action DetachLoadCompletion { get; set; }
 
         internal bool IsCancelled { get; set; }
 

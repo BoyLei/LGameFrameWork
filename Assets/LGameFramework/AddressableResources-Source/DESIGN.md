@@ -30,7 +30,7 @@ Load<GameObject> 被拒绝，禁止绕过 Prefab 计数。非 Prefab Release(ass
 
 Prefab 按 address 缓存，普通资源按 address 和泛型类型缓存。创建条目即调用一次 Addressables.LoadAssetAsync。同条目的请求复用句柄，各自注册 Addressables.Completed 回调。成功、失败和缓存命中都通过完成事件交付，具体回调时点由 Addressables 决定。
 
-ResourceManager 按缓存条目维护在途请求计数，回调返回后才解除保护。无效 owner、取消或 Shutdown 在完成回调处理时终止请求。激活期间再次检查请求和实例状态，已取消的实例安排销毁。回调开始前终结句柄，已交付资源归业务所有。预热在加载完成后进入每帧创建流程，每个请求每帧最多创建一个，并持续保护句柄直到预热结束。
+ResourceManager 按缓存条目登记在途请求，回调返回后才解除保护。无效 owner 或取消在加载完成或预热时确认。Shutdown 主动退订仍在等待的回调并终结请求。激活期间再次检查请求和实例状态，已取消的实例安排销毁。回调开始前终结请求句柄，已交付资源归业务所有。预热在加载完成后进入每帧创建流程，每个请求每帧最多创建一个，并持续保护句柄直到预热结束。
 
 Prewarm count 表示本请求增加的实例数；未配置时使用默认容量，容量为零则拒绝预热。逐帧创建，复用一个请求保护。取消保留已完成预热实例，未完成部分停止。手动预热超过容量时，清理开始才筛选超出的空闲实例。启动配置校验选中档位的预热数不超过容量。
 
@@ -58,7 +58,9 @@ RefCount 由 1→0 时设置 IdleSince；首次加载且零实例则 entry 创�
 
 ## 6. 关闭与不支持项
 
-业务停用后由 `AppMain.RequestStop` 调用 `Shutdown`。服务停止接单并终止未交付请求，后续 `Tick` 提交销毁并确认实例状态。所有实例确认销毁且加载释放完毕后，服务销毁自己的子节点并标记 `IsShutdownComplete`，AppMain 随后撤下全局引用。普通资源的已交付引用会在显式关闭时失效。若入口直接被销毁或退出时失去后续帧，服务尽力提交全部实例和自有节点的销毁，只释放已满足条件的句柄，并记录未完成的关闭。
+业务停用后由 `AppMain.RequestStop` 调用 `Shutdown`。该调用停止接单，终结未交付请求，提交所有实例及服务节点的销毁，并归还 Addressables 句柄。实例凭证和已交付资源引用同时失效。底层加载和销毁仍可能在引擎内部继续，关闭入口直接返回，AppMain 随即撤下全局引用。
+
+`OnApplicationQuit` 收到通知时调用上述入口。`UnityAppEntry.OnDestroy` 只撤下该入口持有的 `AppMain.Instance`。进程被系统终止时，客户端可能收不到退出回调。退回登录或切换场景时，由业务归还资源并按地址清池，资源服务继续运行。
 
 不支持线程调用、自动业务批量归还、远程下载调度、场景资源 API、catalog 热更、驻留策略、池对象组件状态自动复位。Addressables 自己管理 Bundle 依赖；不引入 Bundle 引用账本，不调用 ReleaseInstance（实例由 Object.Instantiate 创建）。
 
@@ -83,7 +85,7 @@ RefCount 由 1→0 时设置 IdleSince；首次加载且零实例则 entry 创�
 
 销毁检测是分帧的，RefCount 在确认前可能保守高于实际 Unity 存活数量；它不会在确认前偏低。绝不将请求/预热数量加入此计数。IdleSince=-1 表示有引用；从一到零以当前不缩放时间赋值，而不是沿用上次归还池的时间。
 
-每个 entry 的卸载条件为：操作结束 AND RefCount==0 AND 无保护请求 AND（失败 OR 已超缓存时间 OR Shutdown）。普通资源的交付账本以 Unity 对象的托管引用身份作为键，避免 Unity 假 null 语义阻碍销毁后归还；同一对象多个 entry 的交付按账本后进先出扣减。它是使用次数账本，不是业务所有权账本。
+运行中 entry 的淘汰条件为：操作结束 AND RefCount==0 AND 无保护请求 AND（失败 OR 已超缓存时间）。Shutdown 终止整个服务时归还全部持有的句柄。普通资源的交付账本按 Unity 对象的托管引用身份索引，允许对象被外部销毁后归还使用次数。同一对象的多条交付记录按后进先出扣减。
 
 ### 回收工厂的归还条件
 
@@ -115,7 +117,6 @@ RequestHandle Load<T>(string address, Action<Result<T>> callback,
 bool Release(UnityEngine.Object asset);
 void Tick();
 void Shutdown();
-bool IsShutdownComplete { get; }
 ```
 
 - address 必须非空白；使用原始字符串匹配，不自动规范大小写/路径/子资源语法，不跨别名合并。

@@ -75,14 +75,20 @@ namespace AddressableResources
         /// <summary>移除调用方已确认销毁的实例。最后一个实例销毁后开始缓存计时。</summary>
         internal void ConfirmDestroyedInstance(InstanceRecord record, double now)
         {
-            recordsByInstance.Remove(record.Instance);
-            recordsById.Remove(record.InstanceId);
-            record.State = InstanceState.Dead;
             if (--record.Prefab.RefCount == 0)
             {
                 record.Prefab.IdleSince = now;
             }
 
+            UnregisterInstance(record);
+        }
+
+        /// <summary>移除实例追踪。终止服务时所有 Prefab 句柄一并归还，无需更新计数。</summary>
+        internal void UnregisterInstance(InstanceRecord record)
+        {
+            recordsByInstance.Remove(record.Instance);
+            recordsById.Remove(record.InstanceId);
+            record.State = InstanceState.Dead;
             instanceRecords.Remove(record.Node);
         }
     }

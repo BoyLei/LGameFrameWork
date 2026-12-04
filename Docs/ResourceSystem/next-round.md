@@ -4,7 +4,7 @@
 
 Project3D 已由 `AppMain` 装配 `ResourceManager`。业务通过 `AppMain.Instance.Resources` 访问；旧 `IResourceService` 保留给独立示例和对应测试。运行时使用条件、归还方式和关闭时序见 [模块设计](../../Assets/LGameFramework/AddressableResources-Source/DESIGN.md)。
 
-`UnityAppEntry` 跨场景保留，在 `Update` 推进资源工作，在 `LateUpdate` 调度共享回收工厂。显式关闭先停业务，再调用 `AppMain.RequestStop`。入口继续驱动，资源服务完成加载和销毁确认后撤下 `AppMain.Instance`。直接退出时资源层尽力收尾，只有已符合条件的句柄才释放。
+`UnityAppEntry` 跨场景保留，在 `Update` 推进资源工作，在 `LateUpdate` 调度共享回收工厂。业务停用后，`AppMain.RequestStop` 调用一次 `Shutdown`，当次提交实例销毁并归还资源句柄，随后撤下 `AppMain.Instance`。收到 Unity 退出通知时走同一关闭入口。`OnDestroy` 只撤下该入口持有的全局实例。退回登录时资源服务继续运行。
 
 Game 层通过 `GameQualitySettings` 保存全局品质，并在启动时从生成的 `ResConfig` 取得资源参数。策划源、跨平台生成命令和参数约束见 [全局品质与资源配置](resource-config.md)。
 

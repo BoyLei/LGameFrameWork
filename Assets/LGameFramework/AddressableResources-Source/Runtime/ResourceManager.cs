@@ -7,7 +7,7 @@ namespace AddressableResources
 {
     /// <summary>装配加载后端并协调资源请求、借还和释放流程。</summary>
     /// <remarks>
-    /// 所有 API 仅限 Unity 主线程。宿主负责驱动 Tick 并等待 IsShutdownComplete。
+    /// 所有 API 仅限 Unity 主线程。宿主负责驱动 Tick，并在停止业务后调用 Shutdown。
     /// Owner 仅保护异步请求，业务负责归还已交付资源。
     /// </remarks>
     public sealed partial class ResourceManager
@@ -33,14 +33,11 @@ namespace AddressableResources
         /// <summary>每帧检查的资源缓存项数量上限。</summary>
         public int EntryBudget { get; }
 
-        /// <summary>是否已确认全部实例销毁、加载结束且底层引用归还完毕。</summary>
-        public bool IsShutdownComplete { get; private set; }
-
-        /// <summary>尚未确认销毁的真实实例数量，包含池内与正在销毁的实例。</summary>
+        /// <summary>运行中尚未确认销毁的实例数量，包含池内与正在销毁的实例。关闭时清除追踪记录。</summary>
         public int LiveInstanceCount => runtime.LiveInstanceCount;
 
         /// <summary>应用配置并在宿主下创建池节点，逐地址预热由首次 Tick 发起。</summary>
-        /// <param name="host">由调用方持有的跨场景宿主，关闭完成前保持存活。</param>
+        /// <param name="host">由调用方持有的跨场景宿主，服务运行期间保持存活。</param>
         /// <param name="configuration">服务本次启动使用的资源与池参数。</param>
         public ResourceManager(Transform host, ResourceConfiguration configuration)
         {
@@ -188,11 +185,16 @@ namespace AddressableResources
             try
             {
                 record.Instance.SetActive(false);
+                if (isStopping)
+                {
+                    return true;
+                }
+
                 GameObjectPool pool = poolManager.GetOrCreateGameObjectPool(record.Prefab.Key);
-                if (record.Instance != null && !isStopping && pool.Capacity != 0)
+                if (record.Instance != null && pool.Capacity != 0)
                 {
                     record.Instance.transform.SetParent(poolRoot, false);
-                    if (record.Instance != null && !isStopping && pool.Capacity != 0)
+                    if (!isStopping && record.Instance != null && pool.Capacity != 0)
                     {
                         PutIdleInstance(pool, record);
                         return true;
@@ -317,8 +319,8 @@ namespace AddressableResources
             return true;
         }
 
-        /// <summary>停止接单并分帧清理。先停用业务，再继续驱动 Tick 直到 IsShutdownComplete。</summary>
-        /// <remarks>会让普通资源已交付引用失效；等待中的底层加载不会被强制取消。</remarks>
+        /// <summary>停止接单，终止未交付请求，提交实例销毁并归还服务持有的句柄。</summary>
+        /// <remarks>调用前先停用业务。销毁与底层加载由 Unity 继续执行；重复调用无效。</remarks>
         public void Shutdown()
         {
             if (isStopping)
@@ -328,16 +330,50 @@ namespace AddressableResources
 
             isStopping = true;
             startupPrewarms = null;
-            poolManager.CancelExpiredCleanup();
-            // 实例确认与资源卸载由后续帧按各自预算完成。
-            assetDeliveries.Clear();
-            foreach (AssetEntry entry in assetEntries.Values)
+            foreach (HashSet<Request> requests in pendingRequests.Values)
             {
-                entry.RefCount = 0;
-                entry.IdleSince = CurrentTime;
+                foreach (Request request in requests)
+                {
+                    request.DetachLoadCompletion?.Invoke();
+                    request.DetachLoadCompletion = null;
+                    request.Finish();
+                }
             }
 
-            CompleteShutdownIfDrained();
+            pendingRequests.Clear();
+            prewarmRequests.Clear();
+            poolManager.Shutdown();
+            while (runtime.LiveInstanceCount != 0)
+            {
+                InstanceRecord record = runtime.GetNextInstanceRecord();
+                BeginDestroy(record);
+                runtime.UnregisterInstance(record);
+                recycleFactory.Release(record);
+            }
+
+            DestroyOwnedRoots();
+            assetDeliveries.Clear();
+            assetEntries.Clear();
+            entryCursor = null;
+            while (entries.First != null)
+            {
+                IResourceReference entry = entries.First.Value;
+                entries.RemoveFirst();
+                try
+                {
+                    entry.Release();
+                }
+                catch (Exception exception)
+                {
+                    ReportException(exception);
+                }
+
+                if (entry is PrefabEntry prefab)
+                {
+                    runtime.UnregisterPrefabEntry(prefab);
+                    recycleFactory.Release(prefab);
+                }
+            }
         }
     }
 }

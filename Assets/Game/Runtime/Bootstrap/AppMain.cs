@@ -39,17 +39,22 @@ public sealed class AppMain
         return true;
     }
 
-    /// <summary>先停止业务，再在 Unity 主线程请求关闭。资源清理期间仍需保留入口。</summary>
+    /// <summary>业务停止后在 Unity 主线程关闭资源服务并撤下全局实例。</summary>
     public void RequestStop()
     {
-        Resources.Shutdown();
-        ClearInstanceIfStopped();
+        try
+        {
+            Resources.Shutdown();
+        }
+        finally
+        {
+            ClearInstance();
+        }
     }
 
     internal void Tick()
     {
         Resources.Tick();
-        ClearInstanceIfStopped();
     }
 
     internal void ProcessEndOfFrame(Action<Exception> reportException)
@@ -57,32 +62,8 @@ public sealed class AppMain
         RecycleFactory.Shared.ProcessPendingReleases(reportException);
     }
 
-    /// <summary>当 Unity 入口被销毁、后续帧不可用时，尽可能清理并撤下应用实例。</summary>
-    internal void StopWithoutFrameDriver(Action<Exception> reportException)
-    {
-        try
-        {
-            Resources.FinishWithoutFrameDriver();
-        }
-        finally
-        {
-            ClearInstance();
-            if (Instance == null)
-            {
-                ProcessEndOfFrame(reportException);
-            }
-        }
-    }
-
-    private void ClearInstanceIfStopped()
-    {
-        if (Resources.IsShutdownComplete)
-        {
-            ClearInstance();
-        }
-    }
-
-    private void ClearInstance()
+    /// <summary>仅当当前实例仍由此对象代表时，撤下全局引用。</summary>
+    internal void ClearInstance()
     {
         if (ReferenceEquals(Instance, this))
         {

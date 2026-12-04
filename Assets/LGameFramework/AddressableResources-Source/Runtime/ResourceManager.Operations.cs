@@ -17,7 +17,8 @@ namespace AddressableResources
         private readonly Dictionary<(string Address, Type AssetType), AssetEntry> assetEntries =
             new Dictionary<(string Address, Type AssetType), AssetEntry>();
         private readonly LinkedList<IResourceReference> entries = new LinkedList<IResourceReference>();
-        private readonly Dictionary<IResourceReference, int> pendingRequests = new Dictionary<IResourceReference, int>();
+        private readonly Dictionary<IResourceReference, HashSet<Request>> pendingRequests =
+            new Dictionary<IResourceReference, HashSet<Request>>();
         private readonly Queue<PrewarmRequest> prewarmRequests = new Queue<PrewarmRequest>();
         private readonly Dictionary<UObject, List<AssetEntry>> assetDeliveries = new Dictionary<UObject, List<AssetEntry>>(ObjectReferenceComparer.Instance);
 
@@ -128,12 +129,18 @@ namespace AddressableResources
             IResourceReference entry, AsyncOperationHandle handle, UObject owner, Action<Request> onLoaded)
         {
             var request = new Request { Owner = owner };
-            pendingRequests.TryGetValue(entry, out int count);
-            pendingRequests[entry] = count + 1;
+            if (!pendingRequests.TryGetValue(entry, out HashSet<Request> requests))
+            {
+                requests = new HashSet<Request>();
+                pendingRequests.Add(entry, requests);
+            }
+
+            requests.Add(request);
             try
             {
-                handle.Completed += _ =>
+                void Complete(AsyncOperationHandle _)
                 {
+                    request.DetachLoadCompletion = null;
                     try
                     {
                         if (isStopping || !request.IsValid)
@@ -155,30 +162,38 @@ namespace AddressableResources
                         // 正在预热的请求保留保护，由预热结束时归还。
                         if (request.IsDone)
                         {
-                            ReleaseRequestProtection(entry);
+                            ReleaseRequestProtection(entry, request);
                         }
                     }
-                };
+                }
+
+                request.DetachLoadCompletion = () => handle.Completed -= Complete;
+                handle.Completed += Complete;
             }
             catch
             {
-                ReleaseRequestProtection(entry);
+                request.DetachLoadCompletion = null;
+                request.Finish();
+                ReleaseRequestProtection(entry, request);
                 throw;
             }
 
             return new RequestHandle(request);
         }
 
-        private void ReleaseRequestProtection(IResourceReference entry)
+        private void ReleaseRequestProtection(IResourceReference entry, Request request)
         {
-            int count = pendingRequests[entry] - 1;
-            if (count == 0)
+            // 业务回调可以关闭服务，届时请求保护已统一清除。
+            if (isStopping)
+            {
+                return;
+            }
+
+            HashSet<Request> requests = pendingRequests[entry];
+            requests.Remove(request);
+            if (requests.Count == 0)
             {
                 pendingRequests.Remove(entry);
-            }
-            else
-            {
-                pendingRequests[entry] = count;
             }
         }
 
@@ -315,7 +330,7 @@ namespace AddressableResources
                 {
                     if (request.IsDone)
                     {
-                        ReleaseRequestProtection(prewarm.Entry);
+                        ReleaseRequestProtection(prewarm.Entry, request);
                     }
                     else
                     {
@@ -348,6 +363,11 @@ namespace AddressableResources
         private void DeliverResult<TAsset>(Request request, Action<Result<TAsset>> callback, Result<TAsset> result)
         {
             request.Finish();
+            if (isStopping)
+            {
+                return;
+            }
+
             // 回调返回后才撤销请求保护，防止业务重入时提前释放句柄。
             try
             {
@@ -387,10 +407,15 @@ namespace AddressableResources
         private SpawnedInstance ActivateBorrowedInstance(InstanceRecord record)
         {
             record.Instance.transform.SetParent(null, false);
+            if (isStopping)
+            {
+                return default;
+            }
+
             // 仅解除父子关系仍可能留在持久化场景，借出时需要明确移入业务场景。
             SceneManager.MoveGameObjectToScene(record.Instance, SceneManager.GetActiveScene());
             record.Instance.SetActive(true);
-            return new SpawnedInstance(runtime, record);
+            return isStopping ? default : new SpawnedInstance(runtime, record);
         }
 
         private void PutIdleInstance(GameObjectPool pool, InstanceRecord record)
@@ -423,7 +448,7 @@ namespace AddressableResources
         /// <summary>由应用在 Unity 主线程每帧调用，推进预热、销毁确认和资源回收。</summary>
         public void Tick()
         {
-            if (IsShutdownComplete)
+            if (isStopping)
             {
                 return;
             }
@@ -442,38 +467,6 @@ namespace AddressableResources
             poolManager.ProcessCleanup(DestroyBudget);
             ScanInstances(ScanBudget);
             EvictIdleEntries(EntryBudget);
-            CompleteShutdownIfDrained();
-        }
-
-        /// <summary>宿主已失去帧驱动时提交剩余销毁，仅释放已确认安全的资源引用。</summary>
-        public void FinishWithoutFrameDriver()
-        {
-            Shutdown();
-            if (IsShutdownComplete)
-            {
-                return;
-            }
-
-            AdvancePrewarms();
-            poolManager.ProcessCleanup(int.MaxValue);
-            ScanInstances(int.MaxValue);
-            EvictIdleEntries(int.MaxValue);
-            CompleteShutdownIfDrained();
-            if (!IsShutdownComplete)
-            {
-                // 宿主可能仍存活，但已没有入口继续驱动。释放节点不代表子实例已确认销毁。
-                DestroyOwnedRoots();
-                Debug.LogError("ResourceManager shutdown interrupted: instances or loads remain pending. Pending handles were retained for safety.");
-            }
-        }
-
-        private void CompleteShutdownIfDrained()
-        {
-            if (isStopping && !IsShutdownComplete && runtime.LiveInstanceCount == 0 && entries.Count == 0)
-            {
-                DestroyOwnedRoots();
-                IsShutdownComplete = true;
-            }
         }
 
         private void DestroyOwnedRoots()
@@ -529,10 +522,6 @@ namespace AddressableResources
                     runtime.ConfirmDestroyedInstance(record, CurrentTime);
                     recycleFactory.Release(record);
                 }
-                else if (isStopping)
-                {
-                    BeginDestroy(record);
-                }
             }
         }
 
@@ -579,7 +568,7 @@ namespace AddressableResources
         private bool CanEvict(IResourceReference entry, AsyncOperationHandle handle, double idleSince, float idleTimeout)
         {
             return handle.IsDone && entry.RefCount == 0 && !pendingRequests.ContainsKey(entry) &&
-                (isStopping || handle.Status == AsyncOperationStatus.Failed || CurrentTime - idleSince >= idleTimeout);
+                (handle.Status == AsyncOperationStatus.Failed || CurrentTime - idleSince >= idleTimeout);
         }
     }
 }

@@ -100,6 +100,14 @@ namespace AddressableResources
             CancelExpiredCleanup();
         }
 
+        /// <summary>关闭时提交全部空闲实例的销毁，并移除池配置。</summary>
+        internal void Shutdown()
+        {
+            ReleaseAllPools();
+            ProcessCleanup(int.MaxValue);
+            pools.Clear();
+        }
+
         internal void ReleaseExpiredPools(double cutoff, float defaultIdleSeconds)
         {
             if (poolsPendingCleanup.Count != 0)
