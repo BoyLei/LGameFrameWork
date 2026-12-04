@@ -5,16 +5,36 @@ namespace LGameFramework.Core
 {
     /// <summary>为项目各模块按具体类型复用托管对象，在帧末清理已提交归还的对象。</summary>
     /// <remarks>请在 Unity 主线程使用。</remarks>
-    public sealed class RecycleFactory
+    public sealed class RecycleFactory : ServiceModule<RecycleFactory>
     {
         private readonly Dictionary<Type, ObjectPool<IRecycle>> availableByType = new Dictionary<Type, ObjectPool<IRecycle>>();
         private readonly Queue<IRecycle> pendingReleases = new Queue<IRecycle>();
 
-        /// <summary>项目各模块共用的回收工厂。</summary>
-        public static RecycleFactory Shared { get; } = new RecycleFactory();
+        private readonly Action<Exception> reportShutdownException;
 
-        private RecycleFactory()
+        private RecycleFactory(Action<Exception> reportShutdownException)
         {
+            this.reportShutdownException = reportShutdownException ?? throw new ArgumentNullException(nameof(reportShutdownException));
+        }
+
+        /// <summary>由宿主启动项目共用的回收工厂，并提供关闭时的异常报告入口。</summary>
+        public static RecycleFactory Start(Action<Exception> reportException)
+        {
+            return StartService(() => new RecycleFactory(reportException));
+        }
+
+        /// <summary>处理当前待归还的对象并清空托管对象库存。</summary>
+        protected override void OnShutdown()
+        {
+            try
+            {
+                ProcessPendingReleases(reportShutdownException);
+            }
+            finally
+            {
+                pendingReleases.Clear();
+                availableByType.Clear();
+            }
         }
 
         /// <summary>按具体类型借出一个对象，空闲池为空时创建新对象。</summary>

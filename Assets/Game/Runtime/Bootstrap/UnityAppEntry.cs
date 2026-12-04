@@ -35,7 +35,7 @@ namespace LGame.Game.Bootstrap
                 return;
             }
 
-            if (AppMain.Instance == app || AppMain.Instance == null)
+            if (AppMain.IsStarted && AppMain.Instance == app)
             {
                 app.ProcessEndOfFrame(reportCleanupException);
             }

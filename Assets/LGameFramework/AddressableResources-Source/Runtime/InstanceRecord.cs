@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace AddressableResources
 {
-    /// <summary>记录一次真实实例化的归属、借还状态与空闲起点。</summary>
+    /// <summary>记录一次真实实例化的归属和借还状态。</summary>
     internal sealed class InstanceRecord : IRecycle
     {
         internal long InstanceId { get; set; }
@@ -16,8 +16,6 @@ namespace AddressableResources
         internal PrefabEntry Prefab { get; set; }
 
         internal InstanceState State { get; set; }
-
-        internal double IdleSince { get; set; } = -1;
 
         internal LinkedListNode<InstanceRecord> Node { get; }
 
@@ -35,7 +33,6 @@ namespace AddressableResources
             Instance = null;
             Prefab = null;
             State = InstanceState.Dead;
-            IdleSince = -1;
         }
     }
 }

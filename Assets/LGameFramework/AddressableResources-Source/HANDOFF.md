@@ -11,7 +11,7 @@ Project3D 新窗口续谈入口见 [资源管理设计交接](../../../Docs/Reso
 1. 将 `AddressableResources-Source` 目录连同对应的 `.meta` 放进目标工程的 `Assets`，例如 `Assets/Framework/AddressableResources`。该目录包含资源运行时、设计和交接文档。移植时保留现有 `.meta` 和 GUID。ResourceManager 由宿主在运行时创建，旧版本若在场景上挂有该组件，应改为宿主装配并迁入原配置。 [Unity 资产元数据文档](https://docs.unity3d.com/2022.3/Documentation/Manual/AssetMetadata.html)
 2. 确认目标工程已安装 Addressables，并核对 `ProjectSettings/ProjectVersion.txt` 与 `Packages/packages-lock.json`。原验证使用 Unity 2022.3.62f3c1 和 Addressables 1.22.3。保留目标工程已有配置，一次只导入一份运行时代码。独立工程的测试范围见下方记录。
 3. [运行时 asmdef](Runtime/AddressableResources.Runtime.asmdef) 引用 `LGameFramework.Runtime`、`Unity.Addressables` 和 `Unity.ResourceManager`。独立导入时使用目标工程现有的框架程序集，或一并导入提供下表所列 Core 对象池和回收工厂的 `LGameFramework.Runtime` 程序集。目标业务 asmdef 引用 `AddressableResources.Runtime`，直接使用 Core 类型时也需引用 `LGameFramework.Runtime`。 [Unity 程序集定义文档](https://docs.unity3d.com/2022.3/Documentation/Manual/ScriptCompilationAssemblyDefinitionFiles.html)
-4. 接入前先查目标工程已有的资源服务和启动入口。Project3D 已由 `UnityAppEntry` 通过 `AppMain` 启动资源服务并调度回收。独立验证时，由测试场景的宿主传入持久节点和 `ResourceConfiguration` 创建 `ResourceManager`，在主线程逐帧调用 `Tick`，帧末调用 `RecycleFactory.Shared.ProcessPendingReleases(Debug.LogException)`。给一个真实 Prefab 配置 Addressables 地址，并试跑 `Spawn → Recycle → TrySpawn`。退出时先停业务，再调用一次 `Shutdown`。Group、Bundle、Catalog 和内容构建由目标工程维护。
+4. Project3D 由 `AppMain` 依次启动 `RecycleFactory`、`PoolManager` 和 `ResourceManager`。独立宿主调用相同的 `Start` 入口，在主线程逐帧驱动池和资源服务，帧末处理回收工厂。用真实 Addressables Prefab 验证 `Spawn → Recycle → TrySpawn`。退出时先停止业务，再以相反顺序调用各服务的 `Shutdown`。Group、Bundle、Catalog 和内容构建由目标工程维护。
 
 ## 当前实现
 
@@ -19,10 +19,10 @@ Project3D 新窗口续谈入口见 [资源管理设计交接](../../../Docs/Reso
 | --- | --- |
 | [ResourceManager.cs](Runtime/ResourceManager.cs) / [ResourceManager.Operations.cs](Runtime/ResourceManager.Operations.cs) | 由宿主持有的 C# 服务，使用 Addressables 加载，并编排实例化、借还、完成回调和缓存释放。 |
 | [ResourceRuntime.cs](Runtime/ResourceRuntime.cs) | 维护 Prefab 加载条目、句柄与真实实例的映射，登记和移除实例，维护 Prefab 实例引用数。 |
-| [InstanceRecord.cs](Runtime/InstanceRecord.cs) / [PrefabEntry.cs](Runtime/PrefabEntry.cs) | 每次真实 Instantiate 登记实例标识、实例对象、Prefab 条目、当前状态与空闲起点，跨借还复用同一记录。Prefab 条目负责底层加载操作、实例引用数和归零后的空闲计时。 |
-| [RecycleFactory.cs](../Runtime/Core/RecycleFactory.cs) / [IRecycle.cs](../Runtime/Core/IRecycle.cs) | 框架 Core 提供的托管回收工厂。ResourceManager 和其他程序集通过 `RecycleFactory.Shared` 共用工厂。资源模块目前复用实例记录和 Prefab 条目，归还前解除追踪，提交后由宿主调度工厂在帧末清理和入池。 |
-| [GameObjectPool.cs](Runtime/GameObjectPool.cs) | 按资源地址保存空闲 GameObject。借出移除节点，归还完成后重新入池。 |
-| [ObjectPoolManager.cs](Runtime/ObjectPoolManager.cs) | 按唯一键注册和查找池，应用地址配置并调度分帧或立即清理。 |
+| [InstanceRecord.cs](Runtime/InstanceRecord.cs) / [PrefabEntry.cs](Runtime/PrefabEntry.cs) | 每次真实 Instantiate 登记实例标识、实例对象、Prefab 条目和当前状态，跨借还复用同一记录。Prefab 条目负责底层加载操作、实例引用数和归零后的空闲计时。 |
+| [RecycleFactory.cs](../Runtime/Core/RecycleFactory.cs) / [IRecycle.cs](../Runtime/Core/IRecycle.cs) | 框架 Core 提供的托管回收工厂。ResourceManager 和其他程序集通过 `RecycleFactory.Instance` 共用工厂。资源模块复用实例记录和 Prefab 条目，归还前解除追踪，提交后由宿主调度工厂在帧末清理和入池。 |
+| [GameObjectPool.cs](Runtime/GameObjectPool.cs) | 保存空闲 GameObject 和入池时间，判断过期和超容量，自行摘除库存并提交销毁。 |
+| [PoolManager.cs](../Runtime/Core/PoolManager.cs) | 按唯一键注册和查找池，调用池的释放入口并调度清理预算。由 AppMain 启停，通过 PoolManager.Instance 全局访问。 |
 | [IObjectPool.cs](../Runtime/Core/IObjectPool.cs) / [ObjectPool.cs](../Runtime/Core/ObjectPool.cs) | 框架 Core 中 `LGameFramework.Core` 命名空间下的公开接口和普通 C# 泛型池。泛型池按后进先出保存空闲对象，资源地址、超时与销毁由资源模块管理。 |
 | [RequestHandle.cs](Runtime/RequestHandle.cs) | 单次请求的取消标记。加载由 Addressables 完成回调推进，请求保护持续到业务回调结束。 |
 | [IResourceReference.cs](Runtime/IResourceReference.cs) | 缓存清理使用的引用数与底层句柄释放接口。Prefab 与普通资源各自持有 Addressables 句柄。 |
@@ -39,7 +39,7 @@ Project3D 新窗口续谈入口见 [资源管理设计交接](../../../Docs/Reso
 - 实例在初始化完成后入池。池的 Count 表示空闲条目数，借出时取最近入池的对象并移除节点。资源层用托管引用身份查 InstanceRecord，按记录的 Prefab.Key 寻找原池。已被外部销毁的条目会在借出、清理或轮转确认时摘除。
 - 容量只计算存活的空闲库存。启动时按品质配置，手动切换可调用 ConfigurePool。调小容量后在清理时淘汰超量空闲对象。调大容量后使用新限制，原有空闲计时继续累计。容量为零时仍可 Spawn，归还时直接提交销毁。
 - 调用方根据内存情况选择 ReleaseExpiredPools 或 ReleaseExpiredPoolsImmediately。分帧模式按预算轮转各池，清理时选最早入池且超量或过期的对象。立即模式按同一条件在调用当帧提交销毁。尚未摘除的对象仍可借出。
-- ReleasePool 和 ReleaseAllPools 当场摘除各自范围内的空闲库存，资源层按预算提交销毁。正常运行中，ResourceManager 确认实例已销毁后才注销记录并扣减 Prefab 引用。关闭时当次提交已排队和剩余实例的销毁，并统一归还持有的句柄。
+- ReleasePool 和 ReleaseAllPools 调用池的 Release。池当场摘除空闲库存，在管理器分配预算后提交销毁。正常运行中，ResourceManager 确认实例已销毁后才注销记录并扣减 Prefab 引用。关闭时当次提交已排队和剩余实例的销毁，并统一归还持有的句柄。
 - `SpawnedInstance` 代表一次借出。归还后旧值的 GameObject 返回 null，再次归还会被拒绝。需要比较两次借出的 Unity 对象时，在第一次归还之前读取 GameObject。
 
 ## 验证基线与验收重点

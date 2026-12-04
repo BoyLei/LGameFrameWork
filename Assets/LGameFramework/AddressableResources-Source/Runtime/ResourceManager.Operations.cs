@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using LGameFramework.Core;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
@@ -12,25 +11,6 @@ namespace AddressableResources
     /// <summary>实现资源服务的请求、实例操作和缓存释放流程。</summary>
     public sealed partial class ResourceManager
     {
-        private readonly ResourceRuntime runtime = new ResourceRuntime();
-        private readonly RecycleFactory recycleFactory = RecycleFactory.Shared;
-        private readonly Dictionary<(string Address, Type AssetType), AssetEntry> assetEntries =
-            new Dictionary<(string Address, Type AssetType), AssetEntry>();
-        private readonly LinkedList<IResourceReference> entries = new LinkedList<IResourceReference>();
-        private readonly Dictionary<IResourceReference, HashSet<Request>> pendingRequests =
-            new Dictionary<IResourceReference, HashSet<Request>>();
-        private readonly Queue<PrewarmRequest> prewarmRequests = new Queue<PrewarmRequest>();
-        private readonly Dictionary<UObject, List<AssetEntry>> assetDeliveries = new Dictionary<UObject, List<AssetEntry>>(ObjectReferenceComparer.Instance);
-
-        private readonly ObjectPoolManager poolManager;
-        private ResourceConfiguration.Pool[] startupPrewarms;
-        private Transform poolRoot;
-        private Transform staging;
-        private LinkedListNode<IResourceReference> entryCursor;
-        private bool isStopping;
-
-        private double CurrentTime => Time.realtimeSinceStartupAsDouble;
-
         private void InitializeRoots(Transform root)
         {
             poolRoot = new GameObject("Idle instances").transform;
@@ -68,7 +48,7 @@ namespace AddressableResources
                 return;
             }
 
-            int count = Math.Min(configuredCount, poolManager.GetCapacity(address));
+            int count = Math.Min(configuredCount, GetPoolCapacity(address));
             if (count > 0)
             {
                 Prewarm(address, count, ReportStartupPrewarmResult);
@@ -381,7 +361,7 @@ namespace AddressableResources
 
         private void CreateInstance(PrefabEntry entry, GameObject prefab)
         {
-            GameObjectPool pool = poolManager.GetOrCreateGameObjectPool(entry.Key);
+            GameObjectPool pool = GetOrCreateGameObjectPool(entry.Key);
             GameObject instanceObject = UObject.Instantiate(prefab, staging, false);
             InstanceRecord record = recycleFactory.Create<InstanceRecord>();
             runtime.RegisterInstance(record, entry, instanceObject);
@@ -418,11 +398,50 @@ namespace AddressableResources
             return isStopping ? default : new SpawnedInstance(runtime, record);
         }
 
-        private void PutIdleInstance(GameObjectPool pool, InstanceRecord record)
+        private GameObjectPool GetOrCreateGameObjectPool(string address)
+        {
+            if (!resourcePools.TryGetValue(address, out GameObjectPool pool))
+            {
+                pool = new GameObjectPool(address, DefaultPoolCapacity, MarkPoolInstanceDestroying)
+                {
+                    IdleSeconds = DefaultPoolInstanceIdleSeconds
+                };
+                poolManager.RegisterPool(pool);
+                resourcePools.Add(address, pool);
+            }
+
+            return pool;
+        }
+
+        private int GetPoolCapacity(string address)
+        {
+            return resourcePools.TryGetValue(address, out GameObjectPool pool) ? pool.Capacity : DefaultPoolCapacity;
+        }
+
+        private void ReleaseOwnedPools()
+        {
+            poolManager.ReleaseAndUnregisterPools(resourcePools.Values);
+            resourcePools.Clear();
+        }
+
+        private static void PutIdleInstance(GameObjectPool pool, InstanceRecord record)
         {
             pool.Put(record.Instance);
-            record.IdleSince = CurrentTime;
             record.State = InstanceState.Pooled;
+        }
+
+        /// <summary>同步记录池已摘除的对象。Prefab 引用计数由销毁确认更新。</summary>
+        private void MarkPoolInstanceDestroying(GameObject instance)
+        {
+            runtime.GetInstanceRecord(instance).State = InstanceState.Destroying;
+        }
+
+        private void RemoveFromPool(InstanceRecord record)
+        {
+            if (record.State == InstanceState.Pooled)
+            {
+                resourcePools[record.Prefab.Key].Remove(record.Instance);
+            }
         }
 
         private void BeginDestroy(InstanceRecord record)
@@ -432,7 +451,7 @@ namespace AddressableResources
                 return;
             }
 
-            poolManager.RemoveFromPool(record);
+            RemoveFromPool(record);
             record.State = InstanceState.Destroying;
             SubmitDestroy(record.Instance);
         }
@@ -464,7 +483,6 @@ namespace AddressableResources
             }
 
             AdvancePrewarms();
-            poolManager.ProcessCleanup(DestroyBudget);
             ScanInstances(ScanBudget);
             EvictIdleEntries(EntryBudget);
         }
@@ -486,28 +504,16 @@ namespace AddressableResources
 
         private InstanceRecord TakeInstanceRecord(string address)
         {
-            if (!(poolManager.Find<GameObject>(address) is GameObjectPool pool))
+            GameObject instance = resourcePools.TryGetValue(address, out GameObjectPool pool) ? pool.Get() : null;
+            if (instance == null)
             {
                 return null;
             }
 
-            while (pool.Count != 0)
-            {
-                GameObject instance = pool.Get();
-                InstanceRecord record = runtime.GetInstanceRecord(instance);
-                record.IdleSince = -1;
-                if (instance != null)
-                {
-                    record.BorrowVersion++;
-                    record.State = InstanceState.Borrowed;
-                    return record;
-                }
-
-                // 轮转扫描仍负责确认死亡并扣减 Prefab 引用。
-                record.State = InstanceState.Destroying;
-            }
-
-            return null;
+            InstanceRecord record = runtime.GetInstanceRecord(instance);
+            record.BorrowVersion++;
+            record.State = InstanceState.Borrowed;
+            return record;
         }
 
         private void ScanInstances(int budget)
@@ -518,7 +524,7 @@ namespace AddressableResources
                 InstanceRecord record = runtime.GetNextInstanceRecord();
                 if (record.Instance == null)
                 {
-                    poolManager.RemoveFromPool(record);
+                    RemoveFromPool(record);
                     runtime.ConfirmDestroyedInstance(record, CurrentTime);
                     recycleFactory.Release(record);
                 }

@@ -3,7 +3,8 @@
   "rootNamespace": "LGame.Game.Tests",
   "references": [
     "LGame.Game",
-    "AddressableResources.Runtime"
+    "AddressableResources.Runtime",
+    "LGameFramework.Runtime"
   ],
   "includePlatforms": [
     "Editor"

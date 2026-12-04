@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using AddressableResources;
 using LGame.Game.Settings;
+using LGameFramework.Core;
 using NUnit.Framework;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -61,6 +62,9 @@ namespace LGame.Game.Tests
                 app = (AppMain)arguments[1];
 
                 Assert.That(AppMain.Instance, Is.SameAs(app));
+                Assert.That(ResourceManager.Instance, Is.SameAs(app.Resources));
+                Assert.That(PoolManager.IsStarted, Is.True);
+                Assert.That(RecycleFactory.IsStarted, Is.True);
                 Assert.That(host.transform.childCount, Is.EqualTo(2));
                 ResourceConfiguration configuration = ResConfig.Get(GameQualityLevel.Low);
                 GameQualitySettings.SetQualityLevel(GameQualityLevel.High);
@@ -79,24 +83,133 @@ namespace LGame.Game.Tests
                 GameQualitySettings.SetQualityLevel(previous);
             }
 
-            Assert.That(AppMain.Instance, Is.Null);
+            Assert.That(AppMain.IsStarted, Is.False);
+            Assert.That(ResourceManager.IsStarted, Is.False);
+            Assert.That(PoolManager.IsStarted, Is.False);
+            Assert.That(RecycleFactory.IsStarted, Is.False);
         }
 
         [Test]
         public void RejectsDuplicatePoolAddressesBeforeCreatingRoots()
         {
             var host = new GameObject("Invalid pool configuration test host");
+            PoolManager pools = null;
+            RecycleFactory factory = null;
             try
             {
                 var pool = new ResourceConfiguration.Pool("tests/prefab", 2, 1, -1f);
                 var configuration = new ResourceConfiguration(30f, 0f, 60f, 16, 64, 8, 16, pool, pool);
 
-                Assert.Throws<ArgumentException>(() => new ResourceManager(host.transform, configuration));
+                pools = PoolManager.Start(configuration.DestroyBudget);
+                factory = RecycleFactory.Start(Debug.LogException);
+                var unrelatedPool = new ObjectPool<object>("tests/unrelated");
+                pools.RegisterPool(unrelatedPool);
+
+                Assert.Throws<ArgumentException>(() => ResourceManager.Start(host.transform, configuration));
                 Assert.That(host.transform.childCount, Is.Zero);
+                Assert.That(ResourceManager.IsStarted, Is.False);
+                Assert.That(pools.Find<GameObject>(pool.Address), Is.Null);
+                Assert.That(pools.Find<object>(unrelatedPool.Key), Is.SameAs(unrelatedPool));
             }
             finally
             {
                 Object.DestroyImmediate(host);
+                pools?.Shutdown();
+                factory?.Shutdown();
+            }
+        }
+
+        [Test]
+        public void FailedApplicationStartupRollsBackOnlyTheServicesItStarted()
+        {
+            var host = new GameObject("Conflicting service startup test host");
+            PoolManager existing = PoolManager.Start(1);
+            try
+            {
+                MethodInfo tryStart = typeof(AppMain).GetMethod("TryStart", BindingFlags.Static | BindingFlags.NonPublic);
+                object[] arguments = { host.transform, null };
+
+                var failure = Assert.Throws<TargetInvocationException>(() => tryStart.Invoke(null, arguments));
+
+                Assert.That(failure.InnerException, Is.TypeOf<InvalidOperationException>());
+                Assert.That(AppMain.IsStarted, Is.False);
+                Assert.That(ResourceManager.IsStarted, Is.False);
+                Assert.That(RecycleFactory.IsStarted, Is.False);
+                Assert.That(PoolManager.Instance, Is.SameAs(existing));
+            }
+            finally
+            {
+                existing.Shutdown();
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
+        public void ResourceManagerOnlyReleasesItsOwnPools()
+        {
+            var host = new GameObject("Shared pool test host");
+            AppMain app = null;
+            try
+            {
+                MethodInfo tryStart = typeof(AppMain).GetMethod("TryStart", BindingFlags.Static | BindingFlags.NonPublic);
+                object[] arguments = { host.transform, null };
+                Assert.That(tryStart.Invoke(null, arguments), Is.True);
+                app = (AppMain)arguments[1];
+                PoolManager pools = PoolManager.Instance;
+
+                const string resourceAddress = "tests/owned-prefab";
+                app.Resources.ConfigurePool(resourceAddress, 2);
+                Assert.That(pools.Find<GameObject>(resourceAddress), Is.Not.Null);
+
+                var unrelatedPool = new ObjectPool<object>("tests/shared-pool");
+                unrelatedPool.Put(new object());
+                pools.RegisterPool(unrelatedPool);
+                app.Resources.ReleasePool(unrelatedPool.Key);
+                app.Resources.ReleaseAllPools();
+                Assert.That(unrelatedPool.Count, Is.EqualTo(1));
+
+                Object.DestroyImmediate(host);
+                app.Resources.Shutdown();
+                Assert.That(pools.Find<GameObject>(resourceAddress), Is.Null);
+                Assert.That(pools.Find<object>(unrelatedPool.Key), Is.SameAs(unrelatedPool));
+                Assert.That(unrelatedPool.Count, Is.EqualTo(1));
+
+                app.RequestStop();
+                Assert.That(pools.Find<object>(unrelatedPool.Key), Is.Null);
+                Assert.That(unrelatedPool.Count, Is.Zero);
+            }
+            finally
+            {
+                if (host != null)
+                {
+                    Object.DestroyImmediate(host);
+                }
+
+                app?.RequestStop();
+            }
+        }
+
+        [Test]
+        public void PoolServiceCanRestartAfterTheCurrentInstanceShutsDown()
+        {
+            PoolManager first = PoolManager.Start(1);
+            PoolManager second = null;
+            try
+            {
+                Assert.That(PoolManager.Instance, Is.SameAs(first));
+                Assert.Throws<InvalidOperationException>(() => PoolManager.Start(1));
+
+                first.Shutdown();
+                Assert.Throws<InvalidOperationException>(() => _ = PoolManager.Instance);
+                second = PoolManager.Start(1);
+                first.Shutdown();
+                Assert.That(PoolManager.Instance, Is.SameAs(second));
+                Assert.That(second, Is.Not.SameAs(first));
+            }
+            finally
+            {
+                first.Shutdown();
+                second?.Shutdown();
             }
         }
     }

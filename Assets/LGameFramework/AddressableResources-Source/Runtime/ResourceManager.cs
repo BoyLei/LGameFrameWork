@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LGameFramework.Core;
 using UnityEngine;
 using UObject = UnityEngine.Object;
 
@@ -7,39 +8,21 @@ namespace AddressableResources
 {
     /// <summary>装配加载后端并协调资源请求、借还和释放流程。</summary>
     /// <remarks>
-    /// 所有 API 仅限 Unity 主线程。宿主负责驱动 Tick，并在停止业务后调用 Shutdown。
+    /// 所有 API 仅限 Unity 主线程。宿主驱动共享池服务和资源服务，并在停止业务后关闭服务。
     /// Owner 仅保护异步请求，业务负责归还已交付资源。
     /// </remarks>
-    public sealed partial class ResourceManager
+    public sealed partial class ResourceManager : ServiceModule<ResourceManager>
     {
-        /// <summary>Prefab 在实例引用归零后的缓存秒数。</summary>
-        public float PrefabIdleSeconds { get; }
-
-        /// <summary>普通资源在使用引用归零后的缓存秒数。</summary>
-        public float AssetIdleSeconds { get; }
-
-        /// <summary>空闲池实例的全局默认秒数。</summary>
-        public float DefaultPoolInstanceIdleSeconds { get; }
-
-        /// <summary>未配置地址的池容量。</summary>
-        public int DefaultPoolCapacity { get; }
-
-        /// <summary>每帧检查真实销毁状态的实例数量上限。</summary>
-        public int ScanBudget { get; }
-
-        /// <summary>每帧池清理发起的销毁数量上限。</summary>
-        public int DestroyBudget { get; }
-
-        /// <summary>每帧检查的资源缓存项数量上限。</summary>
-        public int EntryBudget { get; }
-
-        /// <summary>运行中尚未确认销毁的实例数量，包含池内与正在销毁的实例。关闭时清除追踪记录。</summary>
-        public int LiveInstanceCount => runtime.LiveInstanceCount;
-
-        /// <summary>应用配置并在宿主下创建池节点，逐地址预热由首次 Tick 发起。</summary>
+        /// <summary>由宿主启动资源服务并创建池节点，逐地址预热由首次 Tick 发起。</summary>
         /// <param name="host">由调用方持有的跨场景宿主，服务运行期间保持存活。</param>
         /// <param name="configuration">服务本次启动使用的资源与池参数。</param>
-        public ResourceManager(Transform host, ResourceConfiguration configuration)
+        /// <remarks>宿主应先启动池服务和回收工厂。</remarks>
+        public static ResourceManager Start(Transform host, ResourceConfiguration configuration)
+        {
+            return StartService(() => new ResourceManager(host, configuration));
+        }
+
+        private ResourceManager(Transform host, ResourceConfiguration configuration)
         {
             if (host == null)
             {
@@ -51,6 +34,8 @@ namespace AddressableResources
                 throw new ArgumentNullException(nameof(configuration));
             }
 
+            poolManager = PoolManager.Instance;
+            recycleFactory = RecycleFactory.Instance;
             PrefabIdleSeconds = configuration.PrefabIdleSeconds;
             AssetIdleSeconds = configuration.AssetIdleSeconds;
             DefaultPoolInstanceIdleSeconds = configuration.DefaultPoolInstanceIdleSeconds;
@@ -58,36 +43,35 @@ namespace AddressableResources
             ScanBudget = configuration.ScanBudget;
             DestroyBudget = configuration.DestroyBudget;
             EntryBudget = configuration.EntryBudget;
-            poolManager = new ObjectPoolManager(runtime, SubmitDestroy, DefaultPoolCapacity);
 
-            var addresses = new HashSet<string>(StringComparer.Ordinal);
-            var prewarms = new List<ResourceConfiguration.Pool>();
-            foreach (ResourceConfiguration.Pool pool in configuration.Pools)
-            {
-                if (!addresses.Add(pool.Address))
-                {
-                    throw new ArgumentException("Duplicate pool address: " + pool.Address, nameof(configuration));
-                }
-
-                ConfigurePool(pool.Address, pool.Capacity, pool.IdleSeconds);
-                if (pool.PrewarmCount < 0 || pool.PrewarmCount > pool.Capacity)
-                {
-                    throw new ArgumentException("Pool prewarm count must be between zero and capacity: " + pool.Address, nameof(configuration));
-                }
-
-                if (pool.PrewarmCount > 0)
-                {
-                    prewarms.Add(pool);
-                }
-            }
-
-            startupPrewarms = prewarms.ToArray();
             try
             {
+                var prewarms = new List<ResourceConfiguration.Pool>();
+                foreach (ResourceConfiguration.Pool pool in configuration.Pools)
+                {
+                    if (resourcePools.ContainsKey(pool.Address))
+                    {
+                        throw new ArgumentException("Duplicate pool address: " + pool.Address, nameof(configuration));
+                    }
+
+                    ConfigurePool(pool.Address, pool.Capacity, pool.IdleSeconds);
+                    if (pool.PrewarmCount < 0 || pool.PrewarmCount > pool.Capacity)
+                    {
+                        throw new ArgumentException("Pool prewarm count must be between zero and capacity: " + pool.Address, nameof(configuration));
+                    }
+
+                    if (pool.PrewarmCount > 0)
+                    {
+                        prewarms.Add(pool);
+                    }
+                }
+
+                startupPrewarms = prewarms.ToArray();
                 InitializeRoots(host);
             }
             catch
             {
+                ReleaseOwnedPools();
                 DestroyOwnedRoots();
                 throw;
             }
@@ -97,7 +81,7 @@ namespace AddressableResources
         /// <param name = "address">稳定的 Prefab 地址。</param>
         /// <param name = "capacity">非负的空闲库存容量，超额由清理入口处理。0 表示后续归还时直接销毁。</param>
         /// <param name = "ttlSeconds">空闲秒数。-1 继承全局默认，其他值必须非负且有限。</param>
-        public void ConfigurePool(string address, int capacity, float ttlSeconds = ObjectPoolManager.InheritIdleSeconds)
+        public void ConfigurePool(string address, int capacity, float ttlSeconds = GameObjectPool.InheritIdleSeconds)
         {
             EnsureRunning();
             ValidateAddress(address);
@@ -106,13 +90,15 @@ namespace AddressableResources
                 throw new ArgumentOutOfRangeException(nameof(capacity));
             }
 
-            if (ttlSeconds != ObjectPoolManager.InheritIdleSeconds &&
+            if (ttlSeconds != GameObjectPool.InheritIdleSeconds &&
                 (ttlSeconds < 0 || float.IsNaN(ttlSeconds) || float.IsInfinity(ttlSeconds)))
             {
                 throw new ArgumentOutOfRangeException(nameof(ttlSeconds));
             }
 
-            poolManager.Configure(address, capacity, ttlSeconds);
+            GameObjectPool pool = GetOrCreateGameObjectPool(address);
+            pool.Capacity = capacity;
+            pool.IdleSeconds = ttlSeconds == GameObjectPool.InheritIdleSeconds ? DefaultPoolInstanceIdleSeconds : ttlSeconds;
         }
 
         /// <summary>加载或复用 Prefab 实例，在 Addressables 完成回调中交付结果。</summary>
@@ -190,7 +176,7 @@ namespace AddressableResources
                     return true;
                 }
 
-                GameObjectPool pool = poolManager.GetOrCreateGameObjectPool(record.Prefab.Key);
+                GameObjectPool pool = GetOrCreateGameObjectPool(record.Prefab.Key);
                 if (record.Instance != null && pool.Capacity != 0)
                 {
                     record.Instance.transform.SetParent(poolRoot, false);
@@ -225,7 +211,7 @@ namespace AddressableResources
                 throw new ArgumentOutOfRangeException(nameof(count));
             }
 
-            if (poolManager.GetCapacity(address) == 0)
+            if (GetPoolCapacity(address) == 0)
             {
                 throw new InvalidOperationException("Prewarm requires a positive pool capacity");
             }
@@ -240,14 +226,21 @@ namespace AddressableResources
         {
             EnsureRunning();
             ValidateAddress(address);
-            poolManager.ReleasePool(address);
+            if (resourcePools.ContainsKey(address))
+            {
+                poolManager.ReleasePool(address);
+            }
         }
 
         /// <summary>立即摘除当前全部空闲实例，随后按帧销毁。之后归还的实例可以重新入池。</summary>
         public void ReleaseAllPools()
         {
             EnsureRunning();
-            poolManager.ReleaseAllPools();
+            poolManager.CancelExpiredCleanup(resourcePools.Values);
+            foreach (GameObjectPool pool in resourcePools.Values)
+            {
+                poolManager.ReleasePool(pool.Key);
+            }
         }
 
         /// <summary>分帧清理超出容量或已过期的空闲实例。</summary>
@@ -255,7 +248,7 @@ namespace AddressableResources
         public void ReleaseExpiredPools()
         {
             EnsureRunning();
-            poolManager.ReleaseExpiredPools(CurrentTime, DefaultPoolInstanceIdleSeconds);
+            poolManager.ReleaseExpiredPools(resourcePools.Values, CurrentTime);
         }
 
         /// <summary>在调用当帧为超出容量或已过期的空闲实例提交销毁，不占用分帧预算。</summary>
@@ -263,7 +256,7 @@ namespace AddressableResources
         public void ReleaseExpiredPoolsImmediately()
         {
             EnsureRunning();
-            poolManager.ReleaseExpiredPoolsImmediately(CurrentTime, DefaultPoolInstanceIdleSeconds);
+            poolManager.ReleaseExpiredPoolsImmediately(resourcePools.Values, CurrentTime);
         }
 
         /// <summary>合并加载非 Prefab 资源，通过 Addressables 完成回调交付，每次成功交付配对一次 Release。</summary>
@@ -320,14 +313,9 @@ namespace AddressableResources
         }
 
         /// <summary>停止接单，终止未交付请求，提交实例销毁并归还服务持有的句柄。</summary>
-        /// <remarks>调用前先停用业务。销毁与底层加载由 Unity 继续执行；重复调用无效。</remarks>
-        public void Shutdown()
+        /// <remarks>调用前先停用业务。销毁与底层加载由 Unity 继续执行。</remarks>
+        protected override void OnShutdown()
         {
-            if (isStopping)
-            {
-                return;
-            }
-
             isStopping = true;
             startupPrewarms = null;
             foreach (HashSet<Request> requests in pendingRequests.Values)
@@ -342,7 +330,7 @@ namespace AddressableResources
 
             pendingRequests.Clear();
             prewarmRequests.Clear();
-            poolManager.Shutdown();
+            ReleaseOwnedPools();
             while (runtime.LiveInstanceCount != 0)
             {
                 InstanceRecord record = runtime.GetNextInstanceRecord();
