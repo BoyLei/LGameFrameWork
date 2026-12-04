@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -9,11 +10,20 @@ namespace AddressableResources
         private readonly Dictionary<string, PrefabEntry> prefabEntries = new Dictionary<string, PrefabEntry>();
         private readonly Dictionary<GameObject, InstanceRecord> recordsByInstance =
             new Dictionary<GameObject, InstanceRecord>(ObjectReferenceComparer.Instance);
+        private readonly Dictionary<long, InstanceRecord> recordsById = new Dictionary<long, InstanceRecord>();
         private readonly LinkedList<InstanceRecord> instanceRecords = new LinkedList<InstanceRecord>();
 
         private LinkedListNode<InstanceRecord> scanCursor;
+        private long nextInstanceId;
+
+        internal WeakReference<ResourceRuntime> InstanceResolver { get; }
 
         internal int LiveInstanceCount => instanceRecords.Count;
+
+        internal ResourceRuntime()
+        {
+            InstanceResolver = new WeakReference<ResourceRuntime>(this);
+        }
 
         internal bool TryGetPrefabEntry(string address, out PrefabEntry entry)
         {
@@ -30,25 +40,28 @@ namespace AddressableResources
             prefabEntries.Remove(entry.Key);
         }
 
-        internal InstanceRecord RegisterInstance(PrefabEntry entry, GameObject instance)
+        internal void RegisterInstance(InstanceRecord record, PrefabEntry entry, GameObject instance)
         {
-            var record = new InstanceRecord
-            {
-                Runtime = this,
-                Instance = instance,
-                Prefab = entry,
-                State = InstanceState.Reserved
-            };
+            record.InstanceId = ++nextInstanceId;
+            record.Instance = instance;
+            record.Prefab = entry;
+            record.State = InstanceState.Reserved;
             recordsByInstance.Add(instance, record);
-            record.Node = instanceRecords.AddLast(record);
+            recordsById.Add(record.InstanceId, record);
+            instanceRecords.AddLast(record.Node);
             entry.RefCount++;
             entry.IdleSince = -1;
-            return record;
         }
 
         internal InstanceRecord GetInstanceRecord(GameObject instance)
         {
             return recordsByInstance[instance];
+        }
+
+        internal bool TryGetBorrowedInstanceRecord(long instanceId, long borrowVersion, out InstanceRecord record)
+        {
+            return recordsById.TryGetValue(instanceId, out record) &&
+                record.State == InstanceState.Borrowed && record.BorrowVersion == borrowVersion;
         }
 
         /// <summary>按登记顺序轮转读取下一条记录。调用方须保证至少有一条记录。</summary>
@@ -63,6 +76,7 @@ namespace AddressableResources
         internal void ConfirmDestroyedInstance(InstanceRecord record, double now)
         {
             recordsByInstance.Remove(record.Instance);
+            recordsById.Remove(record.InstanceId);
             record.State = InstanceState.Dead;
             if (--record.Prefab.RefCount == 0)
             {
@@ -70,7 +84,6 @@ namespace AddressableResources
             }
 
             instanceRecords.Remove(record.Node);
-            record.Node = null;
         }
     }
 }

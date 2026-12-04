@@ -12,6 +12,7 @@ namespace AddressableResources
     public sealed partial class ResourceManager
     {
         private readonly ResourceRuntime runtime = new ResourceRuntime();
+        private readonly RecycleFactory recycleFactory = new RecycleFactory();
         private readonly Dictionary<(string Address, Type AssetType), AssetEntry> assetEntries =
             new Dictionary<(string Address, Type AssetType), AssetEntry>();
         private readonly LinkedList<IResourceReference> entries = new LinkedList<IResourceReference>();
@@ -98,7 +99,9 @@ namespace AddressableResources
                 return entry;
             }
 
-            entry = new PrefabEntry(address, StartLoad<GameObject>(address), CurrentTime);
+            AsyncOperationHandle handle = StartLoad<GameObject>(address);
+            entry = recycleFactory.Create<PrefabEntry>();
+            entry.Initialize(address, handle, CurrentTime);
             runtime.RegisterPrefabEntry(entry);
             entries.AddLast(entry);
             return entry;
@@ -358,7 +361,8 @@ namespace AddressableResources
         {
             GameObjectPool pool = poolManager.GetOrCreateGameObjectPool(entry.Key);
             GameObject instanceObject = UObject.Instantiate(prefab, staging, false);
-            InstanceRecord record = runtime.RegisterInstance(entry, instanceObject);
+            InstanceRecord record = recycleFactory.Create<InstanceRecord>();
+            runtime.RegisterInstance(record, entry, instanceObject);
             try
             {
                 // 在暂存根下先关闭实例，首次预热不会触发业务激活回调。
@@ -384,7 +388,7 @@ namespace AddressableResources
             // 仅解除父子关系仍可能留在持久化场景，借出时需要明确移入业务场景。
             SceneManager.MoveGameObjectToScene(record.Instance, SceneManager.GetActiveScene());
             record.Instance.SetActive(true);
-            return new SpawnedInstance(record);
+            return new SpawnedInstance(runtime, record);
         }
 
         private void PutIdleInstance(GameObjectPool pool, InstanceRecord record)
@@ -403,14 +407,14 @@ namespace AddressableResources
 
             poolManager.RemoveFromPool(record);
             record.State = InstanceState.Destroying;
-            SubmitDestroy(record);
+            SubmitDestroy(record.Instance);
         }
 
-        private static void SubmitDestroy(InstanceRecord record)
+        private static void SubmitDestroy(GameObject instance)
         {
-            if (record.Instance != null)
+            if (instance != null)
             {
-                UObject.Destroy(record.Instance);
+                UObject.Destroy(instance);
             }
         }
 
@@ -440,6 +444,7 @@ namespace AddressableResources
                 record.IdleSince = -1;
                 if (instance != null)
                 {
+                    record.BorrowVersion++;
                     record.State = InstanceState.Borrowed;
                     return record;
                 }
@@ -461,6 +466,7 @@ namespace AddressableResources
                 {
                     poolManager.RemoveFromPool(record);
                     runtime.ConfirmDestroyedInstance(record, CurrentTime);
+                    recycleFactory.Release(record);
                 }
                 else if (isStopping)
                 {
@@ -491,6 +497,8 @@ namespace AddressableResources
 
                     entry.Release();
                     runtime.UnregisterPrefabEntry(prefab);
+                    entries.Remove(current);
+                    recycleFactory.Release(prefab);
                 }
                 else
                 {
@@ -502,9 +510,8 @@ namespace AddressableResources
 
                     entry.Release();
                     assetEntries.Remove(asset.Key);
+                    entries.Remove(current);
                 }
-
-                entries.Remove(current);
             }
         }
 

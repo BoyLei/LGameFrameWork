@@ -11,15 +11,15 @@ namespace AddressableResources
         internal const float InheritIdleSeconds = -1f;
 
         private readonly Dictionary<string, IObjectPool> pools = new Dictionary<string, IObjectPool>();
-        private readonly Queue<InstanceRecord> releasedPoolObjects = new Queue<InstanceRecord>();
+        private readonly Queue<GameObject> releasedPoolObjects = new Queue<GameObject>();
         private readonly Queue<GameObjectPool> poolsPendingCleanup = new Queue<GameObjectPool>();
         private readonly ResourceRuntime runtime;
-        private readonly Action<InstanceRecord> submitDestroy;
+        private readonly Action<GameObject> submitDestroy;
 
         private (double Cutoff, float DefaultIdleSeconds) activePoolCleanup;
         private (double Cutoff, float DefaultIdleSeconds)? pendingPoolCleanup;
 
-        internal ObjectPoolManager(ResourceRuntime runtime, Action<InstanceRecord> submitDestroy)
+        internal ObjectPoolManager(ResourceRuntime runtime, Action<GameObject> submitDestroy)
         {
             this.runtime = runtime;
             this.submitDestroy = submitDestroy;
@@ -133,7 +133,7 @@ namespace AddressableResources
             {
                 InstanceRecord record = runtime.GetInstanceRecord(pool.Oldest);
                 DetachForDestruction(record);
-                releasedPoolObjects.Enqueue(record);
+                releasedPoolObjects.Enqueue(record.Instance);
             }
         }
 
@@ -205,7 +205,7 @@ namespace AddressableResources
             }
 
             DetachForDestruction(record);
-            submitDestroy(record);
+            submitDestroy(record.Instance);
             return true;
         }
 

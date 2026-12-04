@@ -10,13 +10,13 @@
 - ResourceRuntime 维护 Prefab 加载条目与实例之间的映射，登记与移除记录，维护实际实例引用数。
 - PrefabEntry：持有 Addressables 加载句柄、真实存活实例数 RefCount 和 IdleSince。池内、借出、等待 Destroy 确认的实例均算存活。不把请求数量混进 RefCount。
 - AssetEntry：非 Prefab 按 address + 类型合并加载，每次成功交付计一次使用引用，每次 Release 归还一次。零引用使用独立缓存时间，默认零秒。两个具体条目通过 IResourceReference 提供引用数和底层句柄释放。
-- InstanceRecord：每次实际 Instantiate 后创建，跨空闲和借出复用。记录来源 Prefab、状态和空闲起点，由 ResourceRuntime 在确认销毁后移除。
+- InstanceRecord：每次实际 Instantiate 后向回收工厂取得一条记录，记录来源 Prefab、状态和空闲起点。实例在空闲与借出时沿用同一记录，ResourceRuntime 确认销毁后将记录移除。
 - IObjectPool<T> 统一类型安全的 Put 和 Get。非泛型 IObjectPool 提供 Key、Count 和 Release，供管理器登记不同对象类型的池。ObjectPool<T> 与接口只依赖标准库，Get 按后进先出取出对象，空池返回 null。
 - GameObjectPool 按资源键保存空闲 GameObject。ResourceRuntime 按 GameObject 的托管引用查找实例记录，按记录的 Prefab.Key 找回原池。
 - ObjectPoolManager 以唯一键登记 IObjectPool，通过键和类型查找 IObjectPool<T>。特效等 GameObject 可用自己的资源键单独建池。管理器提供容量默认值与超时继承标记，ObjectPoolManager 调度 GameObject 池的清理，并将摘除的对象交由 ResourceManager 提交销毁。
 - Owner：只存在于请求，检查 Unity Object 是否仍存活；禁用不等于销毁。页面切换必须取消旧请求。
 - RequestHandle：内部请求对象永不复用，旧句柄只取消原请求。取消不释放共享加载操作，不通知业务回调。
-- SpawnedInstance：资源服务交付的实例值，提供 GameObject 访问并保留用于 Recycle 的内部实例记录。业务归还后结束使用。
+- SpawnedInstance：资源服务交付的实例凭证，持有服务弱引用、实例标识和借出版本。访问 GameObject 或请求 Recycle 时查询当前记录，业务归还后旧凭证失效。
 
 ## 2. API 契约
 
@@ -77,7 +77,7 @@ Shutdown 停止接单、取消未交付请求、安排销毁全部实例，后�
 |---|---|---|---|
 | PrefabEntry.RefCount | 实际 Instantiate 成功且登记 | 扫描确认 Unity 假 null | Spawn 池命中、Recycle、发起 Destroy、请求取消 |
 | AssetEntry.RefCount | 成功交付 Load 回调前 | Release 成功 | 仅请求加载、取消未交付请求 |
-| InstanceRecord | 每次实际 Instantiate | 确认死亡 | 反复借出归还 |
+| InstanceRecord | 每次实际 Instantiate 后向回收工厂借出 | 确认死亡、移除追踪、归还工厂 | 反复借出归还 GameObject |
 | 空闲库存条目 | 初始化完成或归还完成 | 借出、摘除或确认外部销毁 | 提交清理请求 |
 | 底层操作 | 新建 entry 时一次 | entry 淘汰时一次 Release | 任何单个请求取消 |
 
@@ -85,9 +85,12 @@ Shutdown 停止接单、取消未交付请求、安排销毁全部实例，后�
 
 每个 entry 的卸载条件为：操作结束 AND RefCount==0 AND 无保护请求 AND（失败 OR 已超缓存时间 OR Shutdown）。普通资源的交付账本以 Unity 对象的托管引用身份作为键，避免 Unity 假 null 语义阻碍销毁后归还；同一对象多个 entry 的交付按账本后进先出扣减。它是使用次数账本，不是业务所有权账本。
 
-### 回收工厂的归还条件（待实现）
+### 回收工厂的归还条件
+
+`ResourceManager` 持有独立的 `RecycleFactory`。工厂按具体类型复用 `InstanceRecord` 和 `PrefabEntry`，并按引用身份登记在用对象。归还时调用 `IRecycle.Release()` 清理托管对象状态，清理失败的对象不再复用。
 
 - `InstanceRecord` 在 Unity 确认对象已销毁、Prefab 实例引用已扣减，并从实例索引、扫描链表及所有待处理队列移除后，才能交回工厂。
+- 显式清池的待销毁队列保存已摘除的 GameObject。提交销毁时已被外部销毁的对象会被跳过，队列不会访问已复用的记录。
 - `PrefabEntry` 在实例引用归零、所有请求及回调结束、Addressables 加载句柄已释放，并从缓存及扫描链表移除后，才能交回工厂。
 - 业务凭证保存实例标识与借出版本。访问或归还时由资源层查询当前记录并核对版本。旧凭证在本次借用结束后失效。
 

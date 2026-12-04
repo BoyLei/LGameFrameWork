@@ -17,7 +17,8 @@
 | --- | --- |
 | [ResourceManager.cs](Runtime/ResourceManager.cs) / [ResourceManager.Operations.cs](Runtime/ResourceManager.Operations.cs) | Unity 入口，直接用 Addressables 加载，并编排实例化、借还、完成回调和缓存释放。 |
 | [ResourceRuntime.cs](Runtime/ResourceRuntime.cs) | 维护 Prefab 加载条目、句柄与真实实例的映射，登记和移除实例，维护 Prefab 实例引用数。 |
-| [InstanceRecord.cs](Runtime/InstanceRecord.cs) / [PrefabEntry.cs](Runtime/PrefabEntry.cs) | 每次真实 Instantiate 有一条实例记录，保存实例对象、所属服务、Prefab 条目、当前状态与空闲起点，跨借还复用。Prefab 条目负责底层加载操作、实例引用数和归零后的空闲计时。 |
+| [InstanceRecord.cs](Runtime/InstanceRecord.cs) / [PrefabEntry.cs](Runtime/PrefabEntry.cs) | 每次真实 Instantiate 登记实例标识、实例对象、Prefab 条目、当前状态与空闲起点，跨借还复用同一记录。Prefab 条目负责底层加载操作、实例引用数和归零后的空闲计时。 |
+| [RecycleFactory.cs](Runtime/RecycleFactory.cs) / [IRecycle.cs](Runtime/IRecycle.cs) | ResourceManager 独立持有的托管对象回收工厂，目前复用实例记录和 Prefab 条目。归还前解除追踪，工厂调用对象的清理方法。 |
 | [GameObjectPool.cs](Runtime/GameObjectPool.cs) | 按资源地址保存空闲 GameObject。借出移除节点，归还完成后重新入池。 |
 | [ObjectPoolManager.cs](Runtime/ObjectPoolManager.cs) | 按唯一键注册和查找池，应用地址配置并调度分帧或立即清理。 |
 | [IObjectPool.cs](Runtime/IObjectPool.cs) / [ObjectPool.cs](Runtime/ObjectPool.cs) | 现有统一接口和普通 C# 泛型容器。泛型池以栈保存可复用对象，适合作为职责划分的参考。 |
@@ -37,10 +38,13 @@
 - 容量只计算存活的空闲库存。启动时按品质配置，手动切换可调用 ConfigurePool。调小容量后在清理时淘汰超量空闲对象。调大容量后使用新限制，原有空闲计时继续累计。容量为零时仍可 Spawn，归还时直接提交销毁。
 - 调用方根据内存情况选择 ReleaseExpiredPools 或 ReleaseExpiredPoolsImmediately。分帧模式按预算轮转各池，清理时选最早入池且超量或过期的对象。立即模式按同一条件在调用当帧提交销毁。尚未摘除的对象仍可借出。
 - ReleasePool 和 ReleaseAllPools 当场摘除各自范围内的空闲库存，资源层按预算提交销毁。关闭时也继续处理已摘除的对象。ResourceManager 确认实例已销毁后通知 ResourceRuntime 注销，后者扣减 Prefab 引用。
+- `SpawnedInstance` 代表一次借出。归还后旧值的 GameObject 返回 null，再次归还会被拒绝。需要比较两次借出的 Unity 对象时，在第一次归还之前读取 GameObject。
 
 ## 验证基线与验收重点
 
 原维护目录使用 Unity **2022.3.62f3c1** 和 Addressables **1.22.3**，曾通过 8 项 PlayMode 测试。本轮以目标版本 Unity **2022.3.62f3c1**、Addressables **1.21.21** 编译模块。在工作区外的临时 Unity 工程用真实 Addressables 和 Asset Database Fast Mode 运行 5 项 PlayMode 测试，覆盖 Spawn 与归还复用、共享加载中的单次取消、普通资源在回调中归还、逐帧预热和带未交付请求的关闭。5 项全部通过。完整目标工程编译、打包后的 Addressables 内容、远程加载和原生内存释放仍待验证。
+
+回收工厂接入后在同一个独立工程复跑已有用例并补充 4 项回归，9 项全部通过。新增验证覆盖工厂归属校验和清理失败、实例记录及链表节点复用、外部销毁与待提交队列交错、Prefab 条目跨地址复用和句柄单次归还、零实例引用时的回调保护。既有借还用例还检查了旧凭证失效。
 
 | 后续验证 | 检查点 |
 | --- | --- |

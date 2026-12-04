@@ -274,10 +274,7 @@ namespace AddressableResources
         /// <returns>实例属于本服务且成功归还时返回 true。</returns>
         public bool Recycle(SpawnedInstance instance)
         {
-            InstanceRecord record = instance.Record;
-            if (record == null ||
-                !ReferenceEquals(record.Runtime, runtime) ||
-                record.State != InstanceState.Borrowed)
+            if (!instance.TryGetBorrowedInstanceRecord(runtime, out InstanceRecord record))
             {
                 return false;
             }
