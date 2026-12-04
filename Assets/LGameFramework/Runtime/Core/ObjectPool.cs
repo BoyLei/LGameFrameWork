@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace AddressableResources
+namespace LGameFramework.Core
 {
     /// <summary>按后进先出顺序保存可复用的引用类型对象。</summary>
     /// <typeparam name="T">需要复用的对象类型。</typeparam>

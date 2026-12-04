@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LGameFramework.Core;
 using UnityEngine;
 
 namespace AddressableResources
@@ -19,6 +20,8 @@ namespace AddressableResources
         internal double IdleSince { get; set; } = -1;
 
         internal LinkedListNode<InstanceRecord> Node { get; }
+
+        bool IRecycle.IsInUse { get; set; }
 
         public InstanceRecord()
         {

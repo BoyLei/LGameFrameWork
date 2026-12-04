@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LGameFramework.Core;
 using UnityEngine;
 
 namespace AddressableResources

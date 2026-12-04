@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LGameFramework.Core;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
@@ -12,7 +13,7 @@ namespace AddressableResources
     public sealed partial class ResourceManager
     {
         private readonly ResourceRuntime runtime = new ResourceRuntime();
-        private readonly RecycleFactory recycleFactory = new RecycleFactory();
+        private readonly RecycleFactory recycleFactory = RecycleFactory.Shared;
         private readonly Dictionary<(string Address, Type AssetType), AssetEntry> assetEntries =
             new Dictionary<(string Address, Type AssetType), AssetEntry>();
         private readonly LinkedList<IResourceReference> entries = new LinkedList<IResourceReference>();

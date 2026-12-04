@@ -1,4 +1,4 @@
-namespace AddressableResources
+namespace LGameFramework.Core
 {
     /// <summary>提供按唯一键登记对象池和释放空闲库存的统一契约。</summary>
     public interface IObjectPool

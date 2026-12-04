@@ -1,1 +1,9 @@
-{"name":"AddressableResources.Runtime","rootNamespace":"AddressableResources","references":["Unity.Addressables","Unity.ResourceManager"]}
+{
+  "name": "AddressableResources.Runtime",
+  "rootNamespace": "AddressableResources",
+  "references": [
+    "LGameFramework.Runtime",
+    "Unity.Addressables",
+    "Unity.ResourceManager"
+  ]
+}

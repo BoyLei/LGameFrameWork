@@ -4,14 +4,14 @@
 
 ## 1. 决策与职责
 
-这是独立可导入源码，不修改已有工程。业务使用 ResourceManager 组件实例；不引入全局静态服务、Scope、OwnerRecord、公开 Lease 或 await 核心接口。
+本模块依赖 `LGameFramework.Runtime`、`Unity.Addressables` 和 `Unity.ResourceManager`。独立导入时须一并提供 Core 回收工厂所在的 `LGameFramework.Runtime` 程序集。业务使用 ResourceManager 组件实例；实例追踪和资源所有权仍归各组件。模块不引入 Scope、OwnerRecord、公开 Lease 或 await 核心接口。
 
 - ResourceManager 直接调用 Addressables.LoadAssetAsync 并订阅完成事件，将 Prefab 加载条目登记到 ResourceRuntime。
 - ResourceRuntime 维护 Prefab 加载条目与实例之间的映射，登记与移除记录，维护实际实例引用数。
 - PrefabEntry：持有 Addressables 加载句柄、真实存活实例数 RefCount 和 IdleSince。池内、借出、等待 Destroy 确认的实例均算存活。不把请求数量混进 RefCount。
 - AssetEntry：非 Prefab 按 address + 类型合并加载，每次成功交付计一次使用引用，每次 Release 归还一次。零引用使用独立缓存时间，默认零秒。两个具体条目通过 IResourceReference 提供引用数和底层句柄释放。
 - InstanceRecord：每次实际 Instantiate 后向回收工厂取得一条记录，记录来源 Prefab、状态和空闲起点。实例在空闲与借出时沿用同一记录，ResourceRuntime 确认销毁后将记录移除。
-- IObjectPool<T> 统一类型安全的 Put 和 Get。非泛型 IObjectPool 提供 Key、Count 和 Release，供管理器登记不同对象类型的池。ObjectPool<T> 与接口只依赖标准库，Get 按后进先出取出对象，空池返回 null。
+- 框架 Core 的 `LGameFramework.Core.IObjectPool<T>` 提供类型安全的 Put 和 Get。非泛型 `IObjectPool` 提供 Key、Count 和 Release，供管理器登记不同对象类型的池。Core 的 `ObjectPool<T>` 只管理普通 C# 对象的空闲库存，按后进先出取对象，空池返回 null。
 - GameObjectPool 按资源键保存空闲 GameObject。ResourceRuntime 按 GameObject 的托管引用查找实例记录，按记录的 Prefab.Key 找回原池。
 - ObjectPoolManager 以唯一键登记 IObjectPool，通过键和类型查找 IObjectPool<T>。特效等 GameObject 可用自己的资源键单独建池。管理器提供容量默认值与超时继承标记，ObjectPoolManager 调度 GameObject 池的清理，并将摘除的对象交由 ResourceManager 提交销毁。
 - Owner：只存在于请求，检查 Unity Object 是否仍存活；禁用不等于销毁。页面切换必须取消旧请求。
@@ -87,7 +87,9 @@ Shutdown 停止接单、取消未交付请求、安排销毁全部实例，后�
 
 ### 回收工厂的归还条件
 
-`ResourceManager` 持有独立的 `RecycleFactory`。工厂按具体类型复用 `InstanceRecord` 和 `PrefabEntry`，并按引用身份登记在用对象。归还时调用 `IRecycle.Release()` 清理托管对象状态，清理失败的对象不再复用。
+`ResourceManager` 通过 `LGameFramework.Core.RecycleFactory.Shared` 借还 `InstanceRecord` 和 `PrefabEntry`。游戏和其他框架模块也可以引用 `LGameFramework.Runtime` 使用该工厂。工厂按具体类型借出对象并设置 `IRecycle.IsInUse`。调用方解除持续和异步引用后提交归还，工厂立即清除标记并把对象排入待处理队列。已提交的对象不能重复归还，清理成功前不能再借出。
+
+框架在首次场景加载前创建一个跨场景驱动。驱动在 `LateUpdate` 调用待处理对象的 `IRecycle.Release()`，成功后按对象的实际类型入池。清理期间新增的归还由下一轮处理。清理异常会记录，失败的对象不会入池，其余对象继续处理。资源记录和缓存归属仍按管理器实例隔离，归还工厂的时序适用于 C# 条目。
 
 - `InstanceRecord` 在 Unity 确认对象已销毁、Prefab 实例引用已扣减，并从实例索引、扫描链表及所有待处理队列移除后，才能交回工厂。
 - 显式清池的待销毁队列保存已摘除的 GameObject。提交销毁时已被外部销毁的对象会被跳过，队列不会访问已复用的记录。

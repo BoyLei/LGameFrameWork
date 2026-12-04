@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+
+namespace LGameFramework.Core
+{
+    /// <summary>为项目各模块按具体类型复用托管对象，在帧末清理已提交归还的对象。</summary>
+    /// <remarks>请在 Unity 主线程使用。</remarks>
+    public sealed class RecycleFactory
+    {
+        private readonly Dictionary<Type, ObjectPool<IRecycle>> availableByType = new Dictionary<Type, ObjectPool<IRecycle>>();
+        private readonly Queue<IRecycle> pendingReleases = new Queue<IRecycle>();
+
+        /// <summary>项目各模块共用的回收工厂。</summary>
+        public static RecycleFactory Shared { get; } = new RecycleFactory();
+
+        private RecycleFactory()
+        {
+        }
+
+        /// <summary>按具体类型借出一个对象，空闲池为空时创建新对象。</summary>
+        public T Create<T>() where T : class, IRecycle, new()
+        {
+            ObjectPool<IRecycle> available = GetAvailablePool(typeof(T));
+            T item = (T)available.Get() ?? new T();
+            item.IsInUse = true;
+            return item;
+        }
+
+        /// <summary>提交归还在用对象。调用前须从持久状态和待执行操作中移除该对象。</summary>
+        /// <remarks>提交后停止访问对象。帧末清理成功后，对象才可再次借出。</remarks>
+        /// <exception cref="ArgumentNullException">对象为空。</exception>
+        /// <exception cref="InvalidOperationException">对象不处于在用状态。</exception>
+        public void Release(IRecycle item)
+        {
+            if (item == null)
+            {
+                throw new ArgumentNullException(nameof(item));
+            }
+
+            if (!item.IsInUse)
+            {
+                throw new InvalidOperationException("The object is not in use.");
+            }
+
+            item.IsInUse = false;
+            pendingReleases.Enqueue(item);
+        }
+
+        /// <summary>清理本轮待归还对象，清理失败时报告异常并继续处理剩余对象。</summary>
+        internal void ProcessPendingReleases(Action<Exception> reportException)
+        {
+            int count = pendingReleases.Count;
+            for (int index = 0; index < count; index++)
+            {
+                IRecycle item = pendingReleases.Dequeue();
+                try
+                {
+                    item.Release();
+                }
+                catch (Exception exception)
+                {
+                    reportException(exception);
+                    continue;
+                }
+
+                GetAvailablePool(item.GetType()).Put(item);
+            }
+        }
+
+        private ObjectPool<IRecycle> GetAvailablePool(Type type)
+        {
+            if (!availableByType.TryGetValue(type, out ObjectPool<IRecycle> available))
+            {
+                available = new ObjectPool<IRecycle>();
+                availableByType.Add(type, available);
+            }
+
+            return available;
+        }
+    }
+}

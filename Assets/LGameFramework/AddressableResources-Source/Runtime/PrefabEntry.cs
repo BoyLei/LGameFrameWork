@@ -1,3 +1,4 @@
+using LGameFramework.Core;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
@@ -19,6 +20,8 @@ namespace AddressableResources
         }
 
         int IResourceReference.RefCount => RefCount;
+
+        bool IRecycle.IsInUse { get; set; }
 
         void IResourceReference.Release()
         {
