@@ -7,27 +7,24 @@ namespace LGameFramework.Core
     /// <remarks>由应用启动入口创建和驱动。池自行管理库存与对象的释放。</remarks>
     public sealed class PoolManager : ServiceModule<PoolManager>
     {
-        private readonly int cleanupBudget;
+        private int cleanupBudget;
         private readonly Dictionary<string, IObjectPool> pools = new Dictionary<string, IObjectPool>(StringComparer.Ordinal);
         private readonly LinkedList<IIncrementalPool> poolsPendingRelease = new LinkedList<IIncrementalPool>();
         private readonly Queue<(IIncrementalPool Pool, double Cutoff)> activeCleanup =
             new Queue<(IIncrementalPool Pool, double Cutoff)>();
         private readonly Dictionary<IIncrementalPool, double> pendingCleanup = new Dictionary<IIncrementalPool, double>();
 
-        private PoolManager(int cleanupBudget)
+        /// <summary>由宿主初始化全局池服务。</summary>
+        public static PoolManager Init(int cleanupBudget)
         {
             if (cleanupBudget < 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(cleanupBudget));
             }
 
-            this.cleanupBudget = cleanupBudget;
-        }
-
-        /// <summary>由宿主在主线程创建并发布全局服务。重复启动会被拒绝。</summary>
-        public static PoolManager Start(int cleanupBudget)
-        {
-            return StartService(() => new PoolManager(cleanupBudget));
+            PoolManager service = Instance;
+            service.cleanupBudget = cleanupBudget;
+            return service;
         }
 
         /// <summary>按全局唯一键登记一个池。</summary>
@@ -153,7 +150,7 @@ namespace LGameFramework.Core
         }
 
         /// <summary>关闭时调用所有登记池的释放入口，并完成其待提交的释放操作。</summary>
-        protected override void OnShutdown()
+        public override void Release()
         {
             try
             {

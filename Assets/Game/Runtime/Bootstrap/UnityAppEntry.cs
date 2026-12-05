@@ -10,45 +10,52 @@ namespace LGame.Game.Bootstrap
     {
         private static readonly Action<Exception> reportCleanupException = Debug.LogException;
 
-        private AppMain app;
+        private static UnityAppEntry currentEntry;
+
+        private bool DrivesApplication => ReferenceEquals(currentEntry, this) && AppMain.Instance.Resources != null;
 
         private void Awake()
         {
-            if (!AppMain.TryStart(transform, out app))
+            if (!AppMain.TryInit(transform, out _))
             {
                 Destroy(this);
                 return;
             }
 
+            currentEntry = this;
             DontDestroyOnLoad(gameObject);
         }
 
         private void Update()
         {
-            app?.Tick();
+            if (DrivesApplication)
+            {
+                AppMain.Instance.Tick();
+            }
         }
 
         private void LateUpdate()
         {
-            if (app == null)
+            if (DrivesApplication)
             {
-                return;
-            }
-
-            if (AppMain.IsStarted && AppMain.Instance == app)
-            {
-                app.ProcessEndOfFrame(reportCleanupException);
+                AppMain.Instance.ProcessEndOfFrame(reportCleanupException);
             }
         }
 
         private void OnApplicationQuit()
         {
-            app?.RequestStop();
+            if (DrivesApplication)
+            {
+                AppMain.Instance.Release();
+            }
         }
 
         private void OnDestroy()
         {
-            app?.ClearInstance();
+            if (ReferenceEquals(currentEntry, this))
+            {
+                currentEntry = null;
+            }
         }
     }
 }

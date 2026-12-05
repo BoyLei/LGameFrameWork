@@ -64,8 +64,8 @@ Tools/                        仓库检查、构建辅助脚本
 
 - Unity 加载构建设置中的首个场景。对于启动时激活的场景对象，Unity 在同一对象上先调用 `Awake`，再调用启用组件的 `OnEnable`。不同对象之间的这些回调没有默认先后保证。Unity 在场景对象的启动回调 `Awake`、`OnEnable` 完成后发出 `SceneManager.sceneLoaded`，随后调用已启用组件的 `Start`。 [Unity 2022.3 执行顺序](https://docs.unity3d.com/2022.3/Documentation/Manual/ExecutionOrder.html#FirstSceneLoad)
 - `UnityAppEntry` 是启动场景上的 Unity 生命周期适配器。它负责必须先于游戏启动的 Unity 或平台设置，在 `Awake` 启动 `AppMain`，在后续帧转发生命周期回调。当前没有额外的启动前设置。首场景 `SampleScene` 中的入口根对象跨场景保留，只有实际启动 `AppMain` 的入口负责关闭。
-- `AppMain` 是由 Unity 入口启动的 C# 服务，读取全局品质后，依次启动 `RecycleFactory`、`PoolManager` 和 `ResourceManager`。Unity 的 `Update` 推进池和资源服务，`LateUpdate` 调度回收工厂。业务停用后由 `RequestStop` 按相反顺序关闭各服务。
-- 自有全局单例服务继承 Core 的 `ServiceModule<T>`。宿主调用各服务的显式启动入口，实例构造成功后通过 `Instance` 发布。读取未启动的服务会抛出异常，需要探查生命周期时使用 `IsStarted`。宿主安排帧驱动和关闭，服务在 `OnShutdown` 中释放自己的资源。
+- `AppMain` 由 Unity 入口初始化。它读取全局品质后，依次调用 `RecycleFactory`、`PoolManager` 和 `ResourceManager` 的 `Init`。Unity 的 `Update` 推进池和资源服务，`LateUpdate` 调度回收工厂。业务停用后，`AppMain.Release()` 按相反顺序释放各服务的内部资源。
+- 自有全局单例服务继承 Core 的 `ServiceModule<T>`。`ServiceModule<T>` 继承 `Module` 的释放入口，并提供 Stars 的 `CheckSingleton()` 供子类调用。基类在首次访问 `Instance` 时用 `new T()` 创建实例。宿主在使用服务前调用各自的 `Init`，每次重新初始化前先调用 `Release()`。`Release()` 由各服务实现，负责清理内部资源，保留实例供下次 `Init` 复用。
 - 已纳入 `AppMain` 的全局服务不得另设自动启动器或独立帧驱动。静态访问入口用于访问服务，启动、帧更新和关闭的所有权属于项目启动入口。
 - 框架的独立示例和测试由自身启动入口显式装配并驱动所需服务。
 - 后续由 `AppMain` 先启用使用随包资源的 Loading，再调用更新模块检查和执行必要的更新。更新模块反馈进度，Loading 负责呈现。更新成功后由 `AppMain` 进入并驱动业务。该顺序由 `AppMain` 编排，Loading 从 `AppMain` 启动后才开始工作。这些步骤尚未实现。

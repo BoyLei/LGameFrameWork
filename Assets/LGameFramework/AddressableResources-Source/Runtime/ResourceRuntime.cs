@@ -140,7 +140,7 @@ namespace AddressableResources
         }
 
         /// <summary>关闭服务时逐个摘除剩余条目并返还底层句柄。</summary>
-        internal bool TryTakeResourceForShutdown(out AsyncOperationHandle handle)
+        internal bool TryTakeRemainingResource(out AsyncOperationHandle handle)
         {
             if (resourceKeys.First == null)
             {
@@ -257,7 +257,7 @@ namespace AddressableResources
         }
 
         /// <summary>终止服务时移除实例记录。所有底层句柄将统一归还。</summary>
-        internal void UnregisterInstanceForShutdown(GameObject instance)
+        internal void UnregisterInstanceForRelease(GameObject instance)
         {
             UnregisterInstance(instance, out _);
         }

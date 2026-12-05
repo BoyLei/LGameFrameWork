@@ -30,7 +30,7 @@ Load<GameObject> 被拒绝，禁止绕过 Prefab 计数。非 Prefab Release(ass
 
 Prefab 按 address 缓存，普通资源按 address 和泛型类型缓存。创建条目即调用一次 Addressables.LoadAssetAsync。同条目的请求复用句柄，各自注册 Addressables.Completed 回调。成功、失败和缓存命中都通过完成事件交付，具体回调时点由 Addressables 决定。
 
-ResourceManager 按地址与资源类型登记在途请求，回调返回后才解除保护。无效 owner 或取消在加载完成或预热时确认。Shutdown 主动退订仍在等待的回调并终结请求。激活期间再次检查请求和借出凭证，已取消的实例安排销毁。回调开始前终结请求句柄，已交付资源归业务所有。预热在加载完成后进入每帧创建流程，每个请求每帧最多创建一个，并持续保护句柄直到预热结束。
+ResourceManager 按地址与资源类型登记在途请求，回调返回后才解除保护。无效 owner 或取消在加载完成或预热时确认。服务释放时主动退订仍在等待的回调并终结请求。激活期间再次检查请求和借出凭证，已取消的实例安排销毁。回调开始前终结请求句柄，已交付资源归业务所有。预热在加载完成后进入每帧创建流程，每个请求每帧最多创建一个，并持续保护句柄直到预热结束。
 
 Prewarm count 表示本请求增加的实例数；未配置时使用默认容量，容量为零则拒绝预热。逐帧创建，复用一个请求保护。取消保留已完成预热实例，未完成部分停止。手动预热超过容量时，清理开始才筛选超出的空闲实例。启动配置校验选中档位的预热数不超过容量。
 
@@ -58,9 +58,9 @@ RefCount 由 1→0 时设置 IdleSince；首次加载且零实例则 entry 创�
 
 ## 6. 关闭与不支持项
 
-业务停用后由 `AppMain.RequestStop` 调用 `Shutdown`。该调用停止接单，终结未交付请求，提交所有实例及服务节点的销毁，并归还 Addressables 句柄。实例凭证和已交付资源引用同时失效。底层加载和销毁仍可能在引擎内部继续，关闭入口直接返回，AppMain 随即撤下全局引用。
+业务停用后由 `AppMain.Release()` 调用资源服务的 `Release()`。该调用停止接单，终结未交付请求，提交所有实例及服务节点的销毁，并归还 Addressables 句柄。实例凭证和已交付资源引用同时失效。底层加载和销毁仍可能在引擎内部继续。各服务保留单例，下次 `Init` 使用同一实例和新的内部状态。
 
-`OnApplicationQuit` 收到通知时调用上述入口。`UnityAppEntry.OnDestroy` 只撤下该入口持有的 `AppMain.Instance`。进程被系统终止时，客户端可能收不到退出回调。退回登录或切换场景时，由业务归还资源并按地址清池，资源服务继续运行。
+`OnApplicationQuit` 收到通知时调用上述入口。`UnityAppEntry.OnDestroy` 清除当前驱动入口。进程被系统终止时，客户端可能收不到退出回调。退回登录或切换场景时，由业务归还资源并按地址清池，资源服务继续运行。
 
 不支持线程调用、自动业务批量归还、远程下载调度、场景资源 API、catalog 热更、驻留策略、池对象组件状态自动复位。Addressables 自己管理 Bundle 依赖；不引入 Bundle 引用账本，不调用 ReleaseInstance（实例由 Object.Instantiate 创建）。
 
@@ -85,7 +85,7 @@ RefCount 由 1→0 时设置 IdleSince；首次加载且零实例则 entry 创�
 
 销毁检测是分帧的，RefCount 在确认前可能保守高于实际 Unity 存活数量；它不会在确认前偏低。绝不将请求/预热数量加入此计数。IdleSince=-1 表示有引用；从一到零以当前不缩放时间赋值，而不是沿用上次归还池的时间。
 
-运行中 entry 的淘汰条件为：操作结束 AND RefCount==0 AND 无保护请求 AND（失败 OR 已超缓存时间）。Shutdown 终止整个服务时归还全部持有的句柄。普通资源的交付账本按 Unity 对象的托管引用身份索引，允许对象被外部销毁后归还使用次数。同一对象的多条交付记录按后进先出扣减。
+运行中 entry 的淘汰条件为：操作结束 AND RefCount==0 AND 无保护请求 AND（失败 OR 已超缓存时间）。释放服务时归还全部持有的句柄。普通资源的交付账本按 Unity 对象的托管引用身份索引，允许对象被外部销毁后归还使用次数。同一对象的多条交付记录按后进先出扣减。
 
 ### 回收工厂的归还条件
 
@@ -116,7 +116,7 @@ RequestHandle Load<T>(string address, Action<Result<T>> callback,
                       UnityEngine.Object owner = null) where T : UnityEngine.Object;
 bool Release(UnityEngine.Object asset);
 void Tick();
-void Shutdown();
+void Release();
 ```
 
 - address 必须非空白；使用原始字符串匹配，不自动规范大小写/路径/子资源语法，不跨别名合并。
@@ -145,7 +145,7 @@ Refresh(A) 保存 handleA；Refresh(B) 首先 Cancel(handleA)，归还上次已�
 
 ### 重入与异常
 
-回调前完成请求状态，但直到回调返回仍保留 entry 保护；回调中 Release 到零又 Load 同键不重复加载或提前释放。OnDisable 之前先写 Reserved 防递归 Recycle，禁用和移动结束后再入池。激活之前先写 Borrowed。激活期间 Cancel/Shutdown 使本次交付失效，新实例安排销毁。回调抛异常由框架捕获并记录，交付不会回滚，以免销毁业务已经存储/使用的对象。
+回调前完成请求状态，但直到回调返回仍保留 entry 保护；回调中 Release 到零又 Load 同键不重复加载或提前释放。OnDisable 之前先写 Reserved 防递归 Recycle，禁用和移动结束后再入池。激活之前先写 Borrowed。激活期间取消请求或释放服务会使本次交付失效，新实例安排销毁。回调抛异常由框架捕获并记录，交付不会回滚，以免销毁业务已经存储/使用的对象。
 
 Unity 外部 Object.Destroy 的“已排队但尚未执行”状态没有通用可查询接口；同帧无法预知业务已安排销毁，最终以 Unity 假 null 确认。对可控制的流程应优先 Recycle，或先取消未交付请求再销毁 owner。
 

@@ -15,16 +15,23 @@ namespace AddressableResources
     /// </remarks>
     public sealed partial class ResourceManager : ServiceModule<ResourceManager>
     {
-        /// <summary>由宿主启动资源服务并创建池节点，逐地址预热由首次 Tick 发起。</summary>
+        /// <summary>由宿主初始化资源服务并创建池节点，逐地址预热由首次 Tick 发起。</summary>
         /// <param name="host">由调用方持有的跨场景宿主，服务运行期间保持存活。</param>
         /// <param name="configuration">服务本次启动使用的资源与池参数。</param>
         /// <remarks>宿主应先启动池服务和回收工厂。</remarks>
-        public static ResourceManager Start(Transform host, ResourceConfiguration configuration)
+        public static ResourceManager Init(Transform host, ResourceConfiguration configuration)
         {
-            return StartService(() => new ResourceManager(host, configuration));
+            ResourceManager service = Instance;
+            service.Initialize(host, configuration);
+            return service;
         }
 
-        private ResourceManager(Transform host, ResourceConfiguration configuration)
+        public ResourceManager()
+        {
+            hasPendingRequests = pendingRequests.ContainsKey;
+        }
+
+        private void Initialize(Transform host, ResourceConfiguration configuration)
         {
             if (host == null)
             {
@@ -38,7 +45,8 @@ namespace AddressableResources
 
             poolManager = PoolManager.Instance;
             runtime = new ResourceRuntime(RecycleFactory.Instance);
-            hasPendingRequests = pendingRequests.ContainsKey;
+            poolCleanupIndex = 0;
+            lastPoolCleanupFrame = -1;
             PrefabIdleSeconds = configuration.PrefabIdleSeconds;
             AssetIdleSeconds = configuration.AssetIdleSeconds;
             DefaultPoolInstanceIdleSeconds = configuration.DefaultPoolInstanceIdleSeconds;
@@ -57,7 +65,7 @@ namespace AddressableResources
                         throw new ArgumentException("Duplicate pool address: " + pool.Address, nameof(configuration));
                     }
 
-                    ConfigurePool(pool.Address, pool.Capacity, pool.IdleSeconds);
+                    ApplyPoolConfiguration(pool.Address, pool.Capacity, pool.IdleSeconds);
                     if (pool.PrewarmCount < 0 || pool.PrewarmCount > pool.Capacity)
                     {
                         throw new ArgumentException("Pool prewarm count must be between zero and capacity: " + pool.Address, nameof(configuration));
@@ -74,8 +82,11 @@ namespace AddressableResources
             }
             catch
             {
-                ReleaseOwnedPools();
+                ReleaseOwnedPools(runtime);
                 DestroyOwnedRoots();
+                startupPrewarms = null;
+                runtime = null;
+                poolManager = null;
                 throw;
             }
         }
@@ -87,6 +98,11 @@ namespace AddressableResources
         public void ConfigurePool(string address, int capacity, float ttlSeconds = GameObjectPool.InheritIdleSeconds)
         {
             EnsureRunning();
+            ApplyPoolConfiguration(address, capacity, ttlSeconds);
+        }
+
+        private void ApplyPoolConfiguration(string address, int capacity, float ttlSeconds)
+        {
             ValidateAddress(address);
             if (capacity < 0)
             {
@@ -138,9 +154,9 @@ namespace AddressableResources
             try
             {
                 instance = ActivateBorrowedInstance(gameObject);
-                if (isStopping || instance.GameObject == null)
+                if (runtime == null || instance.GameObject == null)
                 {
-                    BeginDestroy(gameObject);
+                    BeginDestroy(runtime, gameObject);
                     instance = default;
                     return false;
                 }
@@ -149,7 +165,7 @@ namespace AddressableResources
             }
             catch
             {
-                BeginDestroy(gameObject);
+                BeginDestroy(runtime, gameObject);
                 throw;
             }
         }
@@ -159,21 +175,21 @@ namespace AddressableResources
         /// <returns>实例属于本服务且成功归还时返回 true。</returns>
         public bool Recycle(SpawnedInstance instance)
         {
-            if (!instance.TryBeginReturn(runtime, out GameObject gameObject, out string address))
+            if (runtime == null || !instance.TryBeginReturn(runtime, out GameObject gameObject, out string address))
             {
                 return false;
             }
 
             if (gameObject == null)
             {
-                BeginDestroy(gameObject);
+                BeginDestroy(runtime, gameObject);
                 return false;
             }
 
             try
             {
                 gameObject.SetActive(false);
-                if (isStopping)
+                if (runtime == null)
                 {
                     return true;
                 }
@@ -182,7 +198,7 @@ namespace AddressableResources
                 if (gameObject != null && pool.Capacity != 0)
                 {
                     gameObject.transform.SetParent(poolRoot, false);
-                    if (!isStopping && gameObject != null && pool.Capacity != 0)
+                    if (runtime != null && gameObject != null && pool.Capacity != 0)
                     {
                         PutIdleInstance(pool, gameObject);
                         return true;
@@ -191,11 +207,11 @@ namespace AddressableResources
             }
             catch
             {
-                BeginDestroy(gameObject);
+                BeginDestroy(runtime, gameObject);
                 throw;
             }
 
-            BeginDestroy(gameObject);
+            BeginDestroy(runtime, gameObject);
             return true;
         }
 
@@ -260,10 +276,10 @@ namespace AddressableResources
             double cutoff = CurrentTime;
             foreach (GameObjectPool pool in poolCleanupOrder)
             {
-                SubmitPendingPoolReleases(pool);
+                SubmitPendingPoolReleases(runtime, pool);
                 while (pool.TryTakeEvictable(cutoff, out GameObject instance))
                 {
-                    BeginDestroy(instance);
+                    BeginDestroy(runtime, instance);
                 }
             }
         }
@@ -300,14 +316,20 @@ namespace AddressableResources
         /// <returns>没有匹配的成功交付记录时返回 false。</returns>
         public bool Release(UObject asset)
         {
-            return runtime.ReleaseAssetDelivery(asset, CurrentTime);
+            return runtime != null && runtime.ReleaseAssetDelivery(asset, CurrentTime);
         }
 
         /// <summary>停止接单，终止未交付请求，提交实例销毁并归还服务持有的句柄。</summary>
         /// <remarks>调用前先停用业务。销毁与底层加载由 Unity 继续执行。</remarks>
-        protected override void OnShutdown()
+        public override void Release()
         {
-            isStopping = true;
+            ResourceRuntime releasingRuntime = runtime;
+            if (releasingRuntime == null)
+            {
+                return;
+            }
+
+            runtime = null;
             startupPrewarms = null;
             foreach (HashSet<Request> requests in pendingRequests.Values)
             {
@@ -321,17 +343,17 @@ namespace AddressableResources
 
             pendingRequests.Clear();
             prewarmRequests.Clear();
-            ReleaseOwnedPools();
-            while (runtime.LiveInstanceCount != 0)
+            ReleaseOwnedPools(releasingRuntime);
+            while (releasingRuntime.LiveInstanceCount != 0)
             {
-                GameObject instance = runtime.GetNextInstance();
-                BeginDestroy(instance);
-                runtime.UnregisterInstanceForShutdown(instance);
+                GameObject instance = releasingRuntime.GetNextInstance();
+                BeginDestroy(releasingRuntime, instance);
+                releasingRuntime.UnregisterInstanceForRelease(instance);
             }
 
             DestroyOwnedRoots();
-            runtime.ClearAssetDeliveries();
-            while (runtime.TryTakeResourceForShutdown(out AsyncOperationHandle handle))
+            releasingRuntime.ClearAssetDeliveries();
+            while (releasingRuntime.TryTakeRemainingResource(out AsyncOperationHandle handle))
             {
                 try
                 {
@@ -342,6 +364,8 @@ namespace AddressableResources
                     ReportException(exception);
                 }
             }
+
+            poolManager = null;
         }
     }
 }

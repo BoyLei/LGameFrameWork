@@ -54,7 +54,7 @@ UI、网络和流程等模块未来按职责加入 Runtime。
 
 - 在 Unity 主线程操作。通过 `Spawn` 获取 Prefab 实例并配对 `Recycle`。通过 `Load<T>` 获取非 Prefab 资源并配对 `Release`。
 - `Spawn`、`Load` 和 `Prewarm` 返回请求句柄。退出业务时取消未交付请求，并归还已经交付的资源。
-- 关闭应用时先停用业务，再调用 `AppMain.Instance.RequestStop()`，提交实例销毁、归还资源句柄并撤下 `AppMain.Instance`。
+- 关闭应用时先停用业务，再调用 `AppMain.Instance.Release()`，提交实例销毁并归还资源句柄。单例对象保留供下次初始化。
 - `ResourceDemo` 与 `ResourceServiceTests` 继续使用旧服务的 Task、句柄和作用域，可独立运行。游戏服务的详细规则见 [资源模块设计](Assets/LGameFramework/AddressableResources-Source/DESIGN.md)。
 
 ## 云端验证

@@ -11,7 +11,7 @@ Project3D 新窗口续谈入口见 [资源管理设计交接](../../../Docs/Reso
 1. 将 `AddressableResources-Source` 目录连同对应的 `.meta` 放进目标工程的 `Assets`，例如 `Assets/Framework/AddressableResources`。该目录包含资源运行时、设计和交接文档。移植时保留现有 `.meta` 和 GUID。ResourceManager 由宿主在运行时创建，旧版本若在场景上挂有该组件，应改为宿主装配并迁入原配置。 [Unity 资产元数据文档](https://docs.unity3d.com/2022.3/Documentation/Manual/AssetMetadata.html)
 2. 确认目标工程已安装 Addressables，并核对 `ProjectSettings/ProjectVersion.txt` 与 `Packages/packages-lock.json`。原验证使用 Unity 2022.3.62f3c1 和 Addressables 1.22.3。保留目标工程已有配置，一次只导入一份运行时代码。独立工程的测试范围见下方记录。
 3. [运行时 asmdef](Runtime/AddressableResources.Runtime.asmdef) 引用 `LGameFramework.Runtime`、`Unity.Addressables` 和 `Unity.ResourceManager`。独立导入时使用目标工程现有的框架程序集，或一并导入提供下表所列 Core 对象池和回收工厂的 `LGameFramework.Runtime` 程序集。目标业务 asmdef 引用 `AddressableResources.Runtime`，直接使用 Core 类型时也需引用 `LGameFramework.Runtime`。 [Unity 程序集定义文档](https://docs.unity3d.com/2022.3/Documentation/Manual/ScriptCompilationAssemblyDefinitionFiles.html)
-4. Project3D 由 `AppMain` 依次启动 `RecycleFactory`、`PoolManager` 和 `ResourceManager`。独立宿主调用相同的 `Start` 入口，在主线程逐帧驱动池和资源服务，帧末处理回收工厂。用真实 Addressables Prefab 验证 `Spawn → Recycle → TrySpawn`。退出时先停止业务，再以相反顺序调用各服务的 `Shutdown`。Group、Bundle、Catalog 和内容构建由目标工程维护。
+4. Project3D 由 `AppMain` 依次初始化 `RecycleFactory`、`PoolManager` 和 `ResourceManager`。独立宿主调用相同的 `Init` 入口，在主线程逐帧驱动池和资源服务，帧末处理回收工厂。用真实 Addressables Prefab 验证 `Spawn → Recycle → TrySpawn`。退出时先停止业务，再以相反顺序调用各服务的 `Release()`。Group、Bundle、Catalog 和内容构建由目标工程维护。
 
 ## 当前实现
 
@@ -30,7 +30,7 @@ Project3D 新窗口续谈入口见 [资源管理设计交接](../../../Docs/Reso
 ### 改动时应保持的契约
 
 - Prefab 的 `RefCount` 随真实实例创建增加，随确认销毁减少。池命中、归还、请求等待和提交 Destroy 均不改变该计数。Prefab 引用归零后才开始缓存空闲计时。加载、预热及交付中的请求仍提供保护。保留对 never-active 实例、外部销毁和场景卸载的轮转扫描。
-- 所有 Unity 操作在主线程。空闲实例回到持久化池根，借出时显式移入业务活动场景。关闭时先停用业务，`Shutdown` 提交全部实例销毁并归还资源句柄。
+- 所有 Unity 操作在主线程。空闲实例回到持久化池根，借出时显式移入业务活动场景。关闭时先停用业务，`Release()` 提交全部实例销毁并归还资源句柄，后续可重新初始化同一服务实例。
 - 同资源异步请求共享底层加载，成功、失败和缓存命中通过 Addressables 完成事件交付。预热完成事件到达后按帧创建实例。Owner 仅检查未交付请求是否有效，`RequestHandle` 只取消原始请求。业务负责已交付对象。Scope、OwnerRecord 和公开 Lease 已从设计中移除，业务继续使用回调式入口。
 - 普通资源采用独立的 `Load / Release` 配对。需要 Sprite 时可直接 `Load<Sprite>`；显式 `Load<SpriteAtlas>` 时，业务负责 `GetSprite` 克隆的生命周期，全部用完后再 Release 图集。Bundle 依赖由 Addressables 管理。
 

@@ -27,9 +27,9 @@ namespace AddressableResources
 
         private void EnsureRunning()
         {
-            if (isStopping)
+            if (runtime == null)
             {
-                throw new InvalidOperationException("ResourceManager is shutting down");
+                throw new InvalidOperationException("ResourceManager has not been initialized.");
             }
         }
 
@@ -43,7 +43,7 @@ namespace AddressableResources
 
         private void ScheduleStartupPrewarm(string address, int configuredCount)
         {
-            if (isStopping)
+            if (runtime == null)
             {
                 return;
             }
@@ -116,7 +116,7 @@ namespace AddressableResources
                     request.DetachLoadCompletion = null;
                     try
                     {
-                        if (isStopping || !request.IsValid)
+                        if (runtime == null || request.IsDone || !request.IsValid)
                         {
                             request.Finish();
                         }
@@ -156,15 +156,9 @@ namespace AddressableResources
 
         private void ReleaseRequestProtection((string Address, Type AssetType) key, Request request)
         {
-            // 业务回调可以关闭服务，届时请求保护已统一清除。
-            if (isStopping)
-            {
-                return;
-            }
-
-            HashSet<Request> requests = pendingRequests[key];
-            requests.Remove(request);
-            if (requests.Count == 0)
+            // 完成回调可能在服务释放后才返回，同键的新请求继续保持保护。
+            if (pendingRequests.TryGetValue(key, out HashSet<Request> requests) &&
+                requests.Remove(request) && requests.Count == 0)
             {
                 pendingRequests.Remove(key);
             }
@@ -208,9 +202,9 @@ namespace AddressableResources
 
                 SpawnedInstance value = ActivateBorrowedInstance(instance);
                 // 激活时的业务回调可能取消请求或关闭服务，交付前必须再次确认。
-                if (!pendingRequest.IsValid || isStopping || value.GameObject == null)
+                if (!pendingRequest.IsValid || runtime == null || value.GameObject == null)
                 {
-                    BeginDestroy(instance);
+                    BeginDestroy(runtime, instance);
                     pendingRequest.Finish();
                     return;
                 }
@@ -219,7 +213,7 @@ namespace AddressableResources
             }
             catch (Exception exception)
             {
-                BeginDestroy(instance);
+                BeginDestroy(runtime, instance);
                 DeliverResult(pendingRequest, callback, new Result<SpawnedInstance>(default, exception));
             }
         }
@@ -264,7 +258,7 @@ namespace AddressableResources
                 Request request = prewarm.Request;
                 try
                 {
-                    if (isStopping || !request.IsValid)
+                    if (runtime == null || !request.IsValid)
                     {
                         request.Finish();
                         continue;
@@ -272,7 +266,7 @@ namespace AddressableResources
 
                     CreateInstance(prewarm.Key.Address, prewarm.Prefab);
                     prewarm.CompletedCount++;
-                    if (isStopping || !request.IsValid)
+                    if (runtime == null || !request.IsValid)
                     {
                         request.Finish();
                     }
@@ -283,7 +277,7 @@ namespace AddressableResources
                 }
                 catch (Exception exception)
                 {
-                    if (isStopping || !request.IsValid)
+                    if (runtime == null || !request.IsValid)
                     {
                         request.Finish();
                     }
@@ -330,7 +324,7 @@ namespace AddressableResources
         private void DeliverResult<TAsset>(Request request, Action<Result<TAsset>> callback, Result<TAsset> result)
         {
             request.Finish();
-            if (isStopping)
+            if (runtime == null)
             {
                 return;
             }
@@ -366,7 +360,7 @@ namespace AddressableResources
                 // 在暂存根下先关闭实例，首次预热不会触发业务激活回调。
                 instanceObject.SetActive(false);
                 instanceObject.transform.SetParent(poolRoot, false);
-                if (isStopping || instanceObject == null)
+                if (runtime == null || instanceObject == null)
                 {
                     throw new InvalidOperationException("The instance could not finish initialization.");
                 }
@@ -375,7 +369,7 @@ namespace AddressableResources
             }
             catch
             {
-                BeginDestroy(instanceObject);
+                BeginDestroy(runtime, instanceObject);
                 throw;
             }
         }
@@ -384,7 +378,7 @@ namespace AddressableResources
         {
             SpawnedInstance borrowed = runtime.BorrowInstance(instance);
             instance.transform.SetParent(null, false);
-            if (isStopping)
+            if (runtime == null)
             {
                 return default;
             }
@@ -416,12 +410,12 @@ namespace AddressableResources
             return resourcePools.TryGetValue(address, out GameObjectPool pool) ? pool.Capacity : DefaultPoolCapacity;
         }
 
-        private void ReleaseOwnedPools()
+        private void ReleaseOwnedPools(ResourceRuntime owner)
         {
             foreach (GameObjectPool pool in poolCleanupOrder)
             {
                 pool.Release();
-                SubmitPendingPoolReleases(pool);
+                SubmitPendingPoolReleases(owner, pool);
             }
 
             poolManager.ReleaseAndUnregisterPools(resourcePools.Values);
@@ -435,11 +429,11 @@ namespace AddressableResources
             runtime.MarkInstancePooled(instance);
         }
 
-        private void SubmitPendingPoolReleases(GameObjectPool pool)
+        private void SubmitPendingPoolReleases(ResourceRuntime owner, GameObjectPool pool)
         {
             while (pool.TryTakePendingRelease(out GameObject instance))
             {
-                BeginDestroy(instance);
+                BeginDestroy(owner, instance);
             }
         }
 
@@ -462,7 +456,7 @@ namespace AddressableResources
                 poolCleanupIndex = (poolCleanupIndex + 1) % poolCount;
                 if (pool.TryTakePendingRelease(out GameObject instance) || pool.TryTakeEvictable(cutoff, out instance))
                 {
-                    BeginDestroy(instance);
+                    BeginDestroy(runtime, instance);
                     checksWithoutRelease = 0;
                 }
                 else
@@ -480,9 +474,9 @@ namespace AddressableResources
             }
         }
 
-        private void BeginDestroy(GameObject instance)
+        private void BeginDestroy(ResourceRuntime owner, GameObject instance)
         {
-            if (runtime.TryMarkInstanceDestroying(instance, out string pooledAddress))
+            if (owner != null && owner.TryMarkInstanceDestroying(instance, out string pooledAddress))
             {
                 RemoveFromPool(pooledAddress, instance);
                 SubmitDestroy(instance);
@@ -500,7 +494,7 @@ namespace AddressableResources
         /// <summary>由应用在 Unity 主线程每帧调用，推进预热、空闲池清理、销毁确认和资源回收。</summary>
         public void Tick()
         {
-            if (isStopping)
+            if (runtime == null)
             {
                 return;
             }
@@ -516,6 +510,11 @@ namespace AddressableResources
             }
 
             AdvancePrewarms();
+            if (runtime == null)
+            {
+                return;
+            }
+
             ProcessPoolCleanup();
             ScanInstances(ScanBudget);
             EvictIdleEntries(EntryBudget);
@@ -558,7 +557,7 @@ namespace AddressableResources
         private void EvictIdleEntries(int budget)
         {
             int checkCount = Math.Min(runtime.ResourceCount, budget);
-            for (int index = 0; index < checkCount && !isStopping; index++)
+            for (int index = 0; index < checkCount && runtime != null; index++)
             {
                 if (runtime.TryTakeEvictableResource(
                     CurrentTime, PrefabIdleSeconds, AssetIdleSeconds, hasPendingRequests, out AsyncOperationHandle handle))

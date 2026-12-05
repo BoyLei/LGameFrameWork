@@ -10,30 +10,33 @@ namespace LGameFramework.Core
         private readonly Dictionary<Type, ObjectPool<IRecycle>> availableByType = new Dictionary<Type, ObjectPool<IRecycle>>();
         private readonly Queue<IRecycle> pendingReleases = new Queue<IRecycle>();
 
-        private readonly Action<Exception> reportShutdownException;
+        private Action<Exception> reportReleaseException;
 
-        private RecycleFactory(Action<Exception> reportShutdownException)
+        /// <summary>由宿主初始化项目共用的回收工厂，并提供释放工厂时的异常报告入口。</summary>
+        public static RecycleFactory Init(Action<Exception> reportException)
         {
-            this.reportShutdownException = reportShutdownException ?? throw new ArgumentNullException(nameof(reportShutdownException));
-        }
+            if (reportException == null)
+            {
+                throw new ArgumentNullException(nameof(reportException));
+            }
 
-        /// <summary>由宿主启动项目共用的回收工厂，并提供关闭时的异常报告入口。</summary>
-        public static RecycleFactory Start(Action<Exception> reportException)
-        {
-            return StartService(() => new RecycleFactory(reportException));
+            RecycleFactory service = Instance;
+            service.reportReleaseException = reportException;
+            return service;
         }
 
         /// <summary>处理当前待归还的对象并清空托管对象库存。</summary>
-        protected override void OnShutdown()
+        public override void Release()
         {
             try
             {
-                ProcessPendingReleases(reportShutdownException);
+                ProcessPendingReleases(reportReleaseException);
             }
             finally
             {
                 pendingReleases.Clear();
                 availableByType.Clear();
+                reportReleaseException = null;
             }
         }
 

@@ -9,30 +9,32 @@ using UnityEngine;
 /// </summary>
 public sealed class AppMain : ServiceModule<AppMain>
 {
-    private readonly PoolManager pools;
-    private readonly RecycleFactory recycleFactory;
+    private PoolManager pools;
+    private RecycleFactory recycleFactory;
 
     /// <summary>由应用持有的资源服务，使用启动时的品质配置。</summary>
-    public ResourceManager Resources { get; }
+    public ResourceManager Resources { get; private set; }
 
-    private AppMain(Transform host)
+    private void Initialize(Transform host)
     {
         ResourceConfiguration configuration = ResConfig.Get(GameQualitySettings.GetQualityLevel());
-        recycleFactory = RecycleFactory.Start(Debug.LogException);
+        recycleFactory = RecycleFactory.Init(Debug.LogException);
         try
         {
-            pools = PoolManager.Start(configuration.DestroyBudget);
-            Resources = ResourceManager.Start(host, configuration);
+            pools = PoolManager.Init(configuration.DestroyBudget);
+            Resources = ResourceManager.Init(host, configuration);
         }
         catch
         {
             try
             {
-                pools?.Shutdown();
+                pools?.Release();
             }
             finally
             {
-                recycleFactory.Shutdown();
+                recycleFactory.Release();
+                pools = null;
+                recycleFactory = null;
             }
 
             throw;
@@ -40,11 +42,12 @@ public sealed class AppMain : ServiceModule<AppMain>
     }
 
     /// <summary>由 Unity 主线程调用，启动成功的入口取得关闭责任。</summary>
-    internal static bool TryStart(Transform host, out AppMain app)
+    internal static bool TryInit(Transform host, out AppMain app)
     {
-        if (IsStarted)
+        app = null;
+        AppMain service = Instance;
+        if (service.Resources != null)
         {
-            app = null;
             return false;
         }
 
@@ -53,32 +56,34 @@ public sealed class AppMain : ServiceModule<AppMain>
             throw new ArgumentException("AppMain requires a root GameObject as its host.", nameof(host));
         }
 
-        app = StartService(() => new AppMain(host));
+        service.Initialize(host);
+        app = service;
         return true;
     }
 
-    /// <summary>业务停止后在 Unity 主线程关闭资源服务并撤下全局实例。</summary>
-    public void RequestStop()
-    {
-        Shutdown();
-    }
-
     /// <summary>按依赖顺序释放资源服务、池服务和回收工厂。</summary>
-    protected override void OnShutdown()
+    public override void Release()
     {
+        ResourceManager resources = Resources;
+        PoolManager poolManager = pools;
+        RecycleFactory factory = recycleFactory;
+        Resources = null;
+        pools = null;
+        recycleFactory = null;
+
         try
         {
-            Resources.Shutdown();
+            resources?.Release();
         }
         finally
         {
             try
             {
-                pools.Shutdown();
+                poolManager?.Release();
             }
             finally
             {
-                recycleFactory.Shutdown();
+                factory?.Release();
             }
         }
     }
@@ -92,11 +97,5 @@ public sealed class AppMain : ServiceModule<AppMain>
     internal void ProcessEndOfFrame(Action<Exception> reportException)
     {
         recycleFactory.ProcessPendingReleases(reportException);
-    }
-
-    /// <summary>仅当当前实例仍由此对象代表时，撤下全局引用。</summary>
-    internal void ClearInstance()
-    {
-        ClearServiceRegistration();
     }
 }
