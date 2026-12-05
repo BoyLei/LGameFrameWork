@@ -6,13 +6,13 @@
 
 本模块依赖 `LGameFramework.Runtime`、`Unity.Addressables` 和 `Unity.ResourceManager`。独立导入时须一并提供 Core 回收工厂所在的 `LGameFramework.Runtime` 程序集。游戏业务通过 `AppMain.Instance.Resources` 使用普通 C# 服务 `ResourceManager`，并自行管理已交付资源的归还。模块不引入 Scope、OwnerRecord、公开 Lease 或 await 核心接口。
 
-- ResourceManager 直接调用 Addressables.LoadAssetAsync 并订阅完成事件，将 Prefab 加载条目登记到 ResourceRuntime。
-- ResourceRuntime 维护 Prefab 加载条目与实例之间的映射，登记与移除记录，维护实际实例引用数。
-- PrefabEntry：持有 Addressables 加载句柄、真实存活实例数 RefCount 和 IdleSince。池内、借出、等待 Destroy 确认的实例均算存活。不把请求数量混进 RefCount。
-- AssetEntry：非 Prefab 按 address + 类型合并加载，每次成功交付计一次使用引用，每次 Release 归还一次。零引用使用独立缓存时间，默认零秒。两个具体条目通过 IResourceReference 提供引用数和底层句柄释放。
-- InstanceRecord：每次实际 Instantiate 后向回收工厂取得一条记录，记录来源 Prefab、实例状态与借出版本。实例在空闲与借出时沿用同一记录，ResourceRuntime 确认销毁后将记录移除。
+- ResourceManager 调用 Addressables 加载和释放句柄，订阅完成事件，并协调 Unity 实例化、借还和销毁。它把资源键、底层句柄与 Unity 对象交给 ResourceRuntime 登记。
+- ResourceRuntime 统一持有资源账本，管理 Prefab 与普通资源条目、普通资源交付记录、实例与 Prefab 的映射、借出版本和引用计数。
+- PrefabRecord：每个地址一份，持有 Addressables 加载句柄和已登记实例的身份、借出版本与状态。RefCount 取实例表的条目数，覆盖池内、借出、等待 Destroy 确认的实例。真正销毁并注销最后一个实例后开始缓存计时。
+- AssetEntry：非 Prefab 按 address + 类型合并加载，每次成功交付计一次使用引用，每次 Release 归还一次。零引用使用独立缓存时间，默认零秒。两类条目通过 IResourceReference 提供句柄和缓存计时数据。
+- ResourceRuntime 保留对象和实例 ID 的索引，负责定位 Prefab 记录并轮转扫描。真实实例化后在 Prefab 记录内登记，确认销毁后删除该实例的状态和索引。
 - 框架 Core 的 `LGameFramework.Core.IObjectPool<T>` 提供类型安全的 Put 和 Get。非泛型 `IObjectPool` 提供 Key、Count 和 Release，供管理器登记不同对象类型的池。Core 的 `ObjectPool<T>` 只管理普通 C# 对象的空闲库存，按后进先出取对象，空池返回 null。
-- GameObjectPool 保存一个资源键的空闲库存及入池时间，自己判断何时摘除并销毁库存中的实例。摘除时通知 ResourceManager 更新实例状态。ResourceRuntime 按 GameObject 的托管引用查找实例记录，资源层按记录的 Prefab.Key 找回原池。
+- GameObjectPool 保存一个资源键的空闲库存及入池时间，自己判断何时摘除并销毁库存中的实例。摘除时由 ResourceManager 通知 ResourceRuntime 更新状态。需要再次定位池时，ResourceRuntime 提供地址。
 - Core 的 PoolManager 以全局唯一键登记 IObjectPool，通过键和类型查找池。它调用池的 Release，并按预算调度实现 IIncrementalPool 的池。AppMain 显式启动并驱动该服务，ResourceManager 通过 PoolManager.Instance 访问它，只管理自己登记的 Prefab 池。
 - Owner：只存在于请求，检查 Unity Object 是否仍存活；禁用不等于销毁。页面切换必须取消旧请求。
 - RequestHandle：内部请求对象永不复用，旧句柄只取消原请求。取消不释放共享加载操作，不通知业务回调。
@@ -30,13 +30,13 @@ Load<GameObject> 被拒绝，禁止绕过 Prefab 计数。非 Prefab Release(ass
 
 Prefab 按 address 缓存，普通资源按 address 和泛型类型缓存。创建条目即调用一次 Addressables.LoadAssetAsync。同条目的请求复用句柄，各自注册 Addressables.Completed 回调。成功、失败和缓存命中都通过完成事件交付，具体回调时点由 Addressables 决定。
 
-ResourceManager 按缓存条目登记在途请求，回调返回后才解除保护。无效 owner 或取消在加载完成或预热时确认。Shutdown 主动退订仍在等待的回调并终结请求。激活期间再次检查请求和实例状态，已取消的实例安排销毁。回调开始前终结请求句柄，已交付资源归业务所有。预热在加载完成后进入每帧创建流程，每个请求每帧最多创建一个，并持续保护句柄直到预热结束。
+ResourceManager 按地址与资源类型登记在途请求，回调返回后才解除保护。无效 owner 或取消在加载完成或预热时确认。Shutdown 主动退订仍在等待的回调并终结请求。激活期间再次检查请求和借出凭证，已取消的实例安排销毁。回调开始前终结请求句柄，已交付资源归业务所有。预热在加载完成后进入每帧创建流程，每个请求每帧最多创建一个，并持续保护句柄直到预热结束。
 
 Prewarm count 表示本请求增加的实例数；未配置时使用默认容量，容量为零则拒绝预热。逐帧创建，复用一个请求保护。取消保留已完成预热实例，未完成部分停止。手动预热超过容量时，清理开始才筛选超出的空闲实例。启动配置校验选中档位的预热数不超过容量。
 
 ## 4. 实例状态与销毁
 
-Reserved 表示实例初始化或归还中，Pooled 表示已入空闲库存，Borrowed 表示已从池取出。回收时经 Borrowed → Reserved → Pooled。需要销毁时进入 Destroying，包含已摘除、等待提交销毁的对象。资源服务确认 Unity 对象已销毁后才标记 Dead 并扣减 RefCount。
+Reserved 表示实例初始化或归还中，Pooled 表示已入空闲库存，Borrowed 表示已从池取出。回收时经 Borrowed → Reserved → Pooled。需要销毁时进入 Destroying，包含已摘除、等待提交销毁的对象。资源服务确认 Unity 对象已销毁后才删除实例状态并扣减 RefCount。
 
 在持久化且 inactive 的 staging 子节点下 Instantiate，资源层登记记录。实例关闭、移入池根后放入空闲库存。预热到此结束。Spawn 从同一个 Get 路径借出已有或刚创建的实例，并在激活前更新借出状态。
 
@@ -77,9 +77,9 @@ RefCount 由 1→0 时设置 IdleSince；首次加载且零实例则 entry 创�
 
 | 数据 | 增加/创建 | 减少/移除 | 不改变它的操作 |
 |---|---|---|---|
-| PrefabEntry.RefCount | 实际 Instantiate 成功且登记 | 扫描确认 Unity 假 null | Spawn 池命中、Recycle、发起 Destroy、请求取消 |
+| PrefabRecord.RefCount | 实际 Instantiate 成功且登记 | 扫描确认 Unity 假 null | Spawn 池命中、Recycle、发起 Destroy、请求取消 |
 | AssetEntry.RefCount | 成功交付 Load 回调前 | Release 成功 | 仅请求加载、取消未交付请求 |
-| InstanceRecord | 每次实际 Instantiate 后向回收工厂借出 | 确认死亡、移除追踪、归还工厂 | 反复借出归还 GameObject |
+| PrefabRecord 内的实例状态 | 每次实际 Instantiate 后登记 | 确认销毁后移除 | 反复借出归还 GameObject |
 | 空闲库存条目 | 初始化完成或归还完成 | 借出、摘除或确认外部销毁 | 提交清理请求 |
 | 底层操作 | 新建 entry 时一次 | entry 淘汰时一次 Release | 任何单个请求取消 |
 
@@ -89,13 +89,13 @@ RefCount 由 1→0 时设置 IdleSince；首次加载且零实例则 entry 创�
 
 ### 回收工厂的归还条件
 
-`ResourceManager` 通过 `LGameFramework.Core.RecycleFactory.Instance` 借还 `InstanceRecord` 和 `PrefabEntry`。游戏和其他框架模块也可以引用 `LGameFramework.Runtime` 使用该工厂。工厂按具体类型借出对象并设置 `IRecycle.IsInUse`。调用方解除持续和异步引用后提交归还，工厂立即清除标记并把对象排入待处理队列。已提交的对象不能重复归还，清理成功前不能再借出。
+`ResourceRuntime` 通过共享回收工厂借还 `PrefabRecord`。游戏和其他框架模块也可以引用 `LGameFramework.Runtime` 使用该工厂。工厂按具体类型借出对象并设置 `IRecycle.IsInUse`。调用方解除持续和异步引用后提交归还，工厂立即清除标记并把对象排入待处理队列。已提交的对象不能重复归还，清理成功前不能再借出。
 
 Project3D 的 `UnityAppEntry` 在 `LateUpdate` 通过 `AppMain` 调用回收工厂的 `ProcessPendingReleases`。独立工程由自己的宿主启动工厂，在 Unity 主线程每帧末显式调用并提供非空异常报告回调。工厂调用待处理对象的 `IRecycle.Release()`，成功后按对象的实际类型入池。运行中，清理期间新增的归还由下一轮处理。清理异常会记录，失败的对象不会入池，其余对象继续处理。资源记录和缓存归属仍按管理器实例隔离，归还工厂的时序适用于 C# 条目。
 
-- `InstanceRecord` 在 Unity 确认对象已销毁、Prefab 实例引用已扣减，并从实例索引、扫描链表及所有待处理队列移除后，才能交回工厂。
+- Unity 确认对象已销毁后，ResourceRuntime 从 Prefab 记录及实例索引中删除对应实例。池的待释放队列只持有 GameObject。
 - 显式清池时，GameObjectPool 的待释放队列保存已摘除的 GameObject。池提交销毁时会跳过已被外部销毁的对象。PoolManager 的调度队列只保存池。
-- `PrefabEntry` 在实例引用归零、所有请求及回调结束、Addressables 加载句柄已释放，并从缓存及扫描链表移除后，才能交回工厂。
+- 正常淘汰时，`PrefabRecord` 在实例引用归零、所有请求及回调结束后按缓存条件从索引和轮转链表摘除。ResourceRuntime 复制句柄交回 ResourceManager，由后者释放底层引用。摘除后的记录交回工厂。
 - 业务凭证保存实例标识与借出版本。访问或归还时由资源层查询当前记录并核对版本。旧凭证在本次借用结束后失效。
 
 ## 9. API 完整轮廓与参数
@@ -137,7 +137,7 @@ Refresh(A) 保存 handleA；Refresh(B) 首先 Cancel(handleA)，归还上次已�
 
 ### 预热与淘汰
 
-已配置池 capacity=8；Prewarm(key, 4) 每帧至多创建一个实例。它们计入 Prefab RefCount，无 owner。第 2 个完成后取消，保留前 2 个，之后不再创建且不回调。每个空闲实例按 InstanceRecord 中的入池时间计算 TTL。最后一个实例真正死亡后开始 Prefab IdleSince。
+已配置池 capacity=8；Prewarm(key, 4) 每帧至多创建一个实例。它们计入 Prefab RefCount，无 owner。第 2 个完成后取消，保留前 2 个，之后不再创建且不回调。每个空闲实例按池记录的入池时间计算 TTL。最后一个实例真正死亡后开始 Prefab IdleSince。
 
 ### 加载失败与释放
 
@@ -157,7 +157,7 @@ Unity 外部 Object.Destroy 的“已排队但尚未执行”状态没有通用�
 
 ## 12. 编码规范与运行分层
 
-编码沿用目标项目规范和全局 C# 规范。ResourceManager 提供业务 API 以及显式的帧更新与关闭入口，并在 ResourceManager.Operations.cs 中实现请求交付、实例操作和缓存释放编排。ResourceRuntime 只追踪 Prefab 与实例映射及实例引用。加载通过 Addressables 完成事件推进，ResourceManager 负责请求保护。主要类型各自组织，运行时代码使用 AddressableResources 命名空间。Project3D 由 Game 层的 ResConfig 提供启动配置，框架只读取传入的资源参数。迁入方式见 [HANDOFF.md](HANDOFF.md)。
+编码沿用目标项目规范和全局 C# 规范。ResourceManager 提供业务 API 及帧更新与关闭入口，协调 Addressables、实例操作和请求保护。ResourceRuntime 集中管理资源、实例和交付账本。主要类型各自组织，运行时代码使用 AddressableResources 命名空间。Project3D 由 Game 层的 ResConfig 提供启动配置。迁入方式见 [HANDOFF.md](HANDOFF.md)。
 
 
 Unity 的 ObjectPool.Get 在取空时调用同步工厂。Zenject MemoryPool 支持启动预热和取空扩容，也提供固定大小模式。Game Framework 的池在没有可借对象时返回 null，释放时保护正在使用的对象。本框架的 Get 和 TrySpawn 只借已有对象，Spawn 在取空时由资源服务等待 Prefab 加载后创建并登记实例。[Unity 源码](https://github.com/Unity-Technologies/UnityCsReference/blob/master/Runtime/Export/ObjectPool/ObjectPools.cs) · [Zenject MemoryPool](https://github.com/modesttree/Zenject/blob/master/Documentation/MemoryPools.md) · [Game Framework 源码](https://github.com/EllanJiang/GameFramework/blob/master/GameFramework/ObjectPool/ObjectPoolManager.ObjectPool.cs)

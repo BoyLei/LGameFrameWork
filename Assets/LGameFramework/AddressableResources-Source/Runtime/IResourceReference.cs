@@ -1,10 +1,14 @@
+using UnityEngine.ResourceManagement.AsyncOperations;
+
 namespace AddressableResources
 {
-    /// <summary>提供缓存清理所需的使用引用数与底层加载引用的归还操作。</summary>
+    /// <summary>提供资源账本判断缓存是否可淘汰所需的数据。</summary>
     internal interface IResourceReference
     {
+        AsyncOperationHandle Handle { get; }
+
         int RefCount { get; }
 
-        void Release();
+        double IdleSince { get; }
     }
 }

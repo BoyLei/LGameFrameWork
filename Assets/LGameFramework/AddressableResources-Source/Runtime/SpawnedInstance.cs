@@ -16,32 +16,31 @@ namespace AddressableResources
         {
             get
             {
-                if (instanceResolver != null &&
-                    instanceResolver.TryGetTarget(out ResourceRuntime runtime) &&
-                    runtime.TryGetBorrowedInstanceRecord(instanceId, borrowVersion, out InstanceRecord record))
+                if (instanceResolver != null && instanceResolver.TryGetTarget(out ResourceRuntime runtime))
                 {
-                    return record.Instance != null ? record.Instance : null;
+                    return runtime.ResolveBorrowedInstance(instanceId, borrowVersion);
                 }
 
                 return null;
             }
         }
 
-        internal SpawnedInstance(ResourceRuntime runtime, InstanceRecord record)
+        internal SpawnedInstance(ResourceRuntime runtime, long instanceId, long borrowVersion)
         {
             instanceResolver = runtime.InstanceResolver;
-            instanceId = record.InstanceId;
-            borrowVersion = record.BorrowVersion;
+            this.instanceId = instanceId;
+            this.borrowVersion = borrowVersion;
         }
 
-        internal bool TryGetBorrowedInstanceRecord(ResourceRuntime runtime, out InstanceRecord record)
+        internal bool TryBeginReturn(ResourceRuntime runtime, out GameObject instance, out string address)
         {
             if (ReferenceEquals(instanceResolver, runtime.InstanceResolver))
             {
-                return runtime.TryGetBorrowedInstanceRecord(instanceId, borrowVersion, out record);
+                return runtime.TryBeginReturn(instanceId, borrowVersion, out instance, out address);
             }
 
-            record = null;
+            instance = null;
+            address = null;
             return false;
         }
     }

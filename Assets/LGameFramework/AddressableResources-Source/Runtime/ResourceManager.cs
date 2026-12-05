@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using LGameFramework.Core;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
 using UObject = UnityEngine.Object;
 
 namespace AddressableResources
@@ -35,7 +37,8 @@ namespace AddressableResources
             }
 
             poolManager = PoolManager.Instance;
-            recycleFactory = RecycleFactory.Instance;
+            runtime = new ResourceRuntime(RecycleFactory.Instance);
+            hasPendingRequests = pendingRequests.ContainsKey;
             PrefabIdleSeconds = configuration.PrefabIdleSeconds;
             AssetIdleSeconds = configuration.AssetIdleSeconds;
             DefaultPoolInstanceIdleSeconds = configuration.DefaultPoolInstanceIdleSeconds;
@@ -114,8 +117,9 @@ namespace AddressableResources
                 throw new ArgumentNullException(nameof(callback));
             }
 
-            PrefabEntry entry = GetOrCreatePrefabEntry(address);
-            return OnLoadCompleted(entry, entry.Handle, owner, request => CompleteSpawn(request, entry, callback));
+            var key = (address, typeof(GameObject));
+            AsyncOperationHandle handle = GetOrLoadResource<GameObject>(key);
+            return OnLoadCompleted(key, handle, owner, request => CompleteSpawn(request, address, handle, callback));
         }
 
         /// <summary>同步尝试借出池内有效实例，不加载资源或创建实例。</summary>
@@ -125,18 +129,18 @@ namespace AddressableResources
             EnsureRunning();
             ValidateAddress(address);
             instance = default;
-            InstanceRecord record = TakeInstanceRecord(address);
-            if (record == null)
+            GameObject gameObject = TakePooledInstance(address);
+            if (gameObject == null)
             {
                 return false;
             }
 
             try
             {
-                instance = ActivateBorrowedInstance(record);
-                if (isStopping || record.Instance == null || record.State != InstanceState.Borrowed)
+                instance = ActivateBorrowedInstance(gameObject);
+                if (isStopping || instance.GameObject == null)
                 {
-                    BeginDestroy(record);
+                    BeginDestroy(gameObject);
                     instance = default;
                     return false;
                 }
@@ -145,7 +149,7 @@ namespace AddressableResources
             }
             catch
             {
-                BeginDestroy(record);
+                BeginDestroy(gameObject);
                 throw;
             }
         }
@@ -155,45 +159,43 @@ namespace AddressableResources
         /// <returns>实例属于本服务且成功归还时返回 true。</returns>
         public bool Recycle(SpawnedInstance instance)
         {
-            if (!instance.TryGetBorrowedInstanceRecord(runtime, out InstanceRecord record))
+            if (!instance.TryBeginReturn(runtime, out GameObject gameObject, out string address))
             {
                 return false;
             }
 
-            if (record.Instance == null)
+            if (gameObject == null)
             {
-                BeginDestroy(record);
+                BeginDestroy(gameObject);
                 return false;
             }
 
-            // 转换期间先停止接受重复归还，等 Unity 回调结束后再放入空闲库存。
-            record.State = InstanceState.Reserved;
             try
             {
-                record.Instance.SetActive(false);
+                gameObject.SetActive(false);
                 if (isStopping)
                 {
                     return true;
                 }
 
-                GameObjectPool pool = GetOrCreateGameObjectPool(record.Prefab.Key);
-                if (record.Instance != null && pool.Capacity != 0)
+                GameObjectPool pool = GetOrCreateGameObjectPool(address);
+                if (gameObject != null && pool.Capacity != 0)
                 {
-                    record.Instance.transform.SetParent(poolRoot, false);
-                    if (!isStopping && record.Instance != null && pool.Capacity != 0)
+                    gameObject.transform.SetParent(poolRoot, false);
+                    if (!isStopping && gameObject != null && pool.Capacity != 0)
                     {
-                        PutIdleInstance(pool, record);
+                        PutIdleInstance(pool, gameObject);
                         return true;
                     }
                 }
             }
             catch
             {
-                BeginDestroy(record);
+                BeginDestroy(gameObject);
                 throw;
             }
 
-            BeginDestroy(record);
+            BeginDestroy(gameObject);
             return true;
         }
 
@@ -216,8 +218,9 @@ namespace AddressableResources
                 throw new InvalidOperationException("Prewarm requires a positive pool capacity");
             }
 
-            PrefabEntry entry = GetOrCreatePrefabEntry(address);
-            return OnLoadCompleted(entry, entry.Handle, owner, request => BeginPrewarm(request, entry, count, callback));
+            var key = (address, typeof(GameObject));
+            AsyncOperationHandle handle = GetOrLoadResource<GameObject>(key);
+            return OnLoadCompleted(key, handle, owner, request => BeginPrewarm(request, key, handle, count, callback));
         }
 
         /// <summary>立即摘除指定地址的空闲实例，随后按帧销毁。借出实例与请求继续有效。</summary>
@@ -281,8 +284,9 @@ namespace AddressableResources
                 throw new ArgumentNullException(nameof(callback));
             }
 
-            AssetEntry entry = GetOrCreateAssetEntry<TAsset>(address);
-            return OnLoadCompleted(entry, entry.Handle, owner, request => CompleteAssetLoad(request, entry, callback));
+            var key = (address, typeof(TAsset));
+            AsyncOperationHandle handle = GetOrLoadResource<TAsset>(key);
+            return OnLoadCompleted(key, handle, owner, request => CompleteAssetLoad(request, key, handle, callback));
         }
 
         /// <summary>归还一次普通资源使用引用；调用前业务应解除组件中的资源引用。</summary>
@@ -290,26 +294,7 @@ namespace AddressableResources
         /// <returns>没有匹配的成功交付记录时返回 false。</returns>
         public bool Release(UObject asset)
         {
-            // 这里核对账本中的托管引用身份，以便外部销毁后的对象仍能归还使用次数。
-            if (ReferenceEquals(asset, null) || !assetDeliveries.TryGetValue(asset, out List<AssetEntry> ledger) || ledger.Count == 0)
-            {
-                return false;
-            }
-
-            int lastIndex = ledger.Count - 1;
-            AssetEntry entry = ledger[lastIndex];
-            ledger.RemoveAt(lastIndex);
-            if (ledger.Count == 0)
-            {
-                assetDeliveries.Remove(asset);
-            }
-
-            if (--entry.RefCount == 0)
-            {
-                entry.IdleSince = CurrentTime;
-            }
-
-            return true;
+            return runtime.ReleaseAssetDelivery(asset, CurrentTime);
         }
 
         /// <summary>停止接单，终止未交付请求，提交实例销毁并归还服务持有的句柄。</summary>
@@ -333,33 +318,22 @@ namespace AddressableResources
             ReleaseOwnedPools();
             while (runtime.LiveInstanceCount != 0)
             {
-                InstanceRecord record = runtime.GetNextInstanceRecord();
-                BeginDestroy(record);
-                runtime.UnregisterInstance(record);
-                recycleFactory.Release(record);
+                GameObject instance = runtime.GetNextInstance();
+                BeginDestroy(instance);
+                runtime.UnregisterInstanceForShutdown(instance);
             }
 
             DestroyOwnedRoots();
-            assetDeliveries.Clear();
-            assetEntries.Clear();
-            entryCursor = null;
-            while (entries.First != null)
+            runtime.ClearAssetDeliveries();
+            while (runtime.TryTakeResourceForShutdown(out AsyncOperationHandle handle))
             {
-                IResourceReference entry = entries.First.Value;
-                entries.RemoveFirst();
                 try
                 {
-                    entry.Release();
+                    Addressables.Release(handle);
                 }
                 catch (Exception exception)
                 {
                     ReportException(exception);
-                }
-
-                if (entry is PrefabEntry prefab)
-                {
-                    runtime.UnregisterPrefabEntry(prefab);
-                    recycleFactory.Release(prefab);
                 }
             }
         }

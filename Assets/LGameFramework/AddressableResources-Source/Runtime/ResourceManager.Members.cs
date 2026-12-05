@@ -2,30 +2,23 @@ using System;
 using System.Collections.Generic;
 using LGameFramework.Core;
 using UnityEngine;
-using UObject = UnityEngine.Object;
 
 namespace AddressableResources
 {
     /// <summary>集中声明资源服务使用的字段及对外公开的只读属性。</summary>
     public sealed partial class ResourceManager
     {
-        private readonly ResourceRuntime runtime = new ResourceRuntime();
-        private readonly RecycleFactory recycleFactory;
-        private readonly Dictionary<(string Address, Type AssetType), AssetEntry> assetEntries =
-            new Dictionary<(string Address, Type AssetType), AssetEntry>();
-        private readonly LinkedList<IResourceReference> entries = new LinkedList<IResourceReference>();
-        private readonly Dictionary<IResourceReference, HashSet<Request>> pendingRequests =
-            new Dictionary<IResourceReference, HashSet<Request>>();
+        private readonly ResourceRuntime runtime;
+        private readonly Dictionary<(string Address, Type AssetType), HashSet<Request>> pendingRequests =
+            new Dictionary<(string Address, Type AssetType), HashSet<Request>>();
+        private readonly Func<(string Address, Type AssetType), bool> hasPendingRequests;
         private readonly Queue<PrewarmRequest> prewarmRequests = new Queue<PrewarmRequest>();
-        private readonly Dictionary<UObject, List<AssetEntry>> assetDeliveries =
-            new Dictionary<UObject, List<AssetEntry>>(ObjectReferenceComparer.Instance);
 
         private readonly PoolManager poolManager;
         private readonly Dictionary<string, GameObjectPool> resourcePools = new Dictionary<string, GameObjectPool>(StringComparer.Ordinal);
         private ResourceConfiguration.Pool[] startupPrewarms;
         private Transform poolRoot;
         private Transform staging;
-        private LinkedListNode<IResourceReference> entryCursor;
         private bool isStopping;
 
         /// <summary>Prefab 在实例引用归零后的缓存秒数。</summary>

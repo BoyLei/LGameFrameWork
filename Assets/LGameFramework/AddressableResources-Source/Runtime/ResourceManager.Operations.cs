@@ -75,44 +75,37 @@ namespace AddressableResources
             }
         }
 
-        private PrefabEntry GetOrCreatePrefabEntry(string address)
+        private AsyncOperationHandle GetOrLoadResource<TAsset>((string Address, Type AssetType) key)
+            where TAsset : UObject
         {
-            if (runtime.TryGetPrefabEntry(address, out PrefabEntry entry))
+            if (runtime.TryGetHandle(key, out AsyncOperationHandle handle))
             {
-                return entry;
+                return handle;
             }
 
-            AsyncOperationHandle handle = StartLoad<GameObject>(address);
-            entry = recycleFactory.Create<PrefabEntry>();
-            entry.Initialize(address, handle, CurrentTime);
-            runtime.RegisterPrefabEntry(entry);
-            entries.AddLast(entry);
-            return entry;
-        }
-
-        private AssetEntry GetOrCreateAssetEntry<TAsset>(string address) where TAsset : UObject
-        {
-            var key = (address, typeof(TAsset));
-            if (assetEntries.TryGetValue(key, out AssetEntry entry))
+            handle = StartLoad<TAsset>(key.Address);
+            try
             {
-                return entry;
+                EnsureRunning();
+                runtime.RegisterResource(key, handle, CurrentTime);
+                return handle;
             }
-
-            entry = new AssetEntry(key, StartLoad<TAsset>(address), CurrentTime);
-            assetEntries.Add(key, entry);
-            entries.AddLast(entry);
-            return entry;
+            catch
+            {
+                Addressables.Release(handle);
+                throw;
+            }
         }
 
         /// <summary>通过 Addressables 的完成回调继续请求，并保护共享句柄直到交付或取消处理结束。</summary>
         private RequestHandle OnLoadCompleted(
-            IResourceReference entry, AsyncOperationHandle handle, UObject owner, Action<Request> onLoaded)
+            (string Address, Type AssetType) key, AsyncOperationHandle handle, UObject owner, Action<Request> onLoaded)
         {
             var request = new Request { Owner = owner };
-            if (!pendingRequests.TryGetValue(entry, out HashSet<Request> requests))
+            if (!pendingRequests.TryGetValue(key, out HashSet<Request> requests))
             {
                 requests = new HashSet<Request>();
-                pendingRequests.Add(entry, requests);
+                pendingRequests.Add(key, requests);
             }
 
             requests.Add(request);
@@ -142,7 +135,7 @@ namespace AddressableResources
                         // 正在预热的请求保留保护，由预热结束时归还。
                         if (request.IsDone)
                         {
-                            ReleaseRequestProtection(entry, request);
+                            ReleaseRequestProtection(key, request);
                         }
                     }
                 }
@@ -154,14 +147,14 @@ namespace AddressableResources
             {
                 request.DetachLoadCompletion = null;
                 request.Finish();
-                ReleaseRequestProtection(entry, request);
+                ReleaseRequestProtection(key, request);
                 throw;
             }
 
             return new RequestHandle(request);
         }
 
-        private void ReleaseRequestProtection(IResourceReference entry, Request request)
+        private void ReleaseRequestProtection((string Address, Type AssetType) key, Request request)
         {
             // 业务回调可以关闭服务，届时请求保护已统一清除。
             if (isStopping)
@@ -169,11 +162,11 @@ namespace AddressableResources
                 return;
             }
 
-            HashSet<Request> requests = pendingRequests[entry];
+            HashSet<Request> requests = pendingRequests[key];
             requests.Remove(request);
             if (requests.Count == 0)
             {
-                pendingRequests.Remove(entry);
+                pendingRequests.Remove(key);
             }
         }
 
@@ -189,34 +182,35 @@ namespace AddressableResources
             return handle.OperationException ?? new InvalidOperationException("Wrong or null asset at " + address);
         }
 
-        private void CompleteSpawn(Request pendingRequest, PrefabEntry entry, Action<Result<SpawnedInstance>> callback)
+        private void CompleteSpawn(
+            Request pendingRequest, string address, AsyncOperationHandle handle, Action<Result<SpawnedInstance>> callback)
         {
-            Exception error = GetLoadError(entry.Handle, entry.Key, out GameObject prefab);
+            Exception error = GetLoadError(handle, address, out GameObject prefab);
             if (error != null)
             {
                 DeliverResult(pendingRequest, callback, new Result<SpawnedInstance>(default, error));
                 return;
             }
 
-            InstanceRecord record = null;
+            GameObject instance = null;
             try
             {
-                record = TakeInstanceRecord(entry.Key);
-                if (record == null)
+                instance = TakePooledInstance(address);
+                if (instance == null)
                 {
-                    CreateInstance(entry, prefab);
-                    record = TakeInstanceRecord(entry.Key);
-                    if (record == null)
+                    CreateInstance(address, prefab);
+                    instance = TakePooledInstance(address);
+                    if (instance == null)
                     {
                         throw new InvalidOperationException("The new pooled instance is unavailable.");
                     }
                 }
 
-                SpawnedInstance value = ActivateBorrowedInstance(record);
+                SpawnedInstance value = ActivateBorrowedInstance(instance);
                 // 激活时的业务回调可能取消请求或关闭服务，交付前必须再次确认。
-                if (!pendingRequest.IsValid || isStopping || record.Instance == null || record.State != InstanceState.Borrowed)
+                if (!pendingRequest.IsValid || isStopping || value.GameObject == null)
                 {
-                    BeginDestroy(record);
+                    BeginDestroy(instance);
                     pendingRequest.Finish();
                     return;
                 }
@@ -225,47 +219,39 @@ namespace AddressableResources
             }
             catch (Exception exception)
             {
-                if (record != null)
-                {
-                    BeginDestroy(record);
-                }
-
+                BeginDestroy(instance);
                 DeliverResult(pendingRequest, callback, new Result<SpawnedInstance>(default, exception));
             }
         }
 
-        private void CompleteAssetLoad<TAsset>(Request pendingRequest, AssetEntry entry, Action<Result<TAsset>> callback)
+        private void CompleteAssetLoad<TAsset>(
+            Request pendingRequest, (string Address, Type AssetType) key,
+            AsyncOperationHandle handle, Action<Result<TAsset>> callback)
             where TAsset : UObject
         {
-            Exception error = GetLoadError(entry.Handle, entry.Key.Address, out TAsset value);
+            Exception error = GetLoadError(handle, key.Address, out TAsset value);
             if (error != null)
             {
                 DeliverResult(pendingRequest, callback, new Result<TAsset>(null, error));
                 return;
             }
 
-            entry.RefCount++;
-            entry.IdleSince = -1;
-            if (!assetDeliveries.TryGetValue(value, out List<AssetEntry> ledger))
-            {
-                ledger = new List<AssetEntry>();
-                assetDeliveries.Add(value, ledger);
-            }
-
-            ledger.Add(entry);
+            runtime.RegisterAssetDelivery(key, value);
             DeliverResult(pendingRequest, callback, new Result<TAsset>(value));
         }
 
-        private void BeginPrewarm(Request request, PrefabEntry entry, int count, Action<Result<int>> callback)
+        private void BeginPrewarm(
+            Request request, (string Address, Type AssetType) key, AsyncOperationHandle handle,
+            int count, Action<Result<int>> callback)
         {
-            Exception error = GetLoadError(entry.Handle, entry.Key, out GameObject prefab);
+            Exception error = GetLoadError(handle, key.Address, out GameObject prefab);
             if (error != null || count == 0)
             {
                 DeliverResult(request, callback, new Result<int>(0, error));
                 return;
             }
 
-            prewarmRequests.Enqueue(new PrewarmRequest(request, entry, prefab, count, callback));
+            prewarmRequests.Enqueue(new PrewarmRequest(request, key, prefab, count, callback));
         }
 
         private void AdvancePrewarms()
@@ -284,7 +270,7 @@ namespace AddressableResources
                         continue;
                     }
 
-                    CreateInstance(prewarm.Entry, prewarm.Prefab);
+                    CreateInstance(prewarm.Key.Address, prewarm.Prefab);
                     prewarm.CompletedCount++;
                     if (isStopping || !request.IsValid)
                     {
@@ -310,7 +296,7 @@ namespace AddressableResources
                 {
                     if (request.IsDone)
                     {
-                        ReleaseRequestProtection(prewarm.Entry, request);
+                        ReleaseRequestProtection(prewarm.Key, request);
                     }
                     else
                     {
@@ -324,16 +310,17 @@ namespace AddressableResources
         private sealed class PrewarmRequest
         {
             internal Request Request { get; }
-            internal PrefabEntry Entry { get; }
+            internal (string Address, Type AssetType) Key { get; }
             internal GameObject Prefab { get; }
             internal int Count { get; }
             internal Action<Result<int>> Callback { get; }
             internal int CompletedCount { get; set; }
 
-            internal PrewarmRequest(Request request, PrefabEntry entry, GameObject prefab, int count, Action<Result<int>> callback)
+            internal PrewarmRequest(
+                Request request, (string Address, Type AssetType) key, GameObject prefab, int count, Action<Result<int>> callback)
             {
                 Request = request;
-                Entry = entry;
+                Key = key;
                 Prefab = prefab;
                 Count = count;
                 Callback = callback;
@@ -359,12 +346,21 @@ namespace AddressableResources
             }
         }
 
-        private void CreateInstance(PrefabEntry entry, GameObject prefab)
+        private void CreateInstance(string address, GameObject prefab)
         {
-            GameObjectPool pool = GetOrCreateGameObjectPool(entry.Key);
+            GameObjectPool pool = GetOrCreateGameObjectPool(address);
             GameObject instanceObject = UObject.Instantiate(prefab, staging, false);
-            InstanceRecord record = recycleFactory.Create<InstanceRecord>();
-            runtime.RegisterInstance(record, entry, instanceObject);
+            try
+            {
+                EnsureRunning();
+                runtime.RegisterInstance(address, instanceObject);
+            }
+            catch
+            {
+                SubmitDestroy(instanceObject);
+                throw;
+            }
+
             try
             {
                 // 在暂存根下先关闭实例，首次预热不会触发业务激活回调。
@@ -375,27 +371,28 @@ namespace AddressableResources
                     throw new InvalidOperationException("The instance could not finish initialization.");
                 }
 
-                PutIdleInstance(pool, record);
+                PutIdleInstance(pool, instanceObject);
             }
             catch
             {
-                BeginDestroy(record);
+                BeginDestroy(instanceObject);
                 throw;
             }
         }
 
-        private SpawnedInstance ActivateBorrowedInstance(InstanceRecord record)
+        private SpawnedInstance ActivateBorrowedInstance(GameObject instance)
         {
-            record.Instance.transform.SetParent(null, false);
+            SpawnedInstance borrowed = runtime.BorrowInstance(instance);
+            instance.transform.SetParent(null, false);
             if (isStopping)
             {
                 return default;
             }
 
             // 仅解除父子关系仍可能留在持久化场景，借出时需要明确移入业务场景。
-            SceneManager.MoveGameObjectToScene(record.Instance, SceneManager.GetActiveScene());
-            record.Instance.SetActive(true);
-            return isStopping ? default : new SpawnedInstance(runtime, record);
+            SceneManager.MoveGameObjectToScene(instance, SceneManager.GetActiveScene());
+            instance.SetActive(true);
+            return borrowed;
         }
 
         private GameObjectPool GetOrCreateGameObjectPool(string address)
@@ -424,36 +421,33 @@ namespace AddressableResources
             resourcePools.Clear();
         }
 
-        private static void PutIdleInstance(GameObjectPool pool, InstanceRecord record)
+        private void PutIdleInstance(GameObjectPool pool, GameObject instance)
         {
-            pool.Put(record.Instance);
-            record.State = InstanceState.Pooled;
+            pool.Put(instance);
+            runtime.MarkInstancePooled(instance);
         }
 
         /// <summary>同步记录池已摘除的对象。Prefab 引用计数由销毁确认更新。</summary>
         private void MarkPoolInstanceDestroying(GameObject instance)
         {
-            runtime.GetInstanceRecord(instance).State = InstanceState.Destroying;
+            runtime.TryMarkInstanceDestroying(instance, out _);
         }
 
-        private void RemoveFromPool(InstanceRecord record)
+        private void RemoveFromPool(string pooledAddress, GameObject instance)
         {
-            if (record.State == InstanceState.Pooled)
+            if (pooledAddress != null)
             {
-                resourcePools[record.Prefab.Key].Remove(record.Instance);
+                resourcePools[pooledAddress].Remove(instance);
             }
         }
 
-        private void BeginDestroy(InstanceRecord record)
+        private void BeginDestroy(GameObject instance)
         {
-            if (record.State == InstanceState.Dead || record.State == InstanceState.Destroying)
+            if (runtime.TryMarkInstanceDestroying(instance, out string pooledAddress))
             {
-                return;
+                RemoveFromPool(pooledAddress, instance);
+                SubmitDestroy(instance);
             }
-
-            RemoveFromPool(record);
-            record.State = InstanceState.Destroying;
-            SubmitDestroy(record.Instance);
         }
 
         private static void SubmitDestroy(GameObject instance)
@@ -502,18 +496,9 @@ namespace AddressableResources
             }
         }
 
-        private InstanceRecord TakeInstanceRecord(string address)
+        private GameObject TakePooledInstance(string address)
         {
-            GameObject instance = resourcePools.TryGetValue(address, out GameObjectPool pool) ? pool.Get() : null;
-            if (instance == null)
-            {
-                return null;
-            }
-
-            InstanceRecord record = runtime.GetInstanceRecord(instance);
-            record.BorrowVersion++;
-            record.State = InstanceState.Borrowed;
-            return record;
+            return resourcePools.TryGetValue(address, out GameObjectPool pool) ? pool.Get() : null;
         }
 
         private void ScanInstances(int budget)
@@ -521,60 +506,26 @@ namespace AddressableResources
             int scanCount = Math.Min(runtime.LiveInstanceCount, budget);
             for (int index = 0; index < scanCount; index++)
             {
-                InstanceRecord record = runtime.GetNextInstanceRecord();
-                if (record.Instance == null)
+                GameObject instance = runtime.GetNextInstance();
+                if (instance == null)
                 {
-                    RemoveFromPool(record);
-                    runtime.ConfirmDestroyedInstance(record, CurrentTime);
-                    recycleFactory.Release(record);
+                    string pooledAddress = runtime.ConfirmDestroyedInstance(instance, CurrentTime);
+                    RemoveFromPool(pooledAddress, instance);
                 }
             }
         }
 
         private void EvictIdleEntries(int budget)
         {
-            int checkCount = Math.Min(entries.Count, budget);
-            for (int index = 0; index < checkCount; index++)
+            int checkCount = Math.Min(runtime.ResourceCount, budget);
+            for (int index = 0; index < checkCount && !isStopping; index++)
             {
-                if (entryCursor == null)
+                if (runtime.TryTakeEvictableResource(
+                    CurrentTime, PrefabIdleSeconds, AssetIdleSeconds, hasPendingRequests, out AsyncOperationHandle handle))
                 {
-                    entryCursor = entries.First;
-                }
-
-                LinkedListNode<IResourceReference> current = entryCursor;
-                entryCursor = current.Next;
-                IResourceReference entry = current.Value;
-                if (entry is PrefabEntry prefab)
-                {
-                    if (!CanEvict(entry, prefab.Handle, prefab.IdleSince, PrefabIdleSeconds))
-                    {
-                        continue;
-                    }
-
-                    entry.Release();
-                    runtime.UnregisterPrefabEntry(prefab);
-                    entries.Remove(current);
-                    recycleFactory.Release(prefab);
-                }
-                else
-                {
-                    var asset = (AssetEntry)entry;
-                    if (!CanEvict(entry, asset.Handle, asset.IdleSince, AssetIdleSeconds))
-                    {
-                        continue;
-                    }
-
-                    entry.Release();
-                    assetEntries.Remove(asset.Key);
-                    entries.Remove(current);
+                    Addressables.Release(handle);
                 }
             }
-        }
-
-        private bool CanEvict(IResourceReference entry, AsyncOperationHandle handle, double idleSince, float idleTimeout)
-        {
-            return handle.IsDone && entry.RefCount == 0 && !pendingRequests.ContainsKey(entry) &&
-                (handle.Status == AsyncOperationStatus.Failed || CurrentTime - idleSince >= idleTimeout);
         }
     }
 }
