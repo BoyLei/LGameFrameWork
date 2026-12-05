@@ -16,9 +16,12 @@ namespace AddressableResources
 
         private readonly PoolManager poolManager;
         private readonly Dictionary<string, GameObjectPool> resourcePools = new Dictionary<string, GameObjectPool>(StringComparer.Ordinal);
+        private readonly List<GameObjectPool> poolCleanupOrder = new List<GameObjectPool>();
         private ResourceConfiguration.Pool[] startupPrewarms;
         private Transform poolRoot;
         private Transform staging;
+        private int poolCleanupIndex;
+        private int lastPoolCleanupFrame = -1;
         private bool isStopping;
 
         /// <summary>Prefab 在实例引用归零后的缓存秒数。</summary>
@@ -36,7 +39,7 @@ namespace AddressableResources
         /// <summary>每帧检查真实销毁状态的实例数量上限。</summary>
         public int ScanBudget { get; }
 
-        /// <summary>每帧池清理发起的销毁数量上限。</summary>
+        /// <summary>每帧轮转检查池库存的步骤上限。</summary>
         public int DestroyBudget { get; }
 
         /// <summary>每帧检查的资源缓存项数量上限。</summary>

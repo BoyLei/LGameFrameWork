@@ -1,13 +1,11 @@
-using System;
 using System.Collections.Generic;
 using LGameFramework.Core;
 using UnityEngine;
-using UObject = UnityEngine.Object;
 
 namespace AddressableResources
 {
-    /// <summary>维护一个地址的空闲库存，并决定何时摘除和销毁其中的 GameObject。</summary>
-    internal sealed class GameObjectPool : IObjectPool<GameObject>, IIncrementalPool
+    /// <summary>维护一个地址的空闲库存，并按入池时间和容量交出待淘汰的节点。</summary>
+    internal sealed class GameObjectPool : IObjectPool<GameObject>
     {
         internal const float InheritIdleSeconds = -1f;
 
@@ -16,7 +14,6 @@ namespace AddressableResources
         private readonly Dictionary<GameObject, LinkedListNode<(GameObject Instance, double IdleSince)>> idleNodes =
             new Dictionary<GameObject, LinkedListNode<(GameObject Instance, double IdleSince)>>(ObjectReferenceComparer.Instance);
         private readonly Queue<GameObject> pendingReleases = new Queue<GameObject>();
-        private readonly Action<GameObject> onRemovedForDestruction;
 
         public string Key { get; }
 
@@ -26,13 +23,10 @@ namespace AddressableResources
 
         internal float IdleSeconds { get; set; }
 
-        public bool HasPendingReleases => pendingReleases.Count != 0;
-
-        internal GameObjectPool(string key, int capacity, Action<GameObject> onRemovedForDestruction)
+        internal GameObjectPool(string key, int capacity)
         {
             Key = key;
             Capacity = capacity;
-            this.onRemovedForDestruction = onRemovedForDestruction;
         }
 
         public void Put(GameObject item)
@@ -52,8 +46,6 @@ namespace AddressableResources
                 {
                     return instance;
                 }
-
-                onRemovedForDestruction(instance);
             }
 
             return null;
@@ -68,42 +60,48 @@ namespace AddressableResources
             }
         }
 
-        /// <summary>立即清空可借库存，摘除的实例等待后续预算提交销毁。</summary>
+        /// <summary>立即清空可借库存，保留被摘除的节点供资源服务取走。</summary>
         public void Release()
         {
             while (idleInstances.First != null)
             {
                 GameObject instance = idleInstances.First.Value.Instance;
                 Remove(instance);
-                onRemovedForDestruction(instance);
                 pendingReleases.Enqueue(instance);
             }
         }
 
-        /// <summary>处理一个已摘除的实例。调用者须先检查本池有待处理的归还。</summary>
-        public void ProcessPendingRelease()
+        /// <summary>取出一个已被显式清池摘除的节点。</summary>
+        internal bool TryTakePendingRelease(out GameObject instance)
         {
-            DestroyIfAlive(pendingReleases.Dequeue());
+            if (pendingReleases.Count == 0)
+            {
+                instance = null;
+                return false;
+            }
+
+            instance = pendingReleases.Dequeue();
+            return true;
         }
 
-        /// <summary>按本轮截止时间处理最早归还的空闲实例，返回是否摘除了一项。</summary>
-        public bool TryReleaseOldest(double cutoff)
+        /// <summary>按本轮截止时间摘除并返回最早的过期或超量节点。</summary>
+        internal bool TryTakeEvictable(double cutoff, out GameObject instance)
         {
+            instance = null;
             if (idleInstances.First == null)
             {
                 return false;
             }
 
-            (GameObject instance, double idleSince) = idleInstances.First.Value;
-            if (instance != null &&
+            (GameObject oldest, double idleSince) = idleInstances.First.Value;
+            if (oldest != null &&
                 (idleSince > cutoff || (cutoff - idleSince < IdleSeconds && !IsOverCapacity())))
             {
                 return false;
             }
 
-            Remove(instance);
-            onRemovedForDestruction(instance);
-            DestroyIfAlive(instance);
+            Remove(oldest);
+            instance = oldest;
             return true;
         }
 
@@ -125,14 +123,6 @@ namespace AddressableResources
             }
 
             return false;
-        }
-
-        private static void DestroyIfAlive(GameObject instance)
-        {
-            if (instance != null)
-            {
-                UObject.Destroy(instance);
-            }
         }
     }
 }

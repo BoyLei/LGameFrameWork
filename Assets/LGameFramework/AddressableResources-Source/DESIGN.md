@@ -12,7 +12,7 @@
 - AssetEntry：非 Prefab 按 address + 类型合并加载，每次成功交付计一次使用引用，每次 Release 归还一次。零引用使用独立缓存时间，默认零秒。两类条目通过 IResourceReference 提供句柄和缓存计时数据。
 - ResourceRuntime 保留对象和实例 ID 的索引，负责定位 Prefab 记录并轮转扫描。真实实例化后在 Prefab 记录内登记，确认销毁后删除该实例的状态和索引。
 - 框架 Core 的 `LGameFramework.Core.IObjectPool<T>` 提供类型安全的 Put 和 Get。非泛型 `IObjectPool` 提供 Key、Count 和 Release，供管理器登记不同对象类型的池。Core 的 `ObjectPool<T>` 只管理普通 C# 对象的空闲库存，按后进先出取对象，空池返回 null。
-- GameObjectPool 保存一个资源键的空闲库存及入池时间，自己判断何时摘除并销毁库存中的实例。摘除时由 ResourceManager 通知 ResourceRuntime 更新状态。需要再次定位池时，ResourceRuntime 提供地址。
+- GameObjectPool 保存一个资源键的空闲库存及入池时间，按超时与容量摘除并交出节点。ResourceManager 驱动清理、通知 ResourceRuntime 并提交实例销毁。需要定位池时，ResourceRuntime 提供地址。
 - Core 的 PoolManager 以全局唯一键登记 IObjectPool，通过键和类型查找池。它调用池的 Release，并按预算调度实现 IIncrementalPool 的池。AppMain 显式启动并驱动该服务，ResourceManager 通过 PoolManager.Instance 访问它，只管理自己登记的 Prefab 池。
 - Owner：只存在于请求，检查 Unity Object 是否仍存活；禁用不等于销毁。页面切换必须取消旧请求。
 - RequestHandle：内部请求对象永不复用，旧句柄只取消原请求。取消不释放共享加载操作，不通知业务回调。
@@ -50,9 +50,9 @@ GameObjectPool 用链表按进入空闲库存的顺序保存 GameObject，节点
 
 容量按存活的空闲库存计算。预热和归还可暂时超过正容量，由清理入口淘汰；容量为零时仍可 Spawn，归还时直接提交销毁。ResourceManager 在构造时应用调用方传入的 `ResourceConfiguration`，首次 `Tick` 提交已配置的预热。Project3D 初始默认容量 16，全局空闲阈值 60 秒。ConfigurePool 可手动更新容量和阈值，已入池实例的空闲起点继续累计。
 
-ReleaseExpiredPools 将资源服务的池交给 PoolManager，按 DestroyBudget 轮转。每步由池检查最早入池的实例，按容量和本轮截止时间决定是否摘除并提交销毁。候选必须在截止时间前入池。空闲时间达到 TTL 或存活的空闲库存超容量时符合条件。未摘除的对象仍可借。上一轮仍在运行时，同一池的新请求保留最新截止时间。
+ResourceManager 每帧按 DestroyBudget 轮转检查资源池。每步由池检查最早入池的实例，按容量和本轮截止时间决定是否摘除。空闲时间达到 TTL 或存活的空闲库存超容量时符合条件。ResourceManager 取出符合条件的节点，通知资源账本并提交销毁。未摘除的对象仍可借。ReleaseExpiredPools 可以主动推进，和 Tick 共用当前帧的预算。
 
-调用方根据内存情况选择入口。ReleaseExpiredPoolsImmediately 用调用时的截止时间合并未跑完的清理，并在当帧提交销毁。ReleasePool 和 ReleaseAllPools 调用池自身的 Release，池当场摘除空闲对象，在自己的待释放队列中按预算提交销毁。运行中由资源层确认销毁后扣减 Prefab 引用。 [Unity Destroy 文档](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Object.Destroy.html)
+ReleaseExpiredPoolsImmediately 用调用时的截止时间清理，并在当帧提交销毁。ReleasePool 和 ReleaseAllPools 让池当场摘除空闲对象，之后由 ResourceManager 按帧取出待释放节点并提交销毁。运行中确认实例实际销毁后扣减 Prefab 引用。 [Unity Destroy 文档](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Object.Destroy.html)
 
 RefCount 由 1→0 时设置 IdleSince；首次加载且零实例则 entry 创建时起算。由 0→1 清除 IdleSince。请求保护不改变 RefCount/IdleSince；即使空闲时间到，加载未结束、存在请求、实例未确认死亡均不得释放。普通资源同理，以成功交付/Release 计数。资源淘汰采用轮转列表，不逐帧全量扫描。
 
@@ -94,7 +94,7 @@ RefCount 由 1→0 时设置 IdleSince；首次加载且零实例则 entry 创�
 Project3D 的 `UnityAppEntry` 在 `LateUpdate` 通过 `AppMain` 调用回收工厂的 `ProcessPendingReleases`。独立工程由自己的宿主启动工厂，在 Unity 主线程每帧末显式调用并提供非空异常报告回调。工厂调用待处理对象的 `IRecycle.Release()`，成功后按对象的实际类型入池。运行中，清理期间新增的归还由下一轮处理。清理异常会记录，失败的对象不会入池，其余对象继续处理。资源记录和缓存归属仍按管理器实例隔离，归还工厂的时序适用于 C# 条目。
 
 - Unity 确认对象已销毁后，ResourceRuntime 从 Prefab 记录及实例索引中删除对应实例。池的待释放队列只持有 GameObject。
-- 显式清池时，GameObjectPool 的待释放队列保存已摘除的 GameObject。池提交销毁时会跳过已被外部销毁的对象。PoolManager 的调度队列只保存池。
+- 显式清池时，GameObjectPool 的待释放队列只保存已摘除的 GameObject。ResourceManager 取出节点并提交销毁，已被外部销毁的对象由资源扫描统一确认。
 - 正常淘汰时，`PrefabRecord` 在实例引用归零、所有请求及回调结束后按缓存条件从索引和轮转链表摘除。ResourceRuntime 复制句柄交回 ResourceManager，由后者释放底层引用。摘除后的记录交回工厂。
 - 业务凭证保存实例标识与借出版本。访问或归还时由资源层查询当前记录并核对版本。旧凭证在本次借用结束后失效。
 

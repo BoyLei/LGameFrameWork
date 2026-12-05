@@ -399,12 +399,13 @@ namespace AddressableResources
         {
             if (!resourcePools.TryGetValue(address, out GameObjectPool pool))
             {
-                pool = new GameObjectPool(address, DefaultPoolCapacity, MarkPoolInstanceDestroying)
+                pool = new GameObjectPool(address, DefaultPoolCapacity)
                 {
                     IdleSeconds = DefaultPoolInstanceIdleSeconds
                 };
                 poolManager.RegisterPool(pool);
                 resourcePools.Add(address, pool);
+                poolCleanupOrder.Add(pool);
             }
 
             return pool;
@@ -417,8 +418,15 @@ namespace AddressableResources
 
         private void ReleaseOwnedPools()
         {
+            foreach (GameObjectPool pool in poolCleanupOrder)
+            {
+                pool.Release();
+                SubmitPendingPoolReleases(pool);
+            }
+
             poolManager.ReleaseAndUnregisterPools(resourcePools.Values);
             resourcePools.Clear();
+            poolCleanupOrder.Clear();
         }
 
         private void PutIdleInstance(GameObjectPool pool, GameObject instance)
@@ -427,10 +435,41 @@ namespace AddressableResources
             runtime.MarkInstancePooled(instance);
         }
 
-        /// <summary>同步记录池已摘除的对象。Prefab 引用计数由销毁确认更新。</summary>
-        private void MarkPoolInstanceDestroying(GameObject instance)
+        private void SubmitPendingPoolReleases(GameObjectPool pool)
         {
-            runtime.TryMarkInstanceDestroying(instance, out _);
+            while (pool.TryTakePendingRelease(out GameObject instance))
+            {
+                BeginDestroy(instance);
+            }
+        }
+
+        /// <summary>每帧轮转检查资源池，显式摘除的节点在所属池内优先处理。</summary>
+        private void ProcessPoolCleanup()
+        {
+            int poolCount = poolCleanupOrder.Count;
+            int frame = Time.frameCount;
+            if (poolCount == 0 || lastPoolCleanupFrame == frame)
+            {
+                return;
+            }
+
+            lastPoolCleanupFrame = frame;
+            double cutoff = CurrentTime;
+            int checksWithoutRelease = 0;
+            for (int step = 0; step < DestroyBudget && checksWithoutRelease < poolCount; step++)
+            {
+                GameObjectPool pool = poolCleanupOrder[poolCleanupIndex];
+                poolCleanupIndex = (poolCleanupIndex + 1) % poolCount;
+                if (pool.TryTakePendingRelease(out GameObject instance) || pool.TryTakeEvictable(cutoff, out instance))
+                {
+                    BeginDestroy(instance);
+                    checksWithoutRelease = 0;
+                }
+                else
+                {
+                    checksWithoutRelease++;
+                }
+            }
         }
 
         private void RemoveFromPool(string pooledAddress, GameObject instance)
@@ -458,7 +497,7 @@ namespace AddressableResources
             }
         }
 
-        /// <summary>由应用在 Unity 主线程每帧调用，推进预热、销毁确认和资源回收。</summary>
+        /// <summary>由应用在 Unity 主线程每帧调用，推进预热、空闲池清理、销毁确认和资源回收。</summary>
         public void Tick()
         {
             if (isStopping)
@@ -477,6 +516,7 @@ namespace AddressableResources
             }
 
             AdvancePrewarms();
+            ProcessPoolCleanup();
             ScanInstances(ScanBudget);
             EvictIdleEntries(EntryBudget);
         }

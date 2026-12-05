@@ -229,9 +229,9 @@ namespace AddressableResources
         {
             EnsureRunning();
             ValidateAddress(address);
-            if (resourcePools.ContainsKey(address))
+            if (resourcePools.TryGetValue(address, out GameObjectPool pool))
             {
-                poolManager.ReleasePool(address);
+                pool.Release();
             }
         }
 
@@ -239,27 +239,33 @@ namespace AddressableResources
         public void ReleaseAllPools()
         {
             EnsureRunning();
-            poolManager.CancelExpiredCleanup(resourcePools.Values);
             foreach (GameObjectPool pool in resourcePools.Values)
             {
-                poolManager.ReleasePool(pool.Key);
+                pool.Release();
             }
         }
 
-        /// <summary>分帧清理超出容量或已过期的空闲实例。</summary>
-        /// <remarks>运行中的批次会先完成，待处理请求合并到最新截止时间。处理前已借出的实例继续有效。</remarks>
+        /// <summary>主动推进当前帧的空闲池清理，与 Tick 共用同一份帧预算。</summary>
         public void ReleaseExpiredPools()
         {
             EnsureRunning();
-            poolManager.ReleaseExpiredPools(resourcePools.Values, CurrentTime);
+            ProcessPoolCleanup();
         }
 
         /// <summary>在调用当帧为超出容量或已过期的空闲实例提交销毁，不占用分帧预算。</summary>
-        /// <remarks>合并尚未完成的分帧清理。池立即停止提供已选实例，资源引用在 Unity 确认销毁后扣减。</remarks>
+        /// <remarks>也会处理已显式摘下的节点。资源引用在 Unity 确认销毁后扣减。</remarks>
         public void ReleaseExpiredPoolsImmediately()
         {
             EnsureRunning();
-            poolManager.ReleaseExpiredPoolsImmediately(resourcePools.Values, CurrentTime);
+            double cutoff = CurrentTime;
+            foreach (GameObjectPool pool in poolCleanupOrder)
+            {
+                SubmitPendingPoolReleases(pool);
+                while (pool.TryTakeEvictable(cutoff, out GameObject instance))
+                {
+                    BeginDestroy(instance);
+                }
+            }
         }
 
         /// <summary>合并加载非 Prefab 资源，通过 Addressables 完成回调交付，每次成功交付配对一次 Release。</summary>
