@@ -32,9 +32,6 @@ namespace LGame.Game.Views
             this.reportException = reportException ?? throw new ArgumentNullException(nameof(reportException));
         }
 
-        /// <summary>当前仍处于借出状态的 View 数量。</summary>
-        public int ActiveCount => activeViews.Count;
-
         /// <summary>按具体类型借出一个 View 并登记为活动状态。</summary>
         /// <remarks>可在任何资源加载前调用；具体业务参数由随后的类型化操作传入。</remarks>
         /// <typeparam name="TView">具体 View 类型；按该类型从回收工厂复用对象。</typeparam>

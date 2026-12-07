@@ -45,9 +45,6 @@ namespace AddressableResources
         /// <summary>每帧检查的资源缓存项数量上限。</summary>
         public int EntryBudget { get; private set; }
 
-        /// <summary>运行中尚未确认销毁的实例数量，包含池内与正在销毁的实例。关闭时清除追踪记录。</summary>
-        public int LiveInstanceCount => runtime?.LiveInstanceCount ?? 0;
-
         private double CurrentTime => Time.realtimeSinceStartupAsDouble;
     }
 }

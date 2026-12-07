@@ -18,9 +18,6 @@ namespace LGame.Game.Views
         private ResourceManager resources;
         private PrefabResourceUsage currentUsage;
 
-        /// <summary>当前请求是否已交付并持有 Prefab 实例。</summary>
-        public bool HasInstance => currentUsage != null && currentUsage.HasInstance;
-
         /// <summary>最近一次请求的地址；尚未请求时为 null。</summary>
         public string CurrentAddress { get; private set; }
 
@@ -203,8 +200,6 @@ namespace LGame.Game.Views
                 this.resources = resources;
                 this.lifecycleVersion = lifecycleVersion;
             }
-
-            internal bool HasInstance => hasInstance;
 
             internal long RequestLifecycleVersion => lifecycleVersion;
 

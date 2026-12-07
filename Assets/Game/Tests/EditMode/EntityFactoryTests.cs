@@ -18,6 +18,7 @@ namespace LGame.Game.Tests
             CountingEntity.FailCreate = false;
             CountingEntity.FailEnd = false;
             CountingEntity.Observer = null;
+            CountingEntity.LastCreated = null;
             recycleFactory = RecycleFactory.Init(Debug.LogException);
             entityFactory = new EntityFactory(recycleFactory);
         }
@@ -28,6 +29,7 @@ namespace LGame.Game.Tests
             CountingEntity.FailCreate = false;
             CountingEntity.FailEnd = false;
             CountingEntity.Observer = null;
+            CountingEntity.LastCreated = null;
             recycleFactory.Release();
         }
 
@@ -163,6 +165,10 @@ namespace LGame.Game.Tests
             Assert.That(entityFactory.TryGet(retiredId, out _), Is.False);
             Assert.That(entityFactory.TryGet(-2, out Entity found), Is.True);
             Assert.That(found, Is.SameAs(reused));
+
+            entityFactory.Retire(reused);
+            Assert.That(reused.EndCount, Is.EqualTo(2));
+            Assert.That(reused.EntityId, Is.Zero);
         }
 
         [Test]
@@ -198,6 +204,9 @@ namespace LGame.Game.Tests
             Assert.Throws<InvalidOperationException>(() => entityFactory.Create<CountingEntity>(7001, Vector3.zero));
             Assert.That(entityFactory.ActiveCount, Is.Zero);
             Assert.That(entityFactory.TryGet(7001, out _), Is.False);
+            Assert.That(CountingEntity.LastCreated, Is.Not.Null);
+            Assert.That(CountingEntity.LastCreated.EndCount, Is.EqualTo(1));
+            Assert.That(CountingEntity.LastCreated.EntityId, Is.Zero);
 
             recycleFactory.ProcessPendingReleases(Debug.LogException);
 
@@ -283,6 +292,7 @@ namespace LGame.Game.Tests
             public static bool FailCreate;
             public static bool FailEnd;
             public static EntityFactory Observer;
+            public static CountingEntity LastCreated;
 
             public int CreateCount { get; private set; }
 
@@ -304,13 +314,14 @@ namespace LGame.Game.Tests
                 }
 
                 CreateCount++;
+                LastCreated = this;
                 if (FailCreate)
                 {
                     throw new InvalidOperationException("test create failure");
                 }
             }
 
-            protected override void OnEnd()
+            protected override void OnRelease()
             {
                 EndObservedId = EntityId;
                 EndObservedPosition = Position;
@@ -346,10 +357,10 @@ namespace LGame.Game.Tests
                 DerivedCreateCount++;
             }
 
-            protected override void OnEnd()
+            protected override void OnRelease()
             {
                 DerivedEndCount++;
-                base.OnEnd();
+                base.OnRelease();
             }
         }
     }

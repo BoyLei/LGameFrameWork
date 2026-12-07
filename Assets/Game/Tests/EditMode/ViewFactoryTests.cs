@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using LGame.Game.Views;
@@ -41,10 +42,10 @@ namespace LGame.Game.Tests
             TrackedView first = viewFactory.Create<TrackedView>();
             SecondView other = viewFactory.Create<SecondView>();
 
-            Assert.That(viewFactory.ActiveCount, Is.EqualTo(2));
+            Assert.That(ActiveViewCount(viewFactory), Is.EqualTo(2));
             Assert.That(viewFactory.Release(first), Is.True);
             Assert.That(viewFactory.Release(other), Is.True);
-            Assert.That(viewFactory.ActiveCount, Is.Zero);
+            Assert.That(ActiveViewCount(viewFactory), Is.Zero);
 
             recycleFactory.ProcessPendingReleases(reported.Add);
 
@@ -92,7 +93,7 @@ namespace LGame.Game.Tests
             Assert.That(failing.ReleaseCount, Is.EqualTo(1));
             Assert.That(normal.ReleaseCount, Is.EqualTo(1));
             Assert.That(reported, Has.Count.EqualTo(1));
-            Assert.That(viewFactory.ActiveCount, Is.Zero);
+            Assert.That(ActiveViewCount(viewFactory), Is.Zero);
         }
 
         [Test]
@@ -108,7 +109,7 @@ namespace LGame.Game.Tests
             Assert.That(dirty.Ended, Is.EqualTo(1));
             Assert.That(resource.ReleaseCount, Is.EqualTo(1));
             Assert.That(reported, Has.Count.EqualTo(1));
-            Assert.That(viewFactory.ActiveCount, Is.Zero);
+            Assert.That(ActiveViewCount(viewFactory), Is.Zero);
 
             recycleFactory.ProcessPendingReleases(reported.Add);
 
@@ -146,7 +147,7 @@ namespace LGame.Game.Tests
 
             Assert.That(accepted, Is.False);
             Assert.That(late.ReleaseCount, Is.EqualTo(1));
-            Assert.That(viewFactory.ActiveCount, Is.Zero);
+            Assert.That(ActiveViewCount(viewFactory), Is.Zero);
         }
 
         [Test]
@@ -160,7 +161,7 @@ namespace LGame.Game.Tests
             Assert.That(ThrowingCreateView.Created, Is.EqualTo(1));
             Assert.That(ThrowingCreateView.Ended, Is.EqualTo(1));
             Assert.That(resource.ReleaseCount, Is.EqualTo(1));
-            Assert.That(viewFactory.ActiveCount, Is.Zero);
+            Assert.That(ActiveViewCount(viewFactory), Is.Zero);
 
             recycleFactory.ProcessPendingReleases(reported.Add);
 
@@ -169,7 +170,7 @@ namespace LGame.Game.Tests
             ThrowingCreateView created = viewFactory.Create<ThrowingCreateView>();
 
             Assert.That(created.IsEnded, Is.False);
-            Assert.That(viewFactory.ActiveCount, Is.EqualTo(1));
+            Assert.That(ActiveViewCount(viewFactory), Is.EqualTo(1));
         }
 
         [Test]
@@ -180,7 +181,7 @@ namespace LGame.Game.Tests
 
             Assert.Throws<InvalidOperationException>(() => viewFactory.Create<SelfReleasingView>());
 
-            Assert.That(viewFactory.ActiveCount, Is.Zero);
+            Assert.That(ActiveViewCount(viewFactory), Is.Zero);
 
             recycleFactory.ProcessPendingReleases(reported.Add);
 
@@ -188,7 +189,7 @@ namespace LGame.Game.Tests
             SelfReleasingView view = viewFactory.Create<SelfReleasingView>();
 
             Assert.That(view.IsEnded, Is.False);
-            Assert.That(viewFactory.ActiveCount, Is.EqualTo(1));
+            Assert.That(ActiveViewCount(viewFactory), Is.EqualTo(1));
         }
 
         [Test]
@@ -245,7 +246,7 @@ namespace LGame.Game.Tests
             Assert.That(first.IsEnded, Is.True);
             Assert.That(failing.IsEnded, Is.True);
             Assert.That(last.IsEnded, Is.True);
-            Assert.That(viewFactory.ActiveCount, Is.Zero);
+            Assert.That(ActiveViewCount(viewFactory), Is.Zero);
             Assert.That(reported, Has.Count.EqualTo(1));
 
             Assert.DoesNotThrow(() => viewFactory.Close());
@@ -276,6 +277,16 @@ namespace LGame.Game.Tests
                     }
                 }
             }
+        }
+
+        /// <summary>读取工厂私有活动集合，仅用于测试观察，不新增 Runtime 入口。</summary>
+        private static int ActiveViewCount(ViewFactory factory)
+        {
+            FieldInfo field = typeof(ViewFactory).GetField(
+                "activeViews", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null);
+            var views = (IDictionary)field.GetValue(factory);
+            return views.Count;
         }
 
         private static void AssertNoForbiddenTypes(Type type)

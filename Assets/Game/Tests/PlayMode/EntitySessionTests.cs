@@ -529,12 +529,14 @@ namespace LGame.Game.Tests
         {
             int callbacks = 0;
             bool recycledAfterRelease = true;
+            SpawnedInstance delivered = default;
             RequestHandle handle = default;
             handle = resources.Spawn(PendingAddress, result =>
             {
                 callbacks++;
                 Assert.That(handle.IsDone, Is.True);
                 Assert.That(result.Success, Is.True);
+                delivered = result.Value;
                 resources.Release();
                 recycledAfterRelease = resources.Recycle(result.Value);
             });
@@ -545,7 +547,7 @@ namespace LGame.Game.Tests
             Assert.That(callbacks, Is.EqualTo(1));
             Assert.That(recycledAfterRelease, Is.False);
             Assert.That(handle.IsDone, Is.True);
-            Assert.That(resources.LiveInstanceCount, Is.Zero);
+            Assert.That(delivered.GameObject == null, Is.True);
         }
 
         [UnityTest]
@@ -615,17 +617,17 @@ namespace LGame.Game.Tests
         public IEnumerator NoEntityPrefabViewLoadsWithoutEntityViewComponent()
         {
             standaloneViews = new ViewFactory(recycling, Debug.LogException);
-            PrefabView view = standaloneViews.Create<PrefabView>();
+            TrackingPrefabView view = standaloneViews.Create<TrackingPrefabView>();
             view.SetResources(resources);
 
             view.Load(InvalidViewAddress);
-            yield return WaitFor(() => view.HasInstance, "无 EntityView 组件的普通 Prefab 未完成加载");
+            yield return WaitFor(() => view.HasActiveInstance, "无 EntityView 组件的普通 Prefab 未完成加载");
             Assert.That(view.CurrentAddress, Is.EqualTo(InvalidViewAddress));
-            Assert.That(standaloneViews.ActiveCount, Is.EqualTo(1));
+            Assert.That(ActiveViewCount(standaloneViews), Is.EqualTo(1));
 
             Assert.That(standaloneViews.Release(view), Is.True);
-            Assert.That(view.HasInstance, Is.False);
-            Assert.That(standaloneViews.ActiveCount, Is.Zero);
+            Assert.That(view.HasActiveInstance, Is.False);
+            Assert.That(ActiveViewCount(standaloneViews), Is.Zero);
             Assert.That(resources.TrySpawn(InvalidViewAddress, out SpawnedInstance returned), Is.True);
             resources.Recycle(returned);
         }
@@ -679,6 +681,25 @@ namespace LGame.Game.Tests
         /// <summary>PlayMode 用例使用的具体实体测试类型。</summary>
         public sealed class SessionTestEntity : Entity
         {
+            protected override void OnRelease()
+            {
+            }
+        }
+
+        /// <summary>记录实例交付和归还状态的 PrefabView 测试类型。</summary>
+        public sealed class TrackingPrefabView : PrefabView
+        {
+            public bool HasActiveInstance { get; private set; }
+
+            protected override void OnInstanceReady(GameObject instance)
+            {
+                HasActiveInstance = true;
+            }
+
+            protected override void OnInstanceReleasing(GameObject instance)
+            {
+                HasActiveInstance = false;
+            }
         }
 
         private GameObject CreatePrefab(AddressableAssetSettings settings, string name, string address, bool hasView)
@@ -751,8 +772,17 @@ namespace LGame.Game.Tests
         private static int ActiveViewCount(EntitySession session)
         {
             FieldInfo field = typeof(EntitySession).GetField("views", BindingFlags.Instance | BindingFlags.NonPublic);
-            object views = field.GetValue(session);
-            return (int)views.GetType().GetProperty("ActiveCount").GetValue(views);
+            Assert.That(field, Is.Not.Null);
+            return ActiveViewCount((ViewFactory)field.GetValue(session));
+        }
+
+        /// <summary>读取工厂私有活动集合，仅用于测试观察，不新增 Runtime 入口。</summary>
+        private static int ActiveViewCount(ViewFactory factory)
+        {
+            FieldInfo field = typeof(ViewFactory).GetField("activeViews", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null);
+            var views = (IDictionary)field.GetValue(factory);
+            return views.Count;
         }
 
         private static IEnumerator WaitFor(Func<bool> condition, string failure)
