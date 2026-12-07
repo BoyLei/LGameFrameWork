@@ -15,7 +15,7 @@
 - GameObjectPool 保存一个资源键的空闲库存及入池时间，按超时与容量摘除并交出节点。ResourceManager 驱动清理、通知 ResourceRuntime 并提交实例销毁。需要定位池时，ResourceRuntime 提供地址。
 - Core 的 PoolManager 以全局唯一键登记 IObjectPool，通过键和类型查找池。它调用池的 Release，并按预算调度实现 IIncrementalPool 的池。AppMain 显式启动并驱动该服务，ResourceManager 通过 PoolManager.Instance 访问它，只管理自己登记的 Prefab 池。
 - Owner：只存在于请求，检查 Unity Object 是否仍存活；禁用不等于销毁。页面切换必须取消旧请求。
-- RequestHandle：内部请求对象永不复用，旧句柄只取消原请求。取消不释放共享加载操作，不通知业务回调。
+- RequestHandle：内部 Request 由资源服务自己的 `ObjectPool<Request>` 借出和复用，句柄保存请求对象与本次借出版本。取消只作废本次版本，不释放共享加载操作，不通知业务回调；旧版本句柄的 IsDone 恒为 true，Cancel 不影响复用后的请求。
 - SpawnedInstance：资源服务交付的实例凭证，持有服务弱引用、实例标识和借出版本。访问 GameObject 或请求 Recycle 时查询当前记录，业务归还后旧凭证失效。
 
 ## 2. API 契约
@@ -30,7 +30,9 @@ Load<GameObject> 被拒绝，禁止绕过 Prefab 计数。非 Prefab Release(ass
 
 Prefab 按 address 缓存，普通资源按 address 和泛型类型缓存。创建条目即调用一次 Addressables.LoadAssetAsync。同条目的请求复用句柄，各自注册 Addressables.Completed 回调。成功、失败和缓存命中都通过完成事件交付，具体回调时点由 Addressables 决定。
 
-ResourceManager 按地址与资源类型登记在途请求，回调返回后才解除保护。无效 owner 或取消在加载完成或预热时确认。服务释放时主动退订仍在等待的回调并终结请求。激活期间再次检查请求和借出凭证，已取消的实例安排销毁。回调开始前终结请求句柄，已交付资源归业务所有。预热在加载完成后进入每帧创建流程，每个请求每帧最多创建一个，并持续保护句柄直到预热结束。
+ResourceManager 按地址与资源类型登记在途请求，请求对象从内部托管池借出并带单调版本。回调捕获请求与版本，在读取或写入前核对版本和终结状态。取消立即使本次句柄 IsDone 为 true，但请求仍留在待处理索引中，等加载完成或预热推进时摘除。完成回调或预热推进期间标记为处理中；回调返回、完成注销且请求终结后才允许回池，业务回调执行期间不会把同一 Request 借给新请求。
+
+交付前先设置终结状态，callback 内请求凭证不可再用。成功或失败都只回调一次；地址层准备失败、普通资源空值、Prefab 空凭证和预热计数沿用既有 Result 约定。激活后实例不可用且请求仍有效时，清理实例并交付一次空凭证和异常；仅取消或关闭时静默结束。服务释放时先使 runtime 失效、退订、终结并清除待处理索引和预热队列，再归还当前不在栈上处理的请求；正在完成或预热栈上的请求由各自 finally 独占归还。底层 entry 的请求保护保留到 callback 退出，允许回调中 Release 后再次 Load 同键。预热在加载完成后进入每帧创建流程，每个请求每帧最多创建一个，并持续保护请求直到预热结束。
 
 Prewarm count 表示本请求增加的实例数；未配置时使用默认容量，容量为零则拒绝预热。逐帧创建，复用一个请求保护。取消保留已完成预热实例，未完成部分停止。手动预热超过容量时，清理开始才筛选超出的空闲实例。启动配置校验选中档位的预热数不超过容量。
 
@@ -124,7 +126,7 @@ void Release();
 - ConfigurePool 接受非负容量，空闲时长接受 -1 或非负有限值。容量为 0 时后续归还安排销毁。TTL=0 表示空闲实例在下一次显式清理时符合到期条件。调小容量后，超出的空闲节点在下次清理时筛选。调大容量后，未摘除的对象按新容量判断，继续累计原有空闲时间。预热由单独的 API 发起。空闲阈值在清理时也适用于已入池实例。
 - Load 禁止 GameObject、Object 和 Component 类型，避免将 Prefab 原始对象从普通资源通道暴露出去。
 - 默认 Prefab 缓存 30 秒，非 Prefab 缓存 0 秒；默认每帧死亡检测 64、池清理步骤 8、缓存条目检查 16。启动配置要求每项预算至少为 1。
-- RequestHandle 默认值可以 Cancel；IsDone 对默认句柄为 true。取消标记在 Addressables 完成回调或预热下一步处理，Cancel 刚返回时 IsDone 不保证立即 true。
+- RequestHandle 默认值可以 Cancel；IsDone 对默认句柄为 true。取消立即把本次版本对外标记为终结，Cancel 返回后 IsDone 即为 true；内部仍等待完成或预热推进摘除后回池。请求对象复用并递增版本后，旧句柄 IsDone 仍为 true，Cancel 不影响新版本。
 - SpawnedInstance 默认值归还为 false。调用方在归还后结束使用并清除所持引用。
 - Owner 为空表示不检查；传入已销毁但托管引用非空的 Unity 对象表示无效。禁用、换页、同节点换数据不自动失效，业务应取消旧 RequestHandle。
 - 上层可以包装静态 Res 门面，但初版不自带静态全局状态。所有入口由显式 ResourceManager 实例提供。
@@ -141,11 +143,13 @@ Refresh(A) 保存 handleA；Refresh(B) 首先 Cancel(handleA)，归还上次已�
 
 ### 加载失败与释放
 
-所有等待者分别得到失败 Result；同一 entry 的 handle 在请求终结后释放一次。下一次请求可重新加载。底层 Load 同步抛异常也会被包装为已完成失败操作，业务仍延迟收到失败。参数错误不创建请求，直接抛异常。框架不自动重试远程内容，避免隐藏重试风暴。
+仍有效的等待者分别得到失败 Result。Spawn 交付空实例凭证（GameObject 为 null），Load 交付 null，Prewarm 保留已完成数量。Result.Error 提供异常。资源层报告自己产生的异常，Addressables 处理器已负责的底层加载异常沿用其报告。已取消的请求不调用业务回调。
+
+同一 entry 的 handle 在请求终结后释放一次。下一次请求可重新加载。底层 Load 同步抛异常也会被包装为已完成失败操作，业务仍延迟收到失败。参数错误不创建请求，直接抛异常。框架不自动重试远程内容，避免隐藏重试风暴。
 
 ### 重入与异常
 
-回调前完成请求状态，但直到回调返回仍保留 entry 保护；回调中 Release 到零又 Load 同键不重复加载或提前释放。OnDisable 之前先写 Reserved 防递归 Recycle，禁用和移动结束后再入池。激活之前先写 Borrowed。激活期间取消请求或释放服务会使本次交付失效，新实例安排销毁。回调抛异常由框架捕获并记录，交付不会回滚，以免销毁业务已经存储/使用的对象。
+成功和失败结果都在最终回调入口校验请求是否仍有效。回调前完成请求状态，但直到回调返回仍保留 entry 保护；回调中 Release 到零又 Load 同键不重复加载或提前释放。OnDisable 之前先写 Reserved 防递归 Recycle，禁用和移动结束后再入池。激活之前先写 Borrowed。激活期间取消请求或释放服务会使本次交付失效，新实例安排销毁。回调抛异常由框架捕获并记录，交付不会回滚，以免销毁业务已经存储/使用的对象。
 
 Unity 外部 Object.Destroy 的“已排队但尚未执行”状态没有通用可查询接口；同帧无法预知业务已安排销毁，最终以 Unity 假 null 确认。对可控制的流程应优先 Recycle，或先取消未交付请求再销毁 owner。
 

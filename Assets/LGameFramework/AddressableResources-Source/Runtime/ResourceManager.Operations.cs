@@ -51,15 +51,7 @@ namespace AddressableResources
             int count = Math.Min(configuredCount, GetPoolCapacity(address));
             if (count > 0)
             {
-                Prewarm(address, count, ReportStartupPrewarmResult);
-            }
-        }
-
-        private void ReportStartupPrewarmResult(Result<int> result)
-        {
-            if (!result.Success)
-            {
-                ReportException(result.Error);
+                Prewarm(address, count);
             }
         }
 
@@ -98,25 +90,34 @@ namespace AddressableResources
         }
 
         /// <summary>通过 Addressables 的完成回调继续请求，并保护共享句柄直到交付或取消处理结束。</summary>
-        private RequestHandle OnLoadCompleted(
-            (string Address, Type AssetType) key, AsyncOperationHandle handle, UObject owner, Action<Request> onLoaded)
+        private RequestHandle OnLoadCompleted<T>(
+            (string Address, Type AssetType) key, AsyncOperationHandle handle, UObject owner,
+            Action<Request> onLoaded, Action<Result<T>> callback)
         {
-            var request = new Request { Owner = owner };
+            Request request = BorrowRequest(owner);
+            long version = request.Version;
             if (!pendingRequests.TryGetValue(key, out HashSet<Request> requests))
             {
                 requests = new HashSet<Request>();
                 pendingRequests.Add(key, requests);
             }
 
+            request.IsProtected = true;
             requests.Add(request);
             try
             {
                 void Complete(AsyncOperationHandle _)
                 {
+                    if (!request.IsCurrent(version))
+                    {
+                        return;
+                    }
+
                     request.DetachLoadCompletion = null;
+                    request.IsProcessing = true;
                     try
                     {
-                        if (runtime == null || request.IsDone || !request.IsValid)
+                        if (runtime == null || !request.IsValid)
                         {
                             request.Finish();
                         }
@@ -127,15 +128,16 @@ namespace AddressableResources
                     }
                     catch (Exception exception)
                     {
-                        request.Finish();
                         ReportException(exception);
+                        DeliverResult(request, callback, new Result<T>(default, exception));
                     }
                     finally
                     {
-                        // 正在预热的请求保留保护，由预热结束时归还。
+                        request.IsProcessing = false;
                         if (request.IsDone)
                         {
                             ReleaseRequestProtection(key, request);
+                            TryReturnRequest(request);
                         }
                     }
                 }
@@ -147,11 +149,32 @@ namespace AddressableResources
             {
                 request.DetachLoadCompletion = null;
                 request.Finish();
+                request.IsProtected = false;
                 ReleaseRequestProtection(key, request);
+                TryReturnRequest(request);
                 throw;
             }
 
-            return new RequestHandle(request);
+            return new RequestHandle(request, version);
+        }
+
+        private Request BorrowRequest(UObject owner)
+        {
+            Request request = requestPool.Get() ?? new Request();
+            request.Begin(owner);
+            return request;
+        }
+
+        private void TryReturnRequest(Request request)
+        {
+            if (request == null || request.IsReturned || request.IsProcessing ||
+                request.IsProtected || !request.IsDone)
+            {
+                return;
+            }
+
+            request.ClearForPool();
+            requestPool.Put(request);
         }
 
         private void ReleaseRequestProtection((string Address, Type AssetType) key, Request request)
@@ -162,9 +185,11 @@ namespace AddressableResources
             {
                 pendingRequests.Remove(key);
             }
+
+            request.IsProtected = false;
         }
 
-        private static Exception GetLoadError<TAsset>(AsyncOperationHandle handle, string address, out TAsset asset)
+        private Exception GetLoadError<TAsset>(AsyncOperationHandle handle, string address, out TAsset asset)
             where TAsset : UObject
         {
             asset = handle.Status == AsyncOperationStatus.Succeeded ? handle.Result as TAsset : null;
@@ -173,7 +198,19 @@ namespace AddressableResources
                 return null;
             }
 
-            return handle.OperationException ?? new InvalidOperationException("Wrong or null asset at " + address);
+            Exception error = handle.OperationException;
+            if (error == null)
+            {
+                error = new InvalidOperationException("Wrong or null asset at " + address);
+                ReportException(error);
+            }
+            else if (UnityEngine.ResourceManagement.ResourceManager.ExceptionHandler == null)
+            {
+                // 有处理器时，Addressables 已在共享加载失败时报告过该异常。
+                ReportException(error);
+            }
+
+            return error;
         }
 
         private void CompleteSpawn(
@@ -202,10 +239,20 @@ namespace AddressableResources
 
                 SpawnedInstance value = ActivateBorrowedInstance(instance);
                 // 激活时的业务回调可能取消请求或关闭服务，交付前必须再次确认。
-                if (!pendingRequest.IsValid || runtime == null || value.GameObject == null)
+                if (!pendingRequest.IsValid || runtime == null)
                 {
                     BeginDestroy(runtime, instance);
                     pendingRequest.Finish();
+                    return;
+                }
+
+                if (value.GameObject == null)
+                {
+                    InvalidOperationException exception = new InvalidOperationException(
+                        "The spawned instance is unavailable after activation: " + address);
+                    BeginDestroy(runtime, instance);
+                    ReportException(exception);
+                    DeliverResult(pendingRequest, callback, new Result<SpawnedInstance>(default, exception));
                     return;
                 }
 
@@ -214,6 +261,7 @@ namespace AddressableResources
             catch (Exception exception)
             {
                 BeginDestroy(runtime, instance);
+                ReportException(exception);
                 DeliverResult(pendingRequest, callback, new Result<SpawnedInstance>(default, exception));
             }
         }
@@ -256,26 +304,17 @@ namespace AddressableResources
             {
                 PrewarmRequest prewarm = prewarmRequests.Dequeue();
                 Request request = prewarm.Request;
-                try
+                long version = request.Version;
+                if (!request.IsCurrent(version))
                 {
-                    if (runtime == null || !request.IsValid)
-                    {
-                        request.Finish();
-                        continue;
-                    }
-
-                    CreateInstance(prewarm.Key.Address, prewarm.Prefab);
-                    prewarm.CompletedCount++;
-                    if (runtime == null || !request.IsValid)
-                    {
-                        request.Finish();
-                    }
-                    else if (prewarm.CompletedCount == prewarm.Count)
-                    {
-                        DeliverResult(request, prewarm.Callback, new Result<int>(prewarm.CompletedCount));
-                    }
+                    request.Finish();
+                    ReleaseRequestProtection(prewarm.Key, request);
+                    TryReturnRequest(request);
+                    continue;
                 }
-                catch (Exception exception)
+
+                request.IsProcessing = true;
+                try
                 {
                     if (runtime == null || !request.IsValid)
                     {
@@ -283,14 +322,30 @@ namespace AddressableResources
                     }
                     else
                     {
-                        DeliverResult(request, prewarm.Callback, new Result<int>(prewarm.CompletedCount, exception));
+                        CreateInstance(prewarm.Key.Address, prewarm.Prefab);
+                        prewarm.CompletedCount++;
+                        if (!request.IsCurrent(version) || !request.IsValid)
+                        {
+                            request.Finish();
+                        }
+                        else if (prewarm.CompletedCount == prewarm.Count)
+                        {
+                            DeliverResult(request, prewarm.Callback, new Result<int>(prewarm.CompletedCount));
+                        }
                     }
+                }
+                catch (Exception exception)
+                {
+                    ReportException(exception);
+                    DeliverResult(request, prewarm.Callback, new Result<int>(prewarm.CompletedCount, exception));
                 }
                 finally
                 {
+                    request.IsProcessing = false;
                     if (request.IsDone)
                     {
                         ReleaseRequestProtection(prewarm.Key, request);
+                        TryReturnRequest(request);
                     }
                     else
                     {
@@ -323,8 +378,9 @@ namespace AddressableResources
 
         private void DeliverResult<TAsset>(Request request, Action<Result<TAsset>> callback, Result<TAsset> result)
         {
+            bool canDeliver = runtime != null && !request.IsDone && request.IsValid;
             request.Finish();
-            if (runtime == null)
+            if (!canDeliver)
             {
                 return;
             }

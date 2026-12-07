@@ -40,6 +40,10 @@ Tools/                          # 云端检查工具
 游戏依赖 AddressableResources.Runtime 和框架 Core。资源运行时依赖 Addressables 和框架 Core。独立示例继续使用框架原有资源接口。
 UI、网络和流程等模块未来按职责加入 Runtime。
 
+Stars 中已评估或已迁移的设计见 [Stars 设计参考](Docs/Stars/README.md)。
+
+继续实体工厂与 View 的工作时，先读 [实体模块交接](Docs/Entities/README.md)。
+
 ## 本地快速体验
 
 1. 拉取本分支，等待 Unity Package Manager 导入 Addressables 及 Scriptable Build Pipeline。
@@ -49,6 +53,8 @@ UI、网络和流程等模块未来按职责加入 Runtime。
 5. 在 Test Runner 的 **EditMode** 中运行 `ResourceServiceTests`。
 
 `SampleScene` 的 `UnityAppEntry` 启动跨场景的 `AppMain`，在 `Update` 推进资源服务，在 `LateUpdate` 调度共享回收工厂。业务通过 `AppMain.Instance.Resources` 取得 `ResourceManager`。应用启动时按全局品质选用资源配置，修改和生成见 [全局品质与资源配置](Docs/ResourceSystem/resource-config.md)。
+
+继续讨论资源系统时，先读 [Project3D 资源系统交接](Docs/ResourceSystem/next-round.md)。
 
 ## 游戏资源 API
 

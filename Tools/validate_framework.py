@@ -13,6 +13,8 @@ def check(condition, message):
 
 seen = {}
 for path in assets.rglob('*'):
+    if path.name == '.DS_Store':
+        continue
     if path.suffix == '.meta':
         match = re.search(r'^guid: ([0-9a-f]{32})$', path.read_text(), re.M)
         check(match is not None, f'Invalid GUID: {path}')
@@ -46,7 +48,7 @@ for name, version in manifest.items():
     check(name in locked and locked[name]['version'] == version and locked[name]['depth'] == 0,
           f'Direct package mismatch: {name}')
 check(manifest['com.unity.addressables'] == '1.21.21', 'Unexpected Addressables version')
-check(locked['com.unity.scriptablebuildpipeline']['version'] == '1.21.23', 'Unexpected SBP version')
+check(locked['com.unity.scriptablebuildpipeline']['version'] == '1.21.25', 'Unexpected SBP version')
 meta = (assets / 'Game/Runtime/Bootstrap/AppMain.cs.meta').read_text()
 check('3912e86cd46e9404b91172ec2b369dc2' in meta, 'AppMain GUID changed')
 if errors:

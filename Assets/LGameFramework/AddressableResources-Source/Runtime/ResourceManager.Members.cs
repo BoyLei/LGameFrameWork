@@ -9,6 +9,7 @@ namespace AddressableResources
     public sealed partial class ResourceManager
     {
         private ResourceRuntime runtime;
+        private readonly ObjectPool<Request> requestPool = new ObjectPool<Request>();
         private readonly Dictionary<(string Address, Type AssetType), HashSet<Request>> pendingRequests =
             new Dictionary<(string Address, Type AssetType), HashSet<Request>>();
         private readonly Func<(string Address, Type AssetType), bool> hasPendingRequests;

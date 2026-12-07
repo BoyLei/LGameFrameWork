@@ -1,0 +1,19 @@
+{
+  "name": "LGame.Game.Tests.PlayMode",
+  "rootNamespace": "LGame.Game.Tests",
+  "references": [
+    "LGame.Game",
+    "AddressableResources.Runtime",
+    "LGameFramework.Runtime",
+    "Unity.Addressables",
+    "Unity.Addressables.Editor",
+    "Unity.ResourceManager"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false
+}

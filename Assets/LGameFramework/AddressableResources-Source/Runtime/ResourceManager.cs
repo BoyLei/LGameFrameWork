@@ -122,7 +122,7 @@ namespace AddressableResources
 
         /// <summary>加载或复用 Prefab 实例，在 Addressables 完成回调中交付结果。</summary>
         /// <param name = "address">Prefab 地址。</param>
-        /// <param name = "callback">成功后业务负责 Recycle；失败通过 Result.Error 反馈。</param>
+        /// <param name = "callback">成功后业务负责 Recycle；失败交付空实例凭证及 Result.Error。</param>
         /// <param name = "owner">仅检查存活，不自动回收实例；销毁或取消后不回调。</param>
         public RequestHandle Spawn(string address, Action<Result<SpawnedInstance>> callback, UObject owner = null)
         {
@@ -135,7 +135,7 @@ namespace AddressableResources
 
             var key = (address, typeof(GameObject));
             AsyncOperationHandle handle = GetOrLoadResource<GameObject>(key);
-            return OnLoadCompleted(key, handle, owner, request => CompleteSpawn(request, address, handle, callback));
+            return OnLoadCompleted(key, handle, owner, request => CompleteSpawn(request, address, handle, callback), callback);
         }
 
         /// <summary>同步尝试借出池内有效实例，不加载资源或创建实例。</summary>
@@ -236,7 +236,7 @@ namespace AddressableResources
 
             var key = (address, typeof(GameObject));
             AsyncOperationHandle handle = GetOrLoadResource<GameObject>(key);
-            return OnLoadCompleted(key, handle, owner, request => BeginPrewarm(request, key, handle, count, callback));
+            return OnLoadCompleted(key, handle, owner, request => BeginPrewarm(request, key, handle, count, callback), callback);
         }
 
         /// <summary>立即摘除指定地址的空闲实例，随后按帧销毁。借出实例与请求继续有效。</summary>
@@ -286,7 +286,7 @@ namespace AddressableResources
 
         /// <summary>合并加载非 Prefab 资源，通过 Addressables 完成回调交付，每次成功交付配对一次 Release。</summary>
         /// <param name = "address">普通资源地址。</param>
-        /// <param name = "callback">成功后业务持有一次使用引用；失败通过 Result.Error 反馈。</param>
+        /// <param name = "callback">成功后业务持有一次使用引用；失败交付 null 及 Result.Error。</param>
         /// <param name = "owner">仅检查存活；销毁或取消未交付请求后不回调。</param>
         /// <typeparam name = "TAsset">具体资源类型，禁止 Object、GameObject、Component。</typeparam>
         public RequestHandle Load<TAsset>(string address, Action<Result<TAsset>> callback, UObject owner = null)
@@ -308,7 +308,7 @@ namespace AddressableResources
 
             var key = (address, typeof(TAsset));
             AsyncOperationHandle handle = GetOrLoadResource<TAsset>(key);
-            return OnLoadCompleted(key, handle, owner, request => CompleteAssetLoad(request, key, handle, callback));
+            return OnLoadCompleted(key, handle, owner, request => CompleteAssetLoad(request, key, handle, callback), callback);
         }
 
         /// <summary>归还一次普通资源使用引用；调用前业务应解除组件中的资源引用。</summary>
@@ -331,18 +331,7 @@ namespace AddressableResources
 
             runtime = null;
             startupPrewarms = null;
-            foreach (HashSet<Request> requests in pendingRequests.Values)
-            {
-                foreach (Request request in requests)
-                {
-                    request.DetachLoadCompletion?.Invoke();
-                    request.DetachLoadCompletion = null;
-                    request.Finish();
-                }
-            }
-
-            pendingRequests.Clear();
-            prewarmRequests.Clear();
+            ReleasePendingRequests();
             ReleaseOwnedPools(releasingRuntime);
             while (releasingRuntime.LiveInstanceCount != 0)
             {
@@ -366,6 +355,41 @@ namespace AddressableResources
             }
 
             poolManager = null;
+        }
+
+        /// <summary>终结所有待处理请求，清除索引和预热队列，再归还当前不在栈上处理的请求。</summary>
+        /// <remarks>处理中的请求由完成回调或预热推进的 finally 独占归还。</remarks>
+        private void ReleasePendingRequests()
+        {
+            var releasing = new List<Request>();
+            foreach (HashSet<Request> requests in pendingRequests.Values)
+            {
+                foreach (Request request in requests)
+                {
+                    releasing.Add(request);
+                    try
+                    {
+                        request.DetachLoadCompletion?.Invoke();
+                    }
+                    catch (Exception exception)
+                    {
+                        ReportException(exception);
+                    }
+                    finally
+                    {
+                        request.DetachLoadCompletion = null;
+                        request.Finish();
+                        request.IsProtected = false;
+                    }
+                }
+            }
+
+            pendingRequests.Clear();
+            prewarmRequests.Clear();
+            foreach (Request request in releasing)
+            {
+                TryReturnRequest(request);
+            }
         }
     }
 }
