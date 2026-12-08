@@ -85,6 +85,165 @@
 | [EntityModelView](../../Assets/Game/Runtime/Features/Views/EntityModelView.cs) · [EntityView](../../Assets/Game/Runtime/Features/Entities/EntityView.cs) · [EntityViewBinding](../../Assets/Game/Runtime/Features/Entities/EntityViewBinding.cs) | 托管实体模型 View 按绑定数据加载 Prefab，查找并绑定 `EntityView`；实例归还前只对当前实例解绑一次，结束本次借出时再清理引用；重载成功后不会把带旧绑定的组件放回池。Prefab 缺少组件、绑定失败或交付空实例时归还实例并记录装配异常；资源加载失败已由资源模块报告时不重复记录。逻辑实体保持活动，可再次请求。`EntityView` 与 `EntityViewBinding` 的类型、文件和 GUID 保留。 |
 | [RecycleFactory](../../Assets/LGameFramework/Runtime/Core/RecycleFactory.cs) · [资源模块设计](../../Assets/LGameFramework/AddressableResources-Source/DESIGN.md#3-请求合并与交付) | 托管对象按具体类型复用，帧末只处理本轮待归还队列。资源请求凭证独立于交付结果，取消后静默，有效请求失败时报告异常并交付空值。View 工厂不关闭宿主资源服务，也不建立第二套 GameObject 池。资源与 View 操作在 Unity 主线程执行。 |
 
+## 关系总览（2026-12-08 补充）
+
+本节只画类型与调用关系；契约细节以下文「当前实现」和「所有权与不可误读的边界」为准。
+
+### 对象持有关系
+
+```text
+业务宿主（Bootstrap / 测试装配）
+├─ RecycleFactory            共享托管对象池，帧末统一回收 Entity 和 View
+├─ ResourceManager           共享资源服务，负责 Prefab 加载与实例归还
+├─ ClientEntityIdAllocator   只产本地负数 ID（-1、-2…），不在 Session 内
+└─ EntitySession             唯一把「逻辑实体」和「表现」关联起来的地方
+   ├─ EntityFactory          activeEntities: long → Entity
+   ├─ ViewFactory            activeViews: ViewObject → List<IViewResource>
+   └─ mainViews: long → EntityModelView
+```
+
+`Entity` 与 `EntityModelView` 互不引用，只通过同一个 `long` ID 对齐：
+
+```text
+EntityFactory.activeEntities[id] ──┐
+                                   ├── 同一个 long id
+EntitySession.mainViews[id] ───────┘
+```
+
+### 类型层次
+
+```text
+IRecycle
+├─ Entity (abstract)                EntityFactory 按具体类型池化
+│    └─ 具体实体 : Entity
+└─ ViewObject (abstract)            ViewFactory 按具体类型池化
+     └─ PrefabView                 自行发起加载并持有资源凭证
+          └─ EntityModelView        绑定 Prefab 上的 EntityView
+
+IViewResource
+└─ PrefabView.PrefabResourceUsage   private 嵌套，持有请求与实例
+
+MonoBehaviour
+└─ EntityView                       Prefab 组件，保存实体身份与绑定状态
+
+EntityViewBinding (readonly struct)  纯数据：EntityId + Address + Position
+```
+
+### 实体创建
+
+```text
+业务 → Session.Create<TEntity>(id, position)
+  ├─ EnsureOpen()
+  ├─ EntityFactory.Create<TEntity>
+  │    ├─ 校验 id != 0 且未被占用
+  │    ├─ RecycleFactory.Create<TEntity>()      借出（池空则 new）
+  │    ├─ Entity.Initialize(id, position) → OnCreate()
+  │    ├─ activeEntities.Add(id, entity)        登记在 OnCreate 之后
+  │    └─ 任一步失败 → 结束并归还；清理失败则丢弃
+  ├─ 复核 isClosed（OnCreate 内可能已关会话）
+  │    └─ 已关闭 → Retire 回滚并抛出异常
+  └─ 返回实体
+```
+
+### 请求主模型
+
+```text
+Session.RequestView(id, address)
+  ├─ entities.TryGet(id) → 读取 entity.Position
+  ├─ mainViews 查重（已有请求或绑定则失败）
+  ├─ views.Create<EntityModelView>()            通用工厂按具体类型借出
+  ├─ mainViews[id] = view
+  ├─ view.SetResources(resources)
+  ├─ view.SetFailureHandler(Session.HandleMainViewFailed)
+  └─ view.Load(new EntityViewBinding(id, address, position))
+       └─ PrefabView.Load(address)
+            ├─ EndCurrentUsage()                重载时先结束上一次
+            │    └─ 旧凭证 Release → OnInstanceReleasing(旧实例)
+            │         → EntityView.Unbind() → 归还旧实例
+            ├─ 创建 PrefabResourceUsage（捕获当前 LifecycleVersion）
+            ├─ TrackResource(usage, version)    → ViewFactory 登记凭证
+            ├─ usage.Start(address)             → ResourceManager 异步加载
+            └─ OnSpawned 回调
+                 ├─ 凭证失效或版本过期？→ 迟到结果直接回收
+                 └─ IsCurrentUsage? → OnInstanceReady(instance)
+                      ├─ GetComponent<EntityView>()（缺失 → 归还并报失败）
+                      └─ EntityView.Bind(binding)
+```
+
+绑定数据流向：`EntitySession` 构造 `EntityViewBinding` → `EntityModelView.Load` → `EntityView.Bind`。
+
+### 两个结束入口
+
+```text
+ReleaseView(id)：只结束表现，逻辑实体保留
+  mainViews.Remove(id)
+  → ViewFactory.Release(view)
+       ├─ 摘活动记录，LifecycleVersion 失效
+       ├─ OnEnd：EntityModelView 解绑 EntityView、清空引用
+       ├─ 结束全部 IViewResource（取消请求或归还实例）
+       └─ 提交 RecycleFactory，帧末回收 View
+
+Retire(id)：连逻辑实体一起结束
+  EntityFactory 摘除 activeEntities
+  → Entity.End() / OnRelease()      此时仍可读本次 EntityId/Position
+  → onRemoved(id) → ReleaseView(id) 结束主表现
+  → EntityId/Position 清零（finally）
+  → RecycleFactory.Release(entity)
+```
+
+`Close()` 使用 `ArrayPool<long>` 复制活动 ID 快照，逐个 `Retire`，在 `finally` 中 `views.Close()`；重复调用幂等。
+
+### 帧末回收
+
+```text
+RecycleFactory.ProcessPendingReleases（宿主每帧末调用）
+  ├─ Entity.Release()     → End()（幂等，业务清理已提前完成）
+  └─ ViewObject.Release() → End()（幂等）并清空 owner
+```
+
+### 关系边界
+
+| 关系 | 事实 |
+| --- | --- |
+| 实体与表现 | 两边互不引用，只在 `EntitySession.mainViews` 中按 `long` ID 对应 |
+| 通用层与业务层 | `ViewFactory`/`ViewObject` 不知道 Entity 和地址；`PrefabView` 才依赖 `ResourceManager`，`EntityModelView` 才依赖 `EntityView` |
+| 生命周期版本 | `LifecycleVersion` 区分 View 的每次借出，不是每次重载；一次借出内的新旧请求由 `PrefabResourceUsage` 身份区分 |
+
+### Mermaid 版本
+
+```mermaid
+classDiagram
+    class EntitySession
+    class EntityFactory
+    class ViewFactory
+    class Entity
+    class ViewObject
+    class PrefabView
+    class EntityModelView
+    class EntityView
+    class EntityViewBinding
+    class IViewResource
+    class PrefabResourceUsage
+    class IRecycle
+    class RecycleFactory
+    class ResourceManager
+
+    EntitySession o-- EntityFactory
+    EntitySession o-- ViewFactory
+    EntitySession "1" o-- "0..*" EntityModelView : mainViews[id]
+    EntityFactory o-- RecycleFactory
+    ViewFactory o-- RecycleFactory
+    PrefabView --> ResourceManager
+    PrefabView *-- PrefabResourceUsage
+    PrefabResourceUsage ..|> IViewResource
+    EntityModelView --> EntityView : Bind / Unbind
+    EntityModelView --> EntityViewBinding : 持有 binding
+    Entity ..|> IRecycle
+    ViewObject ..|> IRecycle
+    PrefabView --|> ViewObject
+    EntityModelView --|> PrefabView
+```
+
 ## 所有权与不可误读的边界
 
 - 业务宿主持有会话和本地 ID 分配器；实体与 View 工厂使用宿主已初始化的共享 `RecycleFactory`，不关闭其他模块共享的服务。资源服务在实体/View 全部结束后再由其宿主关闭。
@@ -144,6 +303,7 @@ Stars 的具体类、方法和调用入口见 [Stars 设计参考](../Stars/READ
 - 客户端距离与可见性策略、模型精度选择及具体切换体验：当前只提供生命周期和子类自主加载能力，不实现调度策略。
 - 子实体所有权、多业务作用域、Prefab 激活前绑定契约、请求记录池化和整体分配预算，按实际调用需求另行明确。
 - 正式启动场景对 `AppMain`、`EntitySession` 和资源服务的装配，以及真实 Prefab/Addressables 集成，仍待接入和验收。
+- 逻辑驱动表现的协调层、快照/事件协议、技能阶段与移动链路设计见 [实体与表现驱动设计](entity-view-driving-design.md)；仍为设计提案，未实施。
 
 上述内容是分析方向，不代表已实现或已经通过运行验收。
 

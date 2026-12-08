@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../../Code/WorkSpace/Stars"
+		}
+	],
+	"settings": {
+		"dotnet.defaultSolution": "Project3D.sln"
+	}
+}
