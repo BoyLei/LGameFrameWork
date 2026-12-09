@@ -1,5 +1,6 @@
 using System;
 using AddressableResources;
+using LGame.Game.Entities;
 using LGame.Game.Settings;
 using LGameFramework.Core;
 using UnityEngine;
@@ -15,6 +16,9 @@ public sealed class AppMain : ServiceModule<AppMain>
     /// <summary>由应用持有的资源服务，使用启动时的品质配置。</summary>
     public ResourceManager Resources { get; private set; }
 
+    /// <summary>应用持有的会话管理器；在资源服务初始化后创建，关闭时先于资源服务释放。</summary>
+    public SessionManager Sessions { get; private set; }
+
     private void Initialize(Transform host)
     {
         ResourceConfiguration configuration = ResConfig.Get(GameQualitySettings.GetQualityLevel());
@@ -23,18 +27,40 @@ public sealed class AppMain : ServiceModule<AppMain>
         {
             pools = PoolManager.Init(configuration.DestroyBudget);
             Resources = ResourceManager.Init(host, configuration);
+            Sessions = new SessionManager(Resources, recycleFactory);
         }
         catch
         {
+            SessionManager sessions = Sessions;
+            ResourceManager resources = Resources;
+            PoolManager poolManager = pools;
+            RecycleFactory factory = recycleFactory;
+            Sessions = null;
+            Resources = null;
+            pools = null;
+            recycleFactory = null;
+
             try
             {
-                pools?.Release();
+                sessions?.Close();
             }
             finally
             {
-                recycleFactory.Release();
-                pools = null;
-                recycleFactory = null;
+                try
+                {
+                    resources?.Release();
+                }
+                finally
+                {
+                    try
+                    {
+                        poolManager?.Release();
+                    }
+                    finally
+                    {
+                        factory.Release();
+                    }
+                }
             }
 
             throw;
@@ -61,29 +87,38 @@ public sealed class AppMain : ServiceModule<AppMain>
         return true;
     }
 
-    /// <summary>按依赖顺序释放资源服务、池服务和回收工厂。</summary>
+    /// <summary>按依赖顺序释放会话、资源服务、池服务和回收工厂。</summary>
     public override void Release()
     {
+        SessionManager sessions = Sessions;
         ResourceManager resources = Resources;
         PoolManager poolManager = pools;
         RecycleFactory factory = recycleFactory;
+        Sessions = null;
         Resources = null;
         pools = null;
         recycleFactory = null;
 
         try
         {
-            resources?.Release();
+            sessions?.Close();
         }
         finally
         {
             try
             {
-                poolManager?.Release();
+                resources?.Release();
             }
             finally
             {
-                factory?.Release();
+                try
+                {
+                    poolManager?.Release();
+                }
+                finally
+                {
+                    factory?.Release();
+                }
             }
         }
     }

@@ -8,14 +8,14 @@ using UnityEngine;
 
 namespace LGame.Game.Entities
 {
-    /// <summary>协调一批本地实体及其主模型表现的创建、退役和业务退出。</summary>
+    /// <summary>协调一批本地实体及其主模型表现的创建、退役和业务退出，并作为角色会话的公共基类。</summary>
     /// <remarks>
     /// 由业务持有，在关闭资源服务前调用 Close。仅在 Unity 主线程使用。
     /// 会话不生成 ID：服务器 ID 由协议下发后传入，客户端本地 ID 由业务宿主使用
     /// 共享的 <see cref="ClientEntityIdAllocator"/> 分配后传入。
     /// 会话只维护实体 ID 与主模型 View 的关系；通用 ViewFactory 可独立管理无实体表现。
     /// </remarks>
-    public sealed class EntitySession
+    public class EntitySession
     {
         private readonly ResourceManager resources;
         private readonly EntityFactory entities;

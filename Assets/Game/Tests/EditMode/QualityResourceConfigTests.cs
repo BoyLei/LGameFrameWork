@@ -63,6 +63,8 @@ namespace LGame.Game.Tests
 
                 Assert.That(AppMain.Instance, Is.SameAs(app));
                 Assert.That(ResourceManager.Instance, Is.SameAs(app.Resources));
+                Assert.That(app.Sessions, Is.Not.Null);
+                Assert.That(app.Sessions.Player, Is.Not.Null);
                 Assert.That(host.transform.childCount, Is.EqualTo(2));
                 ResourceConfiguration configuration = ResConfig.Get(GameQualityLevel.Low);
                 GameQualitySettings.SetQualityLevel(GameQualityLevel.High);
@@ -82,6 +84,7 @@ namespace LGame.Game.Tests
             }
 
             Assert.That(app.Resources, Is.Null);
+            Assert.That(app.Sessions, Is.Null);
         }
 
         [Test]
