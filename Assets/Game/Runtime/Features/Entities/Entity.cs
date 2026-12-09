@@ -8,12 +8,12 @@ namespace LGame.Game.Entities
     /// </summary>
     /// <remarks>
     /// 对象由回收工厂按具体类型借出和复用。实体工厂写入基础身份并调用
-    /// <see cref="OnCreate"/> 后才登记；退役时先摘除索引并调用 <see cref="OnRelease"/>
-    /// 立即停止业务，帧末再由回收工厂调用 <see cref="Release"/> 完成托管清理。
+    /// <see cref="OnCreate"/> 后才登记；退役时先摘除索引并调用 <see cref="OnEnd"/>
+    /// 立即停止业务，帧末再由回收工厂通过 <see cref="IRecycle.OnRecycle"/> 完成托管清理。
     /// </remarks>
     public abstract class Entity : IRecycle
     {
-        // 业务结束早于提交回收；防止重入或帧末 Release 再次调用 OnRelease。
+        // 业务结束早于提交回收；防止重入或帧末 IRecycle.OnRecycle 再次调用 OnEnd。
         private bool isEnded;
 
         /// <summary>
@@ -40,7 +40,7 @@ namespace LGame.Game.Entities
         }
 
         /// <summary>
-        /// 立即结束本次借出：先标记业务结束，再执行子类 <see cref="OnRelease"/>，最后清除身份。
+        /// 立即结束本次借出：先标记业务结束，再执行子类 <see cref="OnEnd"/>，最后清除身份。
         /// 重复调用不重复清理。
         /// </summary>
         internal void End()
@@ -53,18 +53,18 @@ namespace LGame.Game.Entities
             isEnded = true;
             try
             {
-                OnRelease();
+                OnEnd();
             }
             finally
             {
-                // OnRelease 执行期间保留本次身份，便于子类注销自己的业务索引或通知。
+                // OnEnd 执行期间保留本次身份，便于子类注销自己的业务索引或通知。
                 EntityId = 0;
                 Position = default;
             }
         }
 
-        /// <summary>回收工厂在帧末调用；业务清理已在退役时完成，这里只保证身份被清除。</summary>
-        public void Release()
+        /// <summary>回收工厂在帧末通过接口调用；业务清理已在退役时完成，这里只保证身份被清除。</summary>
+        void IRecycle.OnRecycle()
         {
             End();
         }
@@ -75,6 +75,6 @@ namespace LGame.Game.Entities
         }
 
         /// <summary>子类立即结束本次借出的业务活动和订阅；具体实体必须提供或从基类继承实现。</summary>
-        protected abstract void OnRelease();
+        protected abstract void OnEnd();
     }
 }

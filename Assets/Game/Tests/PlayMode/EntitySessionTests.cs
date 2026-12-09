@@ -257,7 +257,7 @@ namespace LGame.Game.Tests
             yield return WaitFor(() => pendingProvider.HasPending, "未进入可控制的加载状态");
 
             Assert.That(session.Retire(oldId), Is.True);
-            recycling.ProcessPendingReleases(Debug.LogException);
+            recycling.ProcessPendingRecycles(Debug.LogException);
             Entity reused = session.Create<SessionTestEntity>(2002, Vector3.one);
             Assert.That(reused, Is.SameAs(oldEntity));
             Assert.That(reused.EntityId, Is.Not.EqualTo(oldId));
@@ -681,7 +681,7 @@ namespace LGame.Game.Tests
         /// <summary>PlayMode 用例使用的具体实体测试类型。</summary>
         public sealed class SessionTestEntity : Entity
         {
-            protected override void OnRelease()
+            protected override void OnEnd()
             {
             }
         }

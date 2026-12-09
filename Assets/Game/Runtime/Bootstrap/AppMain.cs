@@ -96,6 +96,6 @@ public sealed class AppMain : ServiceModule<AppMain>
 
     internal void ProcessEndOfFrame(Action<Exception> reportException)
     {
-        recycleFactory.ProcessPendingReleases(reportException);
+        recycleFactory.ProcessPendingRecycles(reportException);
     }
 }

@@ -225,7 +225,7 @@ namespace LGame.Game.Views
         {
             try
             {
-                recycleFactory.Release(view);
+                recycleFactory.Recycle(view);
             }
             catch (Exception exception)
             {

@@ -99,16 +99,15 @@ namespace LGame.Game.Entities
             return false;
         }
 
-        /// <summary>将实体移出活动索引并提交回收工厂，帧末完成状态清理并允许复用。</summary>
+        /// <summary>将实体移出活动索引并结束其业务，不通知关联表现；仅限没有 View 的独立实体使用。</summary>
         /// <remarks>
-        /// 退役立即执行 <see cref="Entity.End"/> 停止业务，再通知业务结束关联表现；
-        /// 子类清理失败时对象视为脏对象，不归还库存。任何一步失败都会继续结束其余已拥有对象，
-        /// 最后重新抛出首个异常。
+        /// 退役立即执行 <see cref="Entity.End"/> 停止业务。子类清理失败时对象视为脏对象，
+        /// 不归还库存。关联表现由实体会话的带回调重载负责结束，不能混用本重载。
         /// </remarks>
         /// <param name="entity">当前活动索引中的实体。</param>
         /// <exception cref="ArgumentNullException">实体为空。</exception>
         /// <exception cref="InvalidOperationException">实体不属于当前活动索引。</exception>
-        public void Retire(Entity entity)
+        internal void Retire(Entity entity)
         {
             Retire(entity, null);
         }
@@ -154,7 +153,7 @@ namespace LGame.Game.Entities
             {
                 try
                 {
-                    recycleFactory.Release(entity);
+                    recycleFactory.Recycle(entity);
                 }
                 catch (Exception exception)
                 {
@@ -207,7 +206,7 @@ namespace LGame.Game.Entities
 
             try
             {
-                recycleFactory.Release(entity);
+                recycleFactory.Recycle(entity);
             }
             catch (Exception exception)
             {

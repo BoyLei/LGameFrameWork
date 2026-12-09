@@ -93,7 +93,7 @@ RefCount 由 1→0 时设置 IdleSince；首次加载且零实例则 entry 创�
 
 `ResourceRuntime` 通过共享回收工厂借还 `PrefabRecord`。游戏和其他框架模块也可以引用 `LGameFramework.Runtime` 使用该工厂。工厂按具体类型借出对象并设置 `IRecycle.IsInUse`。调用方解除持续和异步引用后提交归还，工厂立即清除标记并把对象排入待处理队列。已提交的对象不能重复归还，清理成功前不能再借出。
 
-Project3D 的 `UnityAppEntry` 在 `LateUpdate` 通过 `AppMain` 调用回收工厂的 `ProcessPendingReleases`。独立工程由自己的宿主启动工厂，在 Unity 主线程每帧末显式调用并提供非空异常报告回调。工厂调用待处理对象的 `IRecycle.Release()`，成功后按对象的实际类型入池。运行中，清理期间新增的归还由下一轮处理。清理异常会记录，失败的对象不会入池，其余对象继续处理。资源记录和缓存归属仍按管理器实例隔离，归还工厂的时序适用于 C# 条目。
+Project3D 的 `UnityAppEntry` 在 `LateUpdate` 通过 `AppMain` 调用回收工厂的 `ProcessPendingRecycles`。独立工程由自己的宿主启动工厂，在 Unity 主线程每帧末显式调用并提供非空异常报告回调。工厂调用待处理对象的被动 `IRecycle.OnRecycle()`，成功后按对象的实际类型入池。运行中，回收期间新增的提交由下一轮处理。回收异常会记录，失败的对象不会入池，其余对象继续处理。资源记录和缓存归属仍按管理器实例隔离，归还工厂的时序适用于 C# 条目。
 
 - Unity 确认对象已销毁后，ResourceRuntime 从 Prefab 记录及实例索引中删除对应实例。池的待释放队列只持有 GameObject。
 - 显式清池时，GameObjectPool 的待释放队列只保存已摘除的 GameObject。ResourceManager 取出节点并提交销毁，已被外部销毁的对象由资源扫描统一确认。

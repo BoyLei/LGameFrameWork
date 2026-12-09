@@ -88,7 +88,7 @@ namespace AddressableResources
 
         bool IRecycle.IsInUse { get; set; }
 
-        void IRecycle.Release()
+        void IRecycle.OnRecycle()
         {
             instances.Clear();
             Address = null;

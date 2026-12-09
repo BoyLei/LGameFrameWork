@@ -21,7 +21,7 @@
 
 | 类型或现有服务 | 本轮职责 |
 | --- | --- |
-| `Entity` | 首轮的具体 C# 逻辑对象，保存运行时 ID、位置和托管回收所需的在用标记。由逻辑工厂借出并完整初始化，由 `IRecycle.Release()` 清理自身字段。 |
+| `Entity` | 首轮的具体 C# 逻辑对象，保存运行时 ID、位置和托管回收所需的在用标记。由逻辑工厂借出并完整初始化，由 `IRecycle.OnRecycle()` 清理自身字段。 |
 | `EntityFactory` | 由这一批实体的业务入口持有。通过现有 `RecycleFactory` 借还逻辑对象，分配 ID，维护按 ID 查找和退出所需的活动索引。 |
 | `EntityView` | 验证 Prefab 上的表现组件。接收明确的绑定数据，设置表现位置，解绑时清除绑定状态。实体规则与实体对象引用留在逻辑侧。 |
 | `EntityViewFactory` | 同一业务入口持有。以实体 ID 管理一份待绑定或已绑定记录，前者持有 `RequestHandle`，后者持有 `SpawnedInstance`。调用 `ResourceManager.Spawn` 和 `Recycle`，所有场景对象操作在 Unity 主线程完成。 |

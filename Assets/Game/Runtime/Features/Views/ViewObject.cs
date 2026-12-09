@@ -65,8 +65,8 @@ namespace LGame.Game.Views
             return owner != null && owner.ReleaseResource(this, lifecycleVersion, resource);
         }
 
-        /// <summary>回收工厂在帧末调用；业务清理已在 View 结束时完成。</summary>
-        public void Release()
+        /// <summary>回收工厂在帧末通过接口调用；业务清理已在 View 结束时完成。</summary>
+        void IRecycle.OnRecycle()
         {
             End();
             owner = null;

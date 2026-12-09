@@ -165,7 +165,7 @@ namespace AddressableResources
             resourceKeys.Remove(node);
             if (entry is PrefabRecord prefab)
             {
-                recycleFactory.Release(prefab);
+                recycleFactory.Recycle(prefab);
             }
 
             return handle;

@@ -47,7 +47,7 @@ namespace LGame.Game.Tests
             Assert.That(viewFactory.Release(other), Is.True);
             Assert.That(ActiveViewCount(viewFactory), Is.Zero);
 
-            recycleFactory.ProcessPendingReleases(reported.Add);
+            recycleFactory.ProcessPendingRecycles(reported.Add);
 
             TrackedView reusedFirst = viewFactory.Create<TrackedView>();
             SecondView reusedOther = viewFactory.Create<SecondView>();
@@ -111,7 +111,7 @@ namespace LGame.Game.Tests
             Assert.That(reported, Has.Count.EqualTo(1));
             Assert.That(ActiveViewCount(viewFactory), Is.Zero);
 
-            recycleFactory.ProcessPendingReleases(reported.Add);
+            recycleFactory.ProcessPendingRecycles(reported.Add);
 
             TrackedView created = viewFactory.Create<TrackedView>();
             Assert.That(created, Is.Not.SameAs(dirty));
@@ -128,7 +128,7 @@ namespace LGame.Game.Tests
             Assert.That(view.Track(beforeFrameEnd), Is.False);
             Assert.That(beforeFrameEnd.ReleaseCount, Is.EqualTo(1));
 
-            recycleFactory.ProcessPendingReleases(reported.Add);
+            recycleFactory.ProcessPendingRecycles(reported.Add);
 
             var afterFrameEnd = new TestResource();
             Assert.That(view.Track(afterFrameEnd), Is.False);
@@ -163,7 +163,7 @@ namespace LGame.Game.Tests
             Assert.That(resource.ReleaseCount, Is.EqualTo(1));
             Assert.That(ActiveViewCount(viewFactory), Is.Zero);
 
-            recycleFactory.ProcessPendingReleases(reported.Add);
+            recycleFactory.ProcessPendingRecycles(reported.Add);
 
             ThrowingCreateView.TrackedResource = null;
             ThrowingCreateView.ShouldThrow = false;
@@ -183,7 +183,7 @@ namespace LGame.Game.Tests
 
             Assert.That(ActiveViewCount(viewFactory), Is.Zero);
 
-            recycleFactory.ProcessPendingReleases(reported.Add);
+            recycleFactory.ProcessPendingRecycles(reported.Add);
 
             SelfReleasingView.ShouldRelease = false;
             SelfReleasingView view = viewFactory.Create<SelfReleasingView>();
@@ -199,7 +199,7 @@ namespace LGame.Game.Tests
             long oldVersion = first.LifecycleVersion;
 
             viewFactory.Release(first);
-            recycleFactory.ProcessPendingReleases(reported.Add);
+            recycleFactory.ProcessPendingRecycles(reported.Add);
 
             TrackedView second = viewFactory.Create<TrackedView>();
 
@@ -215,7 +215,7 @@ namespace LGame.Game.Tests
             TrackedView first = viewFactory.Create<TrackedView>();
             long oldVersion = first.LifecycleVersion;
             viewFactory.Release(first);
-            recycleFactory.ProcessPendingReleases(reported.Add);
+            recycleFactory.ProcessPendingRecycles(reported.Add);
 
             TrackedView second = viewFactory.Create<TrackedView>();
             Assert.That(second, Is.SameAs(first));

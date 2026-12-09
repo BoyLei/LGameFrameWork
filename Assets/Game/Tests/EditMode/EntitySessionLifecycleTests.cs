@@ -180,7 +180,7 @@ namespace LGame.Game.Tests
                 }
             }
 
-            protected override void OnRelease()
+            protected override void OnEnd()
             {
                 EndCount++;
                 Action action = EndAction;
