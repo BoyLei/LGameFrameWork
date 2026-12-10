@@ -1,0 +1,13 @@
+flowchart LR
+ A["LuaManager · Global.lua"] --> B["Lua Global.lua.txt"]
+ B -->|require| C["oop.class / CS 别名"]
+ B -->|require| D["BaseLuaModule / UIPanel"]
+ B -->|require| E["StructAccessor"]
+ B -->|require| F["ConfigDataAccessor"]
+ B -->|require| G["PartnerUtils"]
+ B -->|实例化| H["LuaModuleDispatcher"]
+ E -->|require| I["TaskInfo / AwardInfo"]
+ E -->|require| J["ItemPreview / PartnerInfo"]
+ B -->|Main| K["ConfigDataAccessor.Init"]
+ F -->|静态 require| L["配置表，如 Item / Mail"]
+ K --> F

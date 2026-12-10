@@ -1,0 +1,9 @@
+flowchart LR
+ A["NetworkManager · 第三方协议分支"] --> B["Client2ThirdMsgManager · 内嵌消息反序列化"]
+ B -.->|Lua 尝试登记，签名待验证| C["FriendModule.OnClient2ThirdRet"]
+ C --> D["FriendModule 业务状态"]
+ D -->|添加好友后 OnSyncCurrentSelect| E["ChatModule"]
+ D -->|邀请操作 OnInviteToGuild| F["GuildModule"]
+ G["NetworkManager · 普通命令分发"] -->|MailGetRewardRetID| H["MailModule"]
+ H -->|OnOpenRewardsPop| I["RewardsPopModule"]
+ H -->|保存原闭包；Release 按原回调注销| G

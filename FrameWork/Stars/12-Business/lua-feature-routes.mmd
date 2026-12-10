@@ -1,0 +1,9 @@
+flowchart LR
+ A["PartnerModule"] -->|OnOpenEquip| B["EquipModule"]
+ B -->|OnOpenBagTag| C["BagModule"]
+ B -->|OnOpenTips| D["ItemTipsModule"]
+ E["ShopModule"] -->|OnOpenItemBuy| F["ItemBuyModule"]
+ F -->|OpenWindowAsync| G["Item/ItemBuyWindow 地址"]
+ H["NetworkManager"] -->|ShopBuyRetID| E
+ I["EctypeEntranceModule"] -->|OnCustomLevelEctype| J["EctypeSettleModule"]
+ K["PvpModule"] -->|OnAnalogReceptionChatMsg| L["ChatModule"]

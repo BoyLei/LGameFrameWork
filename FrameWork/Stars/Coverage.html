@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stars｜源码覆盖清单 | Stars</title><link rel="stylesheet" href="atlas.css"></head><body><div class="hero"><header><p>STARS · 源码架构图册</p><h1>Stars｜源码覆盖清单</h1><nav aria-label="图册导航"><a href="index.html">图册首页</a></nav></header></div><main class="frame"><p><a href="File-Coverage.tsv">逐文件覆盖索引（TSV）</a> · <a href="Lua-Source-Index.tsv">Lua 语法索引（TSV）</a> · <a href="Business-Module-Register.tsv">业务模块注册表（TSV）</a> · <a href="Service-Wiring.tsv">核心服务装配表（TSV）</a> · <a href="AppMain-InitServices.tsv">AppMain 显式装配调用清单（TSV）</a> · <a href="CSharp-Symbol-Index.tsv">C# 符号索引（TSV；静态抽取）</a></p><p>固定提交 766727b6a6fa3bf7d4b0fd86695895fe16dc7963。逐项归口是源码索引，不等同于逐文件逐函数人工审计。人为划分 14 个阅读域；系统联通时可跨域，归口以主要职责为准。</p>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stars｜源码覆盖清单 | Stars</title><link rel="stylesheet" href="atlas.css"></head><body><div class="hero"><header><p>STARS · 源码架构图册</p><h1>Stars｜源码覆盖清单</h1><nav aria-label="图册导航"><a href="index.html">图册首页</a></nav></header></div><main class="frame"><p><a href="File-Coverage.tsv">逐文件覆盖索引（TSV）</a> · <a href="Lua-Source-Index.tsv">Lua 语法索引（TSV）</a> · <a href="Business-Module-Register.tsv">业务模块注册表（TSV）</a> · <a href="Service-Wiring.tsv">核心服务装配表（TSV）</a> · <a href="AppMain-InitServices.tsv">AppMain 显式装配调用清单（TSV）</a> · <a href="CSharp-Symbol-Index.tsv">C# 符号索引（TSV；静态抽取）</a> · <a href="Lua-Architecture-Edges.tsv">Lua 静态架构边（行号与候选目标）</a></p><p>固定提交 766727b6a6fa3bf7d4b0fd86695895fe16dc7963。逐项归口是源码索引，不等同于逐文件逐函数人工审计。人为划分 14 个阅读域；系统联通时可跨域，归口以主要职责为准。</p>
 <table>
 <thead>
 <tr class="header">
@@ -115,4 +115,44 @@
 <li><p>Assets/Plugins/：Android、Animancer、ConsoleE、Demigiant、DevConsole、Easy Save 3、EasyStoreKit、Excel、Foundation、Heureka、HierarchyPro、UniTask、WSA、WebGL、iOS、lzma、tvOS、x86、x86_64。</p></li>
 <li><p>LocalPackages/：UnityChanSpringBone-release-1.1、com.unity.battledebug、<a href="mailto:com.unity.cinemachine@2.8.4">com.unity.cinemachine@2.8.4</a>、<a href="mailto:com.unity.formats.fbx@3.1">com.unity.formats.fbx@3.1</a>、<a href="mailto:com.unity.probuilder@5.0.3">com.unity.probuilder@5.0.3</a>、<a href="mailto:com.unity.render-pipelines.core@12.1.9">com.unity.render-pipelines.core@12.1.9</a>、<a href="mailto:com.unity.render-pipelines.universal@12.1.9">com.unity.render-pipelines.universal@12.1.9</a>、<a href="mailto:com.unity.shadergraph@12.1.15">com.unity.shadergraph@12.1.15</a>、<a href="mailto:com.unity.shadergraph@12.1.9">com.unity.shadergraph@12.1.9</a>、<a href="mailto:com.unity.shadergraph@14.0.11-custom">com.unity.shadergraph@14.0.11-custom</a>、<a href="mailto:com.unity.timeline@1.2.18--copy">com.unity.timeline@1.2.18--copy</a>、<a href="mailto:com.unity.timeline@1.7.7-custom">com.unity.timeline@1.7.7-custom</a>。</p></li>
 </ul>
+<h2 id="luatxt-二次专项审计">.lua.txt 二次专项审计</h2>
+<p>固定提交 766727b：Git 跟踪 990 个 .lua.txt。补语言映射后 CodeGraph 文件记录 990，含非文件节点的文件 985；未修补对照为 0。另在 Mac 以 CBM 全库索引复核，状态 ready，末尾为 .lua.txt 的 File 节点同样为 990；这是独立的文件发现统计，不是 CodeGraph 语义节点统计。这些数字只说明索引能力，既不表示早期图册没读 Lua，也不表示 985 个文件逐条语义审完。未产非文件节点的五个文件是 UIEditor 占位模板 UILuaTemplate、枚举声明 EnumDefine、C# 别名绑定 UnityEngine、实际聚合模块 StructAccessor、xLua byfile 打印演示。StructAccessor 已从原文补图，不能当成空文件。另一个编辑器模板 LuaModuleTemplate 和第三方示例也不等于业务入口。</p>
+<table>
+<thead>
+<tr class="header">
+<th>文件分区</th>
+<th style="text-align: right;">数量</th>
+<th>本轮覆盖方式</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Globals、Common</td>
+<td style="text-align: right;">294</td>
+<td>根入口、基础类、配置与工具依赖；对启动和访问器代表边核原文</td>
+</tr>
+<tr class="even">
+<td>LuaModule</td>
+<td style="text-align: right;">77</td>
+<td>76 顶层业务或测试脚本均在关系表中；另有 Core 基类；结合原注册表区分实际候选与测试、同名遮蔽</td>
+</tr>
+<tr class="odd">
+<td>View</td>
+<td style="text-align: right;">594</td>
+<td>UIWindow 442、UIWidget 103、Item 46、根文件 1、Core 1、UIPage 1（共 594）；逐文件扫字面关系，重点验证活动窗与 C# 宿主</td>
+</tr>
+<tr class="even">
+<td>Struct</td>
+<td style="text-align: right;">13</td>
+<td>逐文件筛选，验证 StructAccessor 对业务模型与 View 路径的直接依赖</td>
+</tr>
+<tr class="odd">
+<td>DevTools / 第三方 xLua</td>
+<td style="text-align: right;">12</td>
+<td>模板 2、第三方 10；与业务启动分开</td>
+</tr>
+</tbody>
+</table>
+<p>按精确计数：Globals、Common 共 294（2+3+274+2+13），View 共 594，运行时目录共 978。新增 <a href="Lua-Architecture-Edges.tsv">Lua-Architecture-Edges.tsv</a> 对整个跟踪清单执行去注释字面扫描，共 4341 条候选声明或调用，包含 768 条字面 require：653 精确路径，113 仅忽略大小写匹配，2 个无项目 Lua 路径匹配（第三方 tdr/native 或 hotfix 依赖）。表中部分注册或开窗栏记录的是调用写法，不能由字面定位推出运行可达、生命周期成对或动态路径确定。字符串拼接、回调实参流、反射、C# 内部状态等不在扫描的完整性承诺里。源文件级索引保留全部 990 行。</p>
+<p>新增或加深：<a href="05-XLua/05-XLua.html#lua-boot-dependencies">Lua 启动依赖</a>、<a href="05-XLua/05-XLua.html#module-binding">绑定与消息/事件分流</a>、<a href="06-UI/06-UI.html#ui-address-registry">UI 地址、实例缓存和脚本绑定</a>、<a href="12-Business/12-Business.html#lua-event-schedule">活动日程与 HUD</a>、<a href="12-Business/12-Business.html#lua-event-network">GVE 网络和窗口依赖</a>、<a href="12-Business/12-Business.html#lua-social-delivery">社交转发与邮件</a>、<a href="12-Business/12-Business.html#lua-feature-routes">装备、商店和玩法</a>。图中实际连接来自对应源码；条件及未证资源映射已标明。未运行 Unity、xLua 或 Addressables。</p>
 </main></body></html>

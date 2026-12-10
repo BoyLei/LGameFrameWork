@@ -1,0 +1,12 @@
+flowchart LR
+ A["OpenWindowAsync：传入 UI 名"] --> B["小写 name / LoadAsyncUIState"]
+ B --> C["LoadAsync：找 parent / UIRoot"]
+ C -->|未找到| D["UIRes.UIResRoot + name"]
+ D --> E["资源加载后 Instantiate"]
+ E --> F["GetComponent&lt;UIWindow&gt;"]
+ C -->|找到| G["m_listLoadedPanel[name]"]
+ F -->|有组件| G
+ E -.->|若实例带此宿主| H["LuaUIWindow.Awake"]
+ H --> I["LuaFilePath → TextAsset"]
+ I --> J["DoString → ScriptTable"]
+ K["UIEditor 模板 → .lua.txt"] -.->|生成源文件，不是运行时映射| J

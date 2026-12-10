@@ -1,0 +1,13 @@
+flowchart LR
+ A["AppMain.CreateModule(EventModule)"] --> B["Lua OnModuleCreate"]
+ B -->|显式登记| C["LuaModuleDispatcher"]
+ B -->|添加秒回调| D["MonoHelper → OnEventTimeUpdate"]
+ E["C# StarWorldPage"] -->|OnCalEventOpenTime| F["Lua EventModule"]
+ E -->|OnOpenEventPopWindow| F
+ F -->|重算开放时间| G["openedEvent"]
+ G --> D
+ D -->|按活动和时间条件| H["C# GlobalEvent.OnSetEventTime"]
+ H -->|监听 / 移除| E
+ F -->|OnOpenWildBossWindow| I["Lua WildBossModule"]
+ F -->|延时满足后 OnAddRunHorse| J["Lua RunHorseModule"]
+ F -->|条件：有效 idx| K["打开 EventPopWindow 地址"]

@@ -1,0 +1,17 @@
+flowchart LR
+ A["C# CreateModule / Lua fallback"] --> B["LuaManager.GetLuaModule"]
+ B --> C["私有环境 __index = Global"]
+ C --> D["DoString 返回表"]
+ D --> E["BindLuaCall · 缓存委托"]
+ E --> F["注入 self / Event / LuaEventTable"]
+ F --> G["OnModuleCreate"]
+ G -->|各模块显式 Register| H["LuaModuleDispatcher.Modules"]
+ I["Lua 调用方"] -->|SendMessage| J{"Modules 有目标?"}
+ J -->|有| K["Lua OnModuleMessage"]
+ J -->|无| M["C# ModuleManager.SendMessage"]
+ M -->|Lua 包装存在才转发| K
+ I -->|Event| N{"Modules 有目标?"}
+ N -->|有| O["调用目标注入的 Event"]
+ N -->|无| P["LuaCallModuleManager.Event"]
+ O --> Q["C# ModuleEvent"]
+ P --> Q
