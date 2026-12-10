@@ -15,6 +15,7 @@
 - 当前编辑器记录为 `2022.3.62f3c1`。旧文档另有 `2022.3.62f1` 目标描述，尚待统一。
 - 不假定 HybridCLR、网络、场景管理、对象池或完整启动流程已经接入。
 - 资源模块从 `README.md`、`Docs/ResourceSystem/` 和实际实现了解；历史验证记录不等于本次运行结果。
+- 查 Stars 参考实现时，先读本机 checkout 的源码和 `Docs/Stars`；新发现的细节按主题补进 `Docs/Stars/README.md`，不先依赖 `FrameWork/Stars` 下的生成分析产物。
 
 ## 修改位置与依赖
 

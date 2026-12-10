@@ -11,6 +11,9 @@
 | 主题 | Stars 入口 | Project3D 状态 |
 | --- | --- | --- |
 | [实体与 View 分析交接](entity-and-view-analysis.md) | 实体继承、NPCEntityBase 职责、View 类别、资源与生命周期边界 | 分析引导；已确认方向和暂定事项分别记录，实施状态见实体模块交接 |
+| [资源路径清单与回退](#资源路径清单与回退) | `AssetsToDefine`、`IsPathContains`、`GetReadPath`、`ViewFactory` 保底参数 | 已核对；Project3D 未实现 |
+| [模型挂点与动态跟随](#模型挂点与动态跟随) | `ModelOffLineData`、`BindDummyPos`、编辑器烘焙 | 已核对；Project3D 未实现 |
+| [View 根节点](#view-根节点) | `EntityRoot.RemoveRoot` / `DotRemoveRoot`、`ViewFactory.Init` | 已核对；Project3D 未实现 |
 | [模块和单例服务](#模块和单例服务) | `Module`、`ServiceModule<T>` | 已落地，按项目启动约定使用 |
 | [实体工厂与 View 分离](#实体工厂与-view-分离) | `EntityFactory`、`EntityObject`、`ViewFactory`、`ViewObject` | 基础通用化已实现；最新验证、工作区基线和下一模型接手步骤见[实体模块交接](../Entities/README.md)；Unity 集成尚未验收 |
 
@@ -58,10 +61,82 @@ Stars 源码入口是 `Assets/Scripts/StarFramework/Module/Framework/Module.cs` 
 
 Project3D 的 `RecycleFactory` 按具体 `Type` 复用托管对象；提交归还后由现有 `LateUpdate` 驱动帧末清理及入池。`EntityFactory` 按外部 ID 创建具体派生实体，退役先摘索引并立即执行业务清理，再结束关联表现和处理托管回收。
 
-通用 `ViewObject` 与 `ViewFactory` 是不依赖实体或资源模块的托管生命周期层。具体 `PrefabView` 自行调用资源服务，以资源模块无关的 `IViewResource` 凭证交给工厂统一结束；具体适配方处理 `RequestHandle`、`SpawnedInstance` 与归还，通用工厂不执行资源加载。登记/注销携带借出版本，防止旧生命周期操作污染复借对象。`EntityModelView` 对接 Prefab 上原 `EntityView` 组件，`EntitySession` 只管理实体与主模型的关系；通用 View 可以没有 Entity。
+通用 `ViewObject` 与 `ViewFactory` 是不依赖实体或资源模块的托管生命周期层。具体 `PrefabResourceView` 自行调用资源服务，以资源模块无关的 `IViewResource` 凭证交给工厂统一结束；具体适配方处理 `RequestHandle`、`SpawnedInstance` 与归还，通用工厂不执行资源加载。登记/注销携带借出版本，防止旧生命周期操作污染复借对象。`EntityModelView` 对接 Prefab 上原 `EntityView` 组件，`EntitySession` 只管理实体与主模型的关系；通用 View 可以没有 Entity。
 
 2026-12-07 的 `job-tj_bv8v3` 已完成六项返工及后续登记拒绝分支的源码核对。最新托管测试记录、实际源码基线、关键场景证据和下一模型接手步骤统一维护在 [实体模块交接](../Entities/README.md)；Unity 集成仍未编译/运行。此处不重复维护最新测试计数，避免与模块入口冲突。[首轮迁移记录](entity-view-migration-plan.md#首轮落地与验收)仅保留为历史，不代表当前验证。
+
+## 资源路径清单与回退
+
+### 全局路径清单
+
+- 编辑器把可加载地址烘成 `AssetsToDefine`，MessagePack 文件位于 `Config/AssetsDefine/AssetsDefine`；字段为 `AnimationPathList`、`RolePathList`、`EffectPathList`，均为 `HashSet<string>`。
+- 运行时 `ResourceFormalManager.LoadAssetsDefine()` 同步读取并反序列化；`IsPathContains(path, type)` 把路径转小写后做精确集合查询。未加载时第一次查询会触发加载。
+- 因此可以在发起加载前同步判断地址是否存在，查不到时不必进入 Addressables。
+
+### 回退查找
+
+`ResourcesUtli.GetReadPath(path, type, contains)`：
+
+- 先查 `PathMap[type]` 缓存，键是输入路径的哈希；
+- 最多循环 10 次，命中即返回；未命中时调用 `GetNewPath`；
+- `GetNewPath` 按 `/` 分段：
+  1. 倒数第二段不是 `cm` 时，替换成 `cm`；
+  2. 已经是 `cm` 时，若倒数第三段不是类型名（`Animation` / `Roles` / `Effects`），删掉该段，路径上浮一层；
+  3. 无法继续时返回空串，循环结束；
+- 结果写回缓存，同一输入后续不再重复查找。
+
+示例：`Animation/Roles/Monster/PersonMonster/YiJ_XZ_ML/YiJ_XZ_YJ/cm/Idle_01` → `Animation/Roles/Monster/PersonMonster/YiJ_XZ_ML/cm/Idle_01` → `Animation/Roles/Monster/PersonMonster/cm/Idle_01` → ... → `Animation/Roles/cm/Idle_01`。
+
+### 保底 Prefab
+
+旧版 `ViewFactory.CreateView` / `CreateViewAddressables` 接收 `resDefaultPath`：主路径加载结果为空时，用保底路径再走一次 `RecursionLoadGameObject`；两者都为空时返回 null，调用方不创建 View，也不抛异常。当前 `CreateViewAsync` 的签名没有保底参数，保底主要留在旧链路中。Project3D 的约定不同：主地址和保底都不存在时同步抛异常、不加载 View，逻辑实体保留。
+
+源码入口：
+
+- `Assets/Scripts/StarGame/AssetsToDefine.cs`（生成结果的数据结构）、`Assets/Editor/AssetsToData/AssetsToDefine.cs`（编辑器生成侧）
+- `Assets/Scripts/StarGame/Service/ResourceManager/ResourceManagerExtend.cs` 的 `LoadAssetsDefine`、`IsPathContains`、`GetRecursionLoadAssetPath`、`RecursionLoadGameObject`
+- `Assets/Scripts/StarGame/Utlis/ResourcesUtli.cs` 的 `GetReadPath`、`GetNewPath`
+- `Assets/Scripts/StarGame/Game/Entity/Factory/ViewFactory.cs` 的 `CreateViewAddressables`、`InstanceTViewFromAddressablesPrefab`
+
+## 模型挂点与动态跟随
+
+### 烘焙
+
+- 模型预制体根节点上挂 `ModelOffLineData`。编辑器工具 `ResourcePreProcessing`（以及 SkillEditor 的 `ExplorerWindow.BindDummy`）先找模型下的 `Root`，再遍历 `Root` 的子节点：名字精确匹配挂点名，或 `DeepFirstTransList` 深度优先找到第一个同名节点，写入 `BindDummyPos`（`Dictionary<string, Transform>`）。
+- 固定挂点名包括：`Hurt_D`、`BackWeapon_D`、`Wing_D`、`HandWeapon_D_L/R`、`WeaponRoot_D_L/R`、`WeaponHurt_D_L/R`、`Root_D`、`Top_D`、`Foot_D_R/L`、`UnitInfo_D`、`Bip001`、`Mouth_D`、`Mouth_D02/D03`，外加 `Root`。
+- 字典通过 Odin 的 `UnitySerializationUtility.SerializeUnityObject` 存进 Prefab 序列化数据，随 Prefab 实例复制。
+
+### 运行时
+
+- `ModelOffLineData.GetTransformByKey(key)` 只做字典查询，没有每帧搜索或跟随逻辑。
+- 调用方拿到 Transform 后直接 `SetParent(point, false)`；武器、特效、名字板、Timeline 对象都走这个模式。
+- 骨骼在动时挂点仍能跟随，原因不是运行时重新找骨头：这些 `*_D` 节点本身就是美术或 AutoBind 工具预先放在对应骨骼下的子节点，`Animator` 驱动父骨骼后，Unity 的 Transform 层级自动更新子节点的世界变换；挂上去的武器只是普通子物体，跟着父节点走。
+- 限制：`BindDummyPos` 引用绑定在具体 Prefab 实例上；换模型后必须从新实例的 `ModelOffLineData` 重新取挂点并重新挂接。挂点名不存在时，烘焙阶段就不会写入字典，运行时要按缺失处理。
+
+源码入口：
+
+- `Assets/Scripts/StarGame/OfflineData/ModelOffLineData.cs`
+- `Assets/Editor/ConverConfig/AssetCheck/ResourcePreProcessing.cs`
+- `Assets/DevTools/SkillEditor/Editor/ExplorerWindow.cs`
+- `Assets/DevTools/SkillEditor/Scripts/Define/SkillEditorDefine.cs` 的 `HangPoint`
+- `Assets/Scripts/StarGame/Game/Entity/View/VitalEnity/Base/ViewAOI.cs`、`Assets/Scripts/StarGame/Game/Entity/View/LocalDynamicEntity/Base/ViewLocal.cs`
+
+## View 根节点
+
+- `EntityRoot` 是场景单例，持有两个根：`RemoveRoot`（普通场景实体）和 `DotRemoveRoot`（主玩家、主玩家召唤物等跨场景对象）。
+- `GameManager` 调用 `ViewFactory.Init(EntityRoot.Instance.RemoveRoot.transform)` 设置默认挂点；各 CtrlGroup 把自己的 container 挂到 `RemoveRoot` 或 `DotRemoveRoot`。
+- `ViewFactory.CreateView...` 优先使用调用方传入的 `parent`，没有时才挂到 `m_viewRoot`。
+- Project3D 对照：`EntitySession` 还没有 root 参数，资源服务激活实例时执行 `SetParent(null)`，View 仍是根对象；层级和常驻挂点未接入。
+
+源码入口：`Assets/Scripts/StarGame/SupportManager/EntityRoot.cs`、`Assets/Scripts/StarGame/Game/GameManager.cs` 的 `ViewFactory.Init` 调用、`Assets/Scripts/StarGame/Game/Entity/Factory/ViewFactory.cs` 的 `CreateView...`。
 
 ## 补充规则
 
 新增设计时先加索引，再按主题记录 Stars 的源码入口与调用链、适用场景、缺陷或限制、Project3D 的取舍与状态。注明实读源码的提交，状态可写「已评估」「待审阅」「已批准待实现」「已落地」「暂缓」。落地后补 Project3D 的实际入口、已完成验收及仍未验证的内容。需要独立评审或派工时，把具体计划放在同目录并链接到对应主题。
+
+### Stars 查阅与记录约定
+
+- 先读本机 checkout 的源码、调用方和 `Docs`；不要先依赖 `FrameWork/Stars` 下的生成 HTML/TSV，那些只用于快速浏览。
+- Stars 自带 `Docs/` 目前只有 `NetworkLayerFlow.md`；实体、视图等细节主要在 `diagrams/` 的生成文档和源码中，读时仍以源码为准。
+- 每次查到的 Stars 细节按主题补进本目录：先更新「主题索引」，再写正文；记录源码入口、调用链、限制，以及与 Project3D 的取舍和状态。
+- 分析记录不能替代源码和运行验证；状态变化时同步更新，不把「已核对」写成「已落地」。
