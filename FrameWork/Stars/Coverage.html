@@ -1,0 +1,118 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stars｜源码覆盖清单 | Stars</title><link rel="stylesheet" href="atlas.css"></head><body><div class="hero"><header><p>STARS · 源码架构图册</p><h1>Stars｜源码覆盖清单</h1><nav aria-label="图册导航"><a href="index.html">图册首页</a></nav></header></div><main class="frame"><p><a href="File-Coverage.tsv">逐文件覆盖索引（TSV）</a> · <a href="Lua-Source-Index.tsv">Lua 语法索引（TSV）</a> · <a href="Business-Module-Register.tsv">业务模块注册表（TSV）</a> · <a href="Service-Wiring.tsv">核心服务装配表（TSV）</a> · <a href="AppMain-InitServices.tsv">AppMain 显式装配调用清单（TSV）</a> · <a href="CSharp-Symbol-Index.tsv">C# 符号索引（TSV；静态抽取）</a></p><p>固定提交 766727b6a6fa3bf7d4b0fd86695895fe16dc7963。逐项归口是源码索引，不等同于逐文件逐函数人工审计。人为划分 14 个阅读域；系统联通时可跨域，归口以主要职责为准。</p>
+<table>
+<thead>
+<tr class="header">
+<th>主阅读域</th>
+<th style="text-align: right;">跟踪条目</th>
+<th style="text-align: right;">C#</th>
+<th style="text-align: right;">Lua 脚本</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>01-Boot</td>
+<td style="text-align: right;">70</td>
+<td style="text-align: right;">69</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td>02-ModuleKernel</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td>03-Network</td>
+<td style="text-align: right;">122</td>
+<td style="text-align: right;">121</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td>04-NetworkV2</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td>05-XLua</td>
+<td style="text-align: right;">114</td>
+<td style="text-align: right;">38</td>
+<td style="text-align: right;">28</td>
+</tr>
+<tr class="even">
+<td>06-UI</td>
+<td style="text-align: right;">837</td>
+<td style="text-align: right;">164</td>
+<td style="text-align: right;">594</td>
+</tr>
+<tr class="odd">
+<td>07-Battle</td>
+<td style="text-align: right;">1,270</td>
+<td style="text-align: right;">99</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td>08-BattleRefactor</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td>09-Entity</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">99</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td>10-ResourceData</td>
+<td style="text-align: right;">769</td>
+<td style="text-align: right;">483</td>
+<td style="text-align: right;">274</td>
+</tr>
+<tr class="odd">
+<td>11-World</td>
+<td style="text-align: right;">217</td>
+<td style="text-align: right;">38</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td>12-Business</td>
+<td style="text-align: right;">138</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">92</td>
+</tr>
+<tr class="odd">
+<td>13-Presentation</td>
+<td style="text-align: right;">752</td>
+<td style="text-align: right;">468</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td>14-ToolsPackages</td>
+<td style="text-align: right;">12,466</td>
+<td style="text-align: right;">8,406</td>
+<td style="text-align: right;">2</td>
+</tr>
+</tbody>
+</table>
+<h2 id="全仓口径">全仓口径</h2>
+<p>16,949 个 Git 跟踪文件，10,109 个 C#、990 个 .lua.txt。未将改名的临时索引路径作为证据。File-Coverage.tsv 可按目录、文件类型、阅读域过滤。Lua-Source-Index.tsv 列出每份脚本的语法树诊断、函数数和字面 require；Business-Module-Register.tsv 分解全部 82 个业务枚举名的条件/路由候选；Service-Wiring.tsv 是 30 个服务类型的源码调用索引。</p>
+<h2 id="代码生成物和不可证实边界">代码、生成物和不可证实边界</h2>
+<p>业务 Lua 在 Assets/Res/LuaScripts；Resources 与 StreamingAssets 有独立脚本，DevTools 与 XLua 包还含工具、范例等。不要把 990 个脚本都算作 UI。Assets/Scripts/StarGame/Service/LocalDataManager/MessagePackGen 属序列化生成层；Common/Config 归数据表，并不作为手写业务算法。Assets/ThirdParts、Plugins、Wwise、LocalPackages 和 Packages 的实现作为依赖呈现，不将目录在场误认成产品初始化；其中 XLua、XLuaEx、Wwise 有专门跨层说明。</p>
+<p>Assets/DevTools、Editor、GTTools、ArtWorkSpace 中编辑器目录、Packages/com.yoka.assetchecker 与测试/示例均与运行主链隔离。Docs、diagrams、TestResults、项目配置和 dotfiles 仅作目录来源；已有图或历史测试结果不当作本次运行证据。Assets/Res/Map、MapData、Config、UI、Fonts、Shader、Export 等按内容编目，但仅代码快照不足以确认场景、预制体挂点、Addressables catalog、后端协议协商或平台原生插件真实运行。</p>
+<h2 id="项目各层目录导航">项目各层目录导航</h2>
+<ul>
+<li><p>Assets/：ArtWorkSpace、DevTools、Editor、Editor Default Resources、Export、GTTools、Plugins、Res、Resources、Scene、Scripts、StreamingAssets、ThirdParts、ThirdParty、Wwise。</p></li>
+<li><p>Assets/Scripts/：ClientSceneManager、Codec、Custom、Editor、GM、Log、MessagePack、PolymorphicMessagePack、Render、SDK、Singleton、StarFramework、StarGame、SuperScrollView、TestScript、UI、XiaoShan。</p></li>
+<li><p>Assets/Scripts/StarFramework/：Extension、Interface、Math、Module、Network、NetworkRefactorV2、NetworkRefactorV2Adapter、Storage、ThdPartExtend、Time、UI、Unity、Utils。</p></li>
+<li><p>Assets/Scripts/StarGame/：ArtHelper、BattleRefactor、Debug、DemoTemp、EditorMode、Game、LocalCache、Module、OfflineData、PreLoading、RemoteConfig、Service、SupportManager、UI、Utlis。</p></li>
+<li><p>Assets/Scripts/StarGame/Service/：AtlasManager、AvProManager、BattleManager、BusinessManager、CameraManager、CameraShakeManager、DisplayProcessDispenser、FindPathManager、GMManager、GlobalFunctionManager、InputManager、LanguageManager、LocalDataManager、LocalFxManager、LuaManager、ModuleIntegration、MutiScenesMergeManager、ResourceManager、SDKManager、ScenesManager、ServerServiceManager、ShaderManager、SkillEffectManager、SoundManager、TimeManager、TimelineManager、TriggerEntityManager、TriggerManager、UniversalRenderPipeline、UserManager。</p></li>
+<li><p>Assets/Scripts/StarGame/Module/：BattleZone、ChatModule、EctypeModule、InterActionModule、ItemController、Login、NpcModule、PlayerLocalCache、QTEModule、RayCheckModule、RingTaskModule、ScenePlayModule、StarWorldModule、TaskModule、TriggerModule、TutorialModule、WorldMapModule。</p></li>
+<li><p>Assets/Scripts/StarGame/Game/：ClientNpc、CustomDataStruct、Data、Entity、Map、Object、Partner、Player、Skill、SnapShot、SpecialUtilComp、StarsCamera、TypeEffect、ViewEffect。</p></li>
+<li><p>Assets/Res/LuaScripts/：Common、LuaModule、Struct、View。</p></li>
+<li><p>Assets/DevTools/：AssestEditor、BattleDebug、MapEditor、MeshToolEditor、ProtoEditor、SkillEditor、TaskEditor、TimelineEditor、TutorialEditor、UIEditor。</p></li>
+<li><p>Assets/ThirdParts/：AVProVideo、AdvancedPolygonCollider、AmplifyImpostors、AndroidGoodies、AnimatableVolumeComponent、AraTrail、BestHttp、CAI、CanvasParticleEmitter、DynamicBone、EdgeDetect-PostProcessingUnity-master、EditorTools、GPUInstancer、GSSDK、Html2UnityRich、Koenigz、MapControl、MeshBaker、NavMeshCleaner、NavMeshExtend、ParticleEffectForUGUI-main、ParticleEffectProfiler、PlayableGraphVisualizer、PluginMaster、ProCore、ProfilerTest、SRPBatch、ShaderCollect、Sirenix、StarClient、StarOpt、Suriyun、Terrain To Mesh、TextMesh Pro、UGUI、UIEditor、Ultimate Game Tools、XLua、XLuaEx、ustring。</p></li>
+<li><p>Assets/Plugins/：Android、Animancer、ConsoleE、Demigiant、DevConsole、Easy Save 3、EasyStoreKit、Excel、Foundation、Heureka、HierarchyPro、UniTask、WSA、WebGL、iOS、lzma、tvOS、x86、x86_64。</p></li>
+<li><p>LocalPackages/：UnityChanSpringBone-release-1.1、com.unity.battledebug、<a href="mailto:com.unity.cinemachine@2.8.4">com.unity.cinemachine@2.8.4</a>、<a href="mailto:com.unity.formats.fbx@3.1">com.unity.formats.fbx@3.1</a>、<a href="mailto:com.unity.probuilder@5.0.3">com.unity.probuilder@5.0.3</a>、<a href="mailto:com.unity.render-pipelines.core@12.1.9">com.unity.render-pipelines.core@12.1.9</a>、<a href="mailto:com.unity.render-pipelines.universal@12.1.9">com.unity.render-pipelines.universal@12.1.9</a>、<a href="mailto:com.unity.shadergraph@12.1.15">com.unity.shadergraph@12.1.15</a>、<a href="mailto:com.unity.shadergraph@12.1.9">com.unity.shadergraph@12.1.9</a>、<a href="mailto:com.unity.shadergraph@14.0.11-custom">com.unity.shadergraph@14.0.11-custom</a>、<a href="mailto:com.unity.timeline@1.2.18--copy">com.unity.timeline@1.2.18--copy</a>、<a href="mailto:com.unity.timeline@1.7.7-custom">com.unity.timeline@1.7.7-custom</a>。</p></li>
+</ul>
+</main></body></html>

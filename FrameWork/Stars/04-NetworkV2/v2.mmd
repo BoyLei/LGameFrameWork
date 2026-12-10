@@ -1,0 +1,23 @@
+classDiagram
+class INetworkTransport
+class TcpNetworkTransport
+class NetworkConnection
+class NetworkHub
+class MainThreadEventPump
+class LegacyNetworkManagerCompat
+class GameNetworkAdapter
+class CSharpNetworkApi
+class LuaNetworkApi
+INetworkTransport <|.. TcpNetworkTransport
+NetworkConnection o-- INetworkTransport
+NetworkHub o-- NetworkConnection
+NetworkHub o-- MainThreadEventPump
+CSharpNetworkApi --> NetworkHub
+LuaNetworkApi --> NetworkHub
+GameNetworkAdapter o-- NetworkHub
+LegacyNetworkManagerCompat --> GameNetworkAdapter
+INetworkTransport : +ReceiveAsync(byte[] buffer, CancellationToken cancellationToken)
+NetworkConnection : +MarkVerified()
+NetworkHub : +Tick()
+CSharpNetworkApi : +LockMessages(bool locked)
+LuaNetworkApi : +Unsubscribe(long handle)

@@ -1,0 +1,22 @@
+sequenceDiagram
+    participant M as C# LuaModule
+    participant T as Lua TaskModule
+    participant D as Lua LuaModuleDispatcher
+    participant N as C# NetworkManager
+    participant H as Lua 任务处理函数
+    M->>T: OnModuleCreate
+    T->>D: Register
+    T->>T: 调用 TaskHelper.Init
+    T->>N: OnMessageEnum 注册四个任务 Ack 和 GetTargetTeamInfoRet
+    N-->>H: 消息命中时调用注册的 Lua 闭包
+    H->>T: OnAcceptTaskAck 等
+    opt 模块侧发消息
+    D->>T: OnModuleMessage → ModuleMessages 字符串键
+    end
+
+opt 模块释放（不是保证网络退订）
+        M->>T: OnModuleRelease
+        T->>N: OffMessageEnum，传入这次新建的闭包，target=nil
+        Note over T,N: 四个新闭包不等于原委托；第五个回包未对应 Off
+        T->>D: UnRegister，只取消 Lua dispatcher 登记
+    end

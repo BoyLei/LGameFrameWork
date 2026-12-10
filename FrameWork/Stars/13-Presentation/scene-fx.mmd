@@ -1,0 +1,9 @@
+flowchart LR
+ B["SceneResourceManager 构造"] -->|登记| E["GlobalEvent：三类变化"]
+ S["StarScenesManager.LoadScene"] -->|Map_ 分支发布 OnDiffMap_SceneChange| E
+ E -->|OnMapChange| M["LocalFxManager.OnMapIdChange"] --> N["覆盖方法立即 return"]
+ E -->|OnServerIDChange| H["LocalFxManager.OnServerIDChange"] --> N
+ E -->|OnDiffMap_SceneChange| C["LocalFxManager.OnSceneChange"]
+ C --> F["ClearSceneFxEffects(oldScene)"]
+ F --> R["旧场景匹配 + 允许 Scene 方式释放"]
+ R --> X["筛选清理返回后，再做缓存超量裁剪"]

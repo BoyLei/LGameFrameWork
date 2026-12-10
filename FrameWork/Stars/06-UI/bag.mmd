@@ -1,0 +1,29 @@
+sequenceDiagram
+    participant B as Lua BagModule
+    participant U as C# UIManager
+    participant P as C# UIWindow 宿主
+    participant V as Lua BagWindow 表
+    participant S as C# BusinessManager
+    B->>U: OnOpenBag → OpenWindow("Bag/BagWindow")
+    U->>U: 小写路径；查既有窗口，否则尝试实例化
+    opt 首次实例化且实际 prefab 挂 LuaUIWindow
+        Note over P,V: prefab、LuaFilePath、缓存文本、返回表须匹配，仓库不证明装配
+        P->>P: Awake → InitLuaEnv
+        P->>V: 成功读取文本并执行 → BindCall
+    end
+    U->>P: 找到有效 UIWindow 才 Open；非激活则先 SetActive(true)
+    P->>V: 若是已正确绑定的 LuaUIWindow，Execute("OnOpen") 置 IsOpen=true
+    U-->>B: 返回查得的窗口；失败时不能假定有宿主
+    opt self.bagWindowView == nil（不是每次打开）
+        B->>P: GetLuaPanel().ScriptTable，不校验返回对象是否具备该方法
+        B->>V: 缓存表 → BindModule(self) → InitItems()
+        V->>P: BindModule 中 onCloseDestroy(false)
+        V->>V: InitItems 按层级查节点并注册按钮
+        B->>B: 保存 OnCloseBoxEvt
+    end
+    B->>B: SpaceID=0 → OnRefeshBag()
+    opt self.bagWindowView 非 nil 且 IsOpen
+        B->>S: GetItemsByItemSpaceId(0)
+        B->>V: RefeshBag(items)
+    end
+    Note over B,V: 正常关闭保留表；若真销毁且已绑定模块，Lua OnDestroy 清 module.bagWindowView

@@ -1,0 +1,18 @@
+flowchart TD
+A["01 首屏 / 更新 / AppMain"] --> B["02 Module 内核"]
+A --> C["03 NetworkManager · 在用网络"]
+A --> D["10 Addressables 资源 / 配置"]
+B --> E["12 C# 业务模块"]
+B --> F["05 xLua：LuaModule / LuaManager"]
+F --> G["12 Lua 业务 · 背包 / 任务等"]
+G --> H["06 C# UIManager / LuaUIWindow"]
+H --> I["06 Lua View 表与按钮行为"]
+H --> D
+C --> J["09 GameManager / AOI / 实体"]
+J --> K["07 SkillDispatcher / SkillController / 阶段"]
+K --> L["13 动画 / FX / 声音 / 相机"]
+J --> W["11 GameMap / StarScenesManager"]
+W --> D
+R["04 Network V2 + 兼容层"] -. "并列；未证实替换" .-> C
+S["08 BattleRefactor 工厂 / Scheduler"] -. "工厂自动注册不等于主链切换" .-> K
+T["14 Editor / 生成 / 包 / 平台"] -. "构建与外部能力" .-> D

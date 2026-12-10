@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant A as AppMain
+    participant S as 服务单例
+    participant U as UIManager
+    participant L as LuaManager
+    participant M as ModuleManager
+    A->>A: Init / ModuleDef.Init
+    A->>S: InitServices 内依序显式安装
+    A->>U: Init 并设置 MainPage 与 MainScene
+    A->>L: OnPostInit（async void）
+    Note over A,L: 文本命中时 DoString 同步；延后 Main 的工作不由 AppMain 等待
+    A->>S: 初始化 GameManager 等其余服务
+    A->>A: InitBusiness
+    A->>M: CreateModule 按枚举安装业务
+    A->>A: InitHelper / InitThd / OnFinishedPlaying

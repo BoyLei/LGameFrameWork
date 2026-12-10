@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant C as 调用者 / 服务器回包入口
+    participant S as SkillScheduler
+    participant R as SkillPhaseRunner
+    participant X as 外部 ISkillExecutionContext
+    R->>R: Server-track 到帧时登记；满 16 项覆盖最后槽
+    C->>S: OnServerEffect(skillId, effectId, serverFrame)
+    opt 有活跃 Runner 且 skillId 相等
+        S->>R: OnServerEffect(effectId, serverFrame)
+        alt 找到第一个相同 effectId
+            R->>X: OnServerEffectConfirmed（经 Adapter）
+            R->>R: 回调正常返回后与尾槽交换移除
+        else 无匹配
+            R->>R: 静默忽略
+        end
+    end

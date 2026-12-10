@@ -1,0 +1,11 @@
+flowchart LR
+A["UIWindow.Close"] --> B["base.Close：配置销毁时，若已登记则把面板缓存值置空"]
+B --> C["虚 OnClose：Lua 宿主先 Execute"]
+C --> Y["Lua 回调后 base.OnClose：移出异步记录，调用 ReleaseAtlas 和 DelUIQueue"]
+Y --> D["一次性 onClose 回调"]
+D --> E["UIWindowStack.onClose"]
+E -.->|parentWin 非空| Q["请求 OpenWindowAsync(parentWin) 后清名<br/>不等父窗口完成"]
+E --> F{"activeSelf 且 onCloseDestroy？"}
+F -->|是| G["DestroyImmediate → OnDestroy 释放 LuaPanel 与环境"]
+F -->|已激活但不销毁| H["SetActive false；可再打开"]
+F -->|原已非激活| I["不再次禁用"]

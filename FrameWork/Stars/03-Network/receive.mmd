@@ -1,0 +1,26 @@
+sequenceDiagram
+    participant S as SocketItem 接收线程
+    participant B as SocketBase
+    participant P as Ping
+    participant N as NetworkManager
+    participant F as MonoHelper 主线程
+    participant G as 订阅者与 GameManager
+    S->>S: Receive / AddBuffer / 取完整帧
+    S->>B: OnReceiveMessage
+    alt TCP 心跳包
+        B->>P: ping.OnHeartBeatMsgID（不送 Manager）
+    else 验证回复或其它消息
+        opt 验证成功或失败回复
+            B->>B: OnVerifyResult
+        end
+        B->>N: AddMessageHandleData
+        alt ServerTimeRet
+            N->>N: 立即通知预处理订阅者
+        else 普通消息
+            N->>N: 入接收队列
+        end
+    end
+    F->>N: OnMyUpdate
+    N->>N: 未锁时接收队列转为 SerMessageSnapData
+    N->>N: 按 GetDealCountByAddSpeed 判断调用次数
+    N->>G: 未锁才逐个分派（普通键、RPC 及专用分支）

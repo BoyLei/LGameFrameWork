@@ -1,0 +1,22 @@
+classDiagram
+class ServiceModule_T
+class TimelineManager
+class SoundManager
+class CameraManager
+class UniRenderPipline
+class SceneResourceManager_T
+class LocalFxManager
+class BaseTimeline
+class CommonTimeline
+class SDKManager
+ServiceModule_T <|-- TimelineManager
+ServiceModule_T <|-- SoundManager
+ServiceModule_T <|-- CameraManager
+ServiceModule_T <|-- UniRenderPipline
+SceneResourceManager_T <|-- LocalFxManager
+BaseTimeline <|-- CommonTimeline
+TimelineManager --> SoundManager : PlayWwiseAudio
+TimelineManager o-- BaseTimeline
+SDKManager : +Instance SDKManager
+UniRenderPipline : +SetSGSRRenderPassFeature(bool IsOpenSGSR)
+SoundManager : +PlaySound(string soundName)

@@ -1,0 +1,27 @@
+classDiagram
+class MonoBehaviour
+class UIPanel
+class UIWindow
+class UIPage
+class UIWidget
+class LuaUIWindow
+class LuaUIWidget
+class LuaUIPage
+class UICell
+class LuaUICell
+class LuaPanel
+MonoBehaviour <|-- UIPanel
+UIPanel <|-- UIWindow
+UIPanel <|-- UIPage
+UIPanel <|-- UIWidget
+UIWindow <|-- LuaUIWindow
+UIPage <|-- LuaUIPage
+UIWidget <|-- LuaUIWidget
+MonoBehaviour <|-- UICell
+UICell <|-- LuaUICell
+LuaUIWindow o-- LuaPanel : 生命周期桥
+UIWindow : +Open(object arg)
+UIWindow : +Close(object arg)
+LuaUIWindow : +GetLuaPanel() LuaPanel
+LuaPanel : +BindCall(LuaTable luaTable)
+LuaPanel : +Execute(string name, object arg) bool

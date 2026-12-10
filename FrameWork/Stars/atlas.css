@@ -1,0 +1,23 @@
+:root{color-scheme:light;--ink:#193242;--muted:#4d6575;--line:#d6e4e8;--accent:#086e69;--paper:#fff;--wash:#f0f6f8;}
+*{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink);font:16px/1.65 system-ui,"Noto Sans CJK SC",sans-serif}
+header,.frame{max-width:1280px;margin:auto}.hero{background:#102f3b;color:#f6fbfc;padding:34px min(5vw,64px)}
+.hero header p{letter-spacing:.12em;color:#a8d8ce;font-size:.86rem;margin:0}.hero h1{margin:.15em 0;font-size:clamp(1.55rem,4.4vw,2.6rem);line-height:1.3}
+nav{display:flex;flex-wrap:wrap;gap:.5em 1em;margin:.75em 0 0}nav a{color:#d3f3ed}a{color:var(--accent);text-underline-offset:.16em}
+.frame{padding:24px min(5vw,64px) 48px;background:var(--paper);min-height:76vh}
+h2,h3,h4{margin:1.5em 0 .4em;line-height:1.35}h2{border-bottom:2px solid var(--line);padding-bottom:.22em}li+li{margin-top:.25em}
+code{background:#eef4f7;border-radius:3px;padding:.12em .22em;overflow-wrap:anywhere}pre{padding:1em;overflow:auto;background:#eef4f7}
+figure{margin:18px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#f8fbfc}
+.diagram-frame{overflow:auto;padding:12px}figure img{display:block;max-width:none;height:auto;margin:auto}figcaption{padding:.4em .8em;border-top:1px solid var(--line);color:var(--muted)}
+figcaption a{margin-left:1em;font-size:.85em}.table-scroll{overflow:auto}table{border-collapse:collapse;width:100%}td,th{padding:.4em .55em;text-align:left;border:1px solid var(--line);vertical-align:top}th{background:#edf6f5}
+.card-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.card{border:1px solid var(--line);background:#f8fbfc;padding:1em;border-radius:9px}.card h2{border:0;margin:0 0 .4em;font-size:1.1em}
+@page{size:A3 landscape;margin:12mm 15mm}
+@media print{
+ body{background:white;font-size:12pt}header,.frame{max-width:none}.hero{padding:10mm 9mm}.frame{padding:5mm 0;min-height:0}
+ nav,.screen{display:none!important}h2,h3,h4{break-after:avoid}p,li,td{orphans:2;widows:2}
+ figure{break-inside:avoid;margin:4mm 0;background:white}.diagram-frame{padding:2mm;overflow:visible}
+ figure img{width:auto!important;max-width:100%;max-height:198mm;object-fit:contain}
+ table{font-size:10pt}thead{display:table-header-group}tr{break-inside:avoid}code{background:none}a{color:#164f68}
+}
+@media print{
+ main>figure:first-of-type img{max-height:151mm}
+}

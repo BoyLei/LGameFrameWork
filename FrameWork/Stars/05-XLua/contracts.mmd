@@ -1,0 +1,20 @@
+classDiagram
+class LuaManager
+class LuaEnv
+class LuaBase
+class LuaTable
+class BusinessModule
+class LuaModule
+class LuaPanel
+class ResourceFormalManager
+LuaBase <|-- LuaTable
+BusinessModule <|-- LuaModule
+LuaManager o-- LuaEnv
+LuaManager --> ResourceFormalManager
+LuaModule o-- LuaTable : 环境和执行返回表
+LuaPanel o-- LuaTable : UI 脚本表
+LuaManager : +NewTable() LuaTable
+LuaManager : +OnPostInit()
+LuaModule : +BindLuaCall(LuaTable tb)
+LuaPanel : +Execute(string name, object arg) bool
+LuaTable : +SetMetaTable(LuaTable metaTable)

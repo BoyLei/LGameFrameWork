@@ -1,0 +1,11 @@
+flowchart TD
+A["NetworkManager : ServiceModule"] --> B["gameSocket / battleSocket：SocketBase"]
+B --> C["SocketItem：System.Net.Sockets.Socket"]
+C --> D["DataBuffer + SocketUtils.GetMsgHandleData"]
+D --> E["MessageHandleData"]
+E --> F["SocketBase.OnReceiveMessage"]
+F -->|TCP 心跳| P["Ping.OnHeartBeatMsgID（不转交 Manager）"]
+F -->|验证回复与其它消息| G["NetworkManager：接收侧或主帧分支"]
+G --> H["格式化订阅键 / RPC 组"]
+G --> J["FixMessageManager / Client2ThirdMsgManager"]
+G --> K["GameManager.HandleRPCMsg / OnRetMsg"]

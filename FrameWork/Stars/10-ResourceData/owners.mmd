@@ -1,0 +1,17 @@
+classDiagram
+class ResourceFormalManager
+class ResourceRequest
+class SharedResource
+class ResourceReqLoadQueue
+class GameObjectPool
+class LocalDataManager
+class LuaManager
+ResourceFormalManager o-- ResourceReqLoadQueue
+ResourceReqLoadQueue o-- ResourceRequest
+ResourceFormalManager o-- SharedResource
+ResourceFormalManager o-- GameObjectPool
+LuaManager --> ResourceFormalManager : TextAsset
+LocalDataManager : +Init()
+ResourceFormalManager : +LoadTxtAssetSync(string path) TextAsset
+ResourceFormalManager : +ReleaseTextAssetCache(string path)
+ResourceReqLoadQueue : +Dequeue() ResourceRequest

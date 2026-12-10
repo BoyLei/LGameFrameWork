@@ -1,0 +1,17 @@
+classDiagram
+class GameManager
+class GameMap
+class UIManager
+class StarScenesManager
+class MutiScenesMergeManager
+class FindPathManager
+class IMapLogic
+GameManager o-- GameMap
+GameMap --> UIManager : EnterMainPage
+UIManager --> StarScenesManager : LoadScene
+GameMap --> IMapLogic : MapLogics
+GameMap : +Load(MapData data, bool isChangeScene)
+GameMap : +Unload()
+StarScenesManager : +LoadScene(string SceneName, SpaceType spaceType) UniTask
+MutiScenesMergeManager : +UnloadScene()
+FindPathManager : +Init()

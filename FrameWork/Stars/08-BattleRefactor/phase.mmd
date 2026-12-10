@@ -1,0 +1,13 @@
+flowchart TD
+  Request["调用者 RequestUseSkill；通过可打断、配置、冷却检查"] --> Init["Scheduler 租 Runner；用 ContextAdapter 初始化 → PendingServer"]
+  Init -->|"OnServerSkillStart：skillId 匹配且 Runner 仍 PendingServer"| Run["Running"]
+  Init --> Tick["PendingServer 与 Running 都推进本地时间"]
+  Run --> Tick
+  Tick --> Tracks["依次消费到帧事件：客户端调 OnClientEffect；服务端登记 pending"]
+  Tracks --> Gate{"有已到帧的输入门？"}
+  Gate -->|有| Wait["WaitingInput；输入／超时触发相应转场"]
+  Gate -->|"无；若仍 PendingServer"| Hold["不走自然结束"]
+  Gate -->|"无；Running、所有事件与门已消费、达到总帧"| End["自然完成；未确认的 server-track 不阻止自然结束"]
+  End --> Transit["ContextAdapter 先通知外部 context，正常返回才调 Scheduler.OnPhaseTransition"]
+  Wait --> Transit
+  Transit --> Next["无后续／查不到：归还；有后续：归还、再租并 Init"]

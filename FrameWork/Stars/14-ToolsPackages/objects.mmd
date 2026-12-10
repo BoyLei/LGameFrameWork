@@ -1,0 +1,19 @@
+classDiagram
+class Editor
+class BuildPack
+class BuildRes
+class OdinMenuEditorWindow
+class BuildWindow
+class ExplorerWindow
+class EndNameEditAction
+class CreateScriptAssetAction
+class CreateLua
+Editor <|-- BuildPack
+OdinMenuEditorWindow <|-- BuildWindow
+OdinMenuEditorWindow <|-- ExplorerWindow
+EndNameEditAction <|-- CreateScriptAssetAction
+CreateLua --> CreateScriptAssetAction
+BuildPack --> BuildRes
+CreateLua : +CreateNewLua()
+BuildPack : +BuildLocalPack()
+BuildRes : +BuildAddressables()

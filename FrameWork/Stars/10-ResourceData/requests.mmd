@@ -1,0 +1,22 @@
+flowchart TD
+A["泛型请求：标准化路径与优先级"] --> B{"缓存命中？"}
+B -->|是| C["更新访问/计数并立即 callback"]
+B -->|否| D{"优先级"}
+D -->|低或中| E["请求入对应队列"]
+D -->|高| F["TryLoadAsync"]
+E -->|出队后| J2{"此优先级二次缓存命中？"}
+J2 -->|低：弱引用有效| L2["访问时间 / LRU / 批次计数，再回调"]
+J2 -->|中：命中| M2["更新时间 / 包装引用计数，再回调"]
+J2 -->|低未命中或弱引用失效| F
+J2 -->|中未命中| Q["MiddleLoadResource"]
+Q --> G
+F --> G["Addressables.LoadAssetAsync / Completed"]
+H["文本配置预载重载"] --> Z{"路径有效、符合过滤且未缓存？"}
+Z -->|否：包括已经在缓存| Null["本次预载回调传 null，不新读"]
+Z -->|是| I["LoadAssetAsync TextAsset"]
+I -->|成功且非空| J["按 key 放 s_CfgResourceJsonAssetCache"]
+I -->|失败或空结果| Null
+J -->|写入后| OK["回调传入本次实取的 TextAsset"]
+K["Lua require / MapData 读取"] --> L["LoadTxtAssetSync 只查缓存"]
+L --> J
+M["ReleaseAllLuaConfig"] --> N["只去除 Common/Config 匹配项"]

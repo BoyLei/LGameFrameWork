@@ -1,0 +1,18 @@
+classDiagram
+class BusinessModule
+class LoginModule
+class ItemControllerModule
+class LuaModule
+class BusinessManager
+class MDMgrInterface
+class ItemMDMgr
+class TaskHelper
+BusinessModule <|-- LoginModule
+BusinessModule <|-- ItemControllerModule
+BusinessModule <|-- LuaModule
+MDMgrInterface <|.. ItemMDMgr
+BusinessManager --> ItemMDMgr : 从 FixMessageManager 获取
+LoginModule : +Create(object args)
+BusinessManager : +GetItemMDMgr() ItemMDMgr
+ItemMDMgr : +GetItemsByItemSpaceId(int spaceId)
+TaskHelper : +Init()

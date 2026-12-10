@@ -1,0 +1,25 @@
+classDiagram
+class ISkillScheduler
+class SkillScheduler
+class ISkillPhaseRepository
+class ISkillRunnerPool
+class ISkillRunner
+class SkillPhaseRunner
+class ISkillExecutionContext
+class ISkillExecutor
+class GenericSkillExecutor
+class IPlayerStateMachine
+class SimplePlayerStateMachine
+ISkillScheduler <|.. SkillScheduler
+SkillScheduler --> ISkillPhaseRepository
+SkillScheduler --> ISkillRunnerPool
+SkillScheduler o-- SkillPhaseRunner
+ISkillRunner <|.. SkillPhaseRunner
+SkillPhaseRunner --> ISkillExecutionContext
+ISkillExecutor <|.. GenericSkillExecutor
+IPlayerStateMachine <|.. SimplePlayerStateMachine
+ISkillScheduler : +RequestUseSkill(int skillId, ISkillExecutionContext context) bool
+SkillScheduler : +OnServerEffect(int skillId, int effectId, int serverFrame)
+SkillPhaseRunner : +Tick(float deltaTime)
+IPlayerStateMachine : +CanAction() bool
+ISkillExecutor : +Execute(SkillContext context)

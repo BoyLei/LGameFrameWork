@@ -1,0 +1,22 @@
+sequenceDiagram
+    participant D as SkillDispatcher
+    participant C as SkillController
+    participant E as SkillEntity
+    participant S as SkillStage
+    participant P as 客户端表现处理
+    D->>C: EnterFrame
+    C->>C: ReleaseReadyRemoveSkillEntities
+    C->>E: UpdateSkillEntities 中仅 IsClientRunning 才 EnterFrame
+    alt waitNextFrameUpdate 已置位
+        E->>E: 清标记并返回；本次不推进阶段
+    else 常规推进
+        E->>S: 先更新 serverCreateOtherStages，再更新 stagesListCoyp
+    S->>S: 先检查初始化/退出条件，推进时间并检查超限
+    Note over S: StageEnable 检查在之后；禁用帧事件不等于暂停时间
+    opt 进入表现事件
+    S-->>P: 已绑定的效果、声音或动画处理
+    end
+        E->>E: 当前阶段非空则更新能量，否则 OnExit
+    end
+    C->>C: 更新 Buff / Bullet / Passive
+    D->>D: 更新 SkillUnitController

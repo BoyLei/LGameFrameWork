@@ -1,0 +1,21 @@
+classDiagram
+class SkillDispatcher
+class SkillController
+class SkillUnitController
+class SkillEntity
+class SkillStage
+class EntityRemoteStatic
+class EntityLocalDynamic
+class BattleManager
+SkillDispatcher o-- SkillController
+SkillDispatcher o-- SkillUnitController
+SkillController o-- SkillEntity : 活跃实例列表
+EntityRemoteStatic <|-- SkillEntity
+EntityLocalDynamic <|-- SkillStage
+SkillEntity --> SkillStage : 推进阶段
+SkillController --> SkillEntity : 注册 Action 和 Func
+SkillDispatcher : +Create(VitalSignData data, Transform container)
+SkillController : +EnterFrame()
+SkillEntity : +OnUpdate()
+SkillStage : +OnUpdate()
+BattleManager : +EnterFrame(int frameIndex)

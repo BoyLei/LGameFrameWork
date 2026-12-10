@@ -1,0 +1,13 @@
+flowchart TD
+    NEW["ModuleManager.CreateModule：合法名且无登记；未找到同名 C# 类型"] --> CACHE["LuaManager.GetLuaModule(name)：从 LuaModuleCache 取包装，缺项才 new；无环境才建表"]
+    CACHE --> REG["先登记 m_mapModules，迁入预监听，再调用 LuaModule.Create"]
+    REG --> TXT{"LoadTxtAssetSync 命中模块文本？"}
+    TXT -->|是| BIND["DoString，取首个返回表 → BindLuaCall 覆盖委托"]
+    TXT -->|否| WARN["仅 LogError；本次未绑定，不清旧委托"]
+    BIND --> CALL["OnModuleCreateEvent?.Invoke"]
+    WARN --> CALL
+    CALL -->|正常返回| REPLAY["逐条 HandleMessage；OnModuleMessageEvent 可空；全循环正常返回才移除缓存"]
+    REPLAY -->|单模块 ReleaseModule| REMOVE["先从 m_mapModules 移除，后 LuaModule.Release"]
+    REMOVE --> UNREG["已绑定且实现才进入 Lua OnModuleRelease；如 Bag 注销 dispatcher；随后 base.Release"]
+    UNREG --> RETAIN["此路径不摘 LuaManager.LuaModuleCache，不 Dispose 环境/返回表，不清这些委托"]
+    RETAIN -.->|同名下一次创建：可能复用原包装/环境| CACHE

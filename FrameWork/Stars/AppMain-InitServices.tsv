@@ -1,0 +1,48 @@
+AppMain.cs 行号	分类	源码调用表达式	固定提交
+747	C# 调用点	"ModuleManager.Instance.Init(""StarProject.Module"");"	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L747
+748	注释（不执行）	//SDKManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L748
+749	C# 调用点	MsgRetManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L749
+750	C# 调用点	FixMessageManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L750
+751	C# 调用点	Client2ThirdMsgManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L751
+752	C# 调用点	NetworkManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L752
+753	注释（不执行）	//StarProject.Service.Resource.ResourceManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L753
+754	注释（不执行）	//StarProject.Service.Resource.ResourceFormalManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L754
+756	C# 调用点	"SGF.UI.Framework.UIManager.Instance.Init(""UI/"");"	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L756
+759	C# 调用点	SGF.UI.Framework.UIQueueManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L759
+760	C# 调用点	RenderManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L760
+761	C# 调用点	UserManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L761
+762	C# 调用点	LuaManager.Instance.OnPostInit();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L762
+763	注释（不执行）	//LocalDataManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L763
+764	C# 调用点	PreLoading.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L764
+765	C# 调用点	TimeManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L765
+766	C# 调用点	LocalCache.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L766
+767	C# 调用点	LocalCacheManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L767
+768	C# 调用点	GameManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L768
+769	C# 调用点	BusinessManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L769
+770	C# 调用点	SlotManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L770
+771	C# 调用点	CameraManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L771
+772	C# 调用点	InputManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L772
+773	C# 调用点	FindPathManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L773
+774	C# 调用点	AtlasManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L774
+775	C# 调用点	DisplayProcessDispenser.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L775
+776	C# 调用点	StarProject.Service.Sound.SoundManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L776
+777	C# 调用点	StarScenesManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L777
+778	C# 调用点	TriggerEntityManager.Instance.Init(EnvironmentRoot.Instance.RemoteDynamicRoot);	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L778
+779	C# 调用点	LocalFxManager.Instance.Init(EnvironmentRoot.Instance.LocalDynamicRoot);	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L779
+780	C# 调用点	StarProject.Service.Function.GlobalFunctionManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L780
+781	注释（不执行）	//AvProManager.Instance.Init(AVProRoot.Instance);	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L781
+782	C# 调用点	CameraShakeManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L782
+783	C# 调用点	ServerServiceManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L783
+784	C# 调用点	PartnerManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L784
+785	C# 调用点	UniRenderPipline.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L785
+786	C# 调用点	TimelineManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L786
+787	C# 调用点	ClientNpcManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L787
+788	C# 调用点	StarProject.Service.Battle.BattleManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L788
+789	C# 调用点	StarProject.Service.Battle.FightPowerManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L789
+790	C# 调用点	SkillEffectManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L790
+791	C# 调用点	WorldItemChecker.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L791
+792	C# 调用点	DynamicRenderQueueManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L792
+794	C# 调用点	RedPointManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L794
+795	C# 调用点	SystemOpenManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L795
+796	C# 调用点	MutiScenesMergeManager.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L796
+800	C# 调用点	LogModule.LogReport.Instance.Init();	https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/AppMain.cs#L800

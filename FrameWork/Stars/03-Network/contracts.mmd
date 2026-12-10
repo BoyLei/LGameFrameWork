@@ -1,0 +1,21 @@
+classDiagram
+class ServiceModule_T
+class NetworkManager
+class SocketBase
+class SocketItem
+class DataBuffer
+class SocketUtils
+class MessageHandleData
+ServiceModule_T <|-- NetworkManager
+NetworkManager o-- SocketBase
+SocketBase o-- SocketItem
+SocketBase o-- Ping
+SocketItem o-- DataBuffer
+SocketItem --> SocketUtils
+NetworkManager --> MessageHandleData
+NetworkManager : +OnMyUpdate()
+NetworkManager : +AddMessageHandleData(MessageHandleData messageHandleData)
+NetworkManager : +LockMessage(bool isLockMessage)
+SocketBase : +ReStart()
+SocketItem : -TryReceiveMsgData() bool
+DataBuffer : +ContainData() bool

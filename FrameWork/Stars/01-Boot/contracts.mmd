@@ -1,0 +1,20 @@
+classDiagram
+class MonoBehaviour
+class ScriptableObject
+class MonoSingletonEx_T
+class AppMain
+class GamePrepare
+class GameUpdate
+class GameApp
+MonoBehaviour <|-- MonoSingletonEx_T
+MonoSingletonEx_T <|-- AppMain
+MonoBehaviour <|-- GamePrepare
+MonoBehaviour <|-- GameUpdate
+ScriptableObject <|-- GameApp
+GamePrepare --> GameUpdate : CheckUpdate
+GameUpdate --> GameApp : 版本与渠道
+AppMain : #Init()
+GamePrepare : -CheckGameUpdate()
+GameUpdate : +CheckUpdate(LoadingView gameProcess)
+GameUpdate : -TryLoadScene()
+GameApp : +GetGameVersion() GameVersion

@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant C as 调用者
+    participant M as ModuleManager
+    participant B as BusinessModule 或 LuaModule
+    participant L as LuaManager
+    C->>M: SendMessage 至未建模块
+    M->>M: 保存 MessageObject
+    C->>M: CreateModule
+    alt C# 域内有同名类型
+    M->>B: Activator.CreateInstance
+    else 未找到类型
+    M->>L: GetLuaModule
+    end
+    M->>B: 迁入预监听表（若有）并 Create
+    M->>B: 依序 HandleMessage 回放缓存

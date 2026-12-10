@@ -1,0 +1,21 @@
+classDiagram
+class Module
+class ServiceModule_T
+class ModuleManager
+class BusinessModule
+class LuaModule
+class EventTable
+class ModuleEvent
+Module <|-- ServiceModule_T
+Module <|-- BusinessModule
+ServiceModule_T <|-- ModuleManager
+BusinessModule <|-- LuaModule
+ModuleManager o-- BusinessModule : 按名称持有
+BusinessModule o-- EventTable
+EventTable o-- ModuleEvent
+Module : +Release()
+ServiceModule_T : #CheckSingleton()
+ModuleManager : +Init(string domain)
+ModuleManager : +CreateModule(ModuleDef.Name moduleName, object args) BusinessModule
+BusinessModule : +Create(object args)
+EventTable : +GetEvent(string type) ModuleEvent

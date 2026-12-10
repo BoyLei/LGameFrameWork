@@ -1,0 +1,23 @@
+sequenceDiagram
+    participant T as INetworkTransport
+    participant C as NetworkConnection
+    participant P as MainThreadEventPump
+    participant H as NetworkHub
+    participant R as 各自的订阅表
+    C->>T: ReceiveAsync
+    T-->>C: 字节段
+    C->>C: 检查 generation；Append / TryRead / RPC 解码
+    alt 验证回复且解码有结果
+        C->>P: Post 验证状态转换，消费该包
+    else 心跳回复且解码有结果
+        C->>C: 接收上下文记录 Pong
+    else 配置为立即命令
+        C->>H: ImmediatePacketReceived（接收上下文）
+        H->>R: 只通知立即订阅，不经过锁队列
+    else 普通包
+        C->>P: Post PacketReceived，执行时再查 generation
+    end
+    H->>P: Tick
+    P->>C: 若 generation 和 Verifying 仍有效，更新验证状态
+    P->>H: 普通包 EnqueueReceived
+    H->>R: 未锁 Dispatch；锁住保留，Tick 末尾再尝试排空

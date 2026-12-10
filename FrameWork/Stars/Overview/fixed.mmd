@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant M as C# MonoHelper
+    participant W as C# StarWorldGame
+    participant G as C# GameManager
+    participant E as C# 角色控制组及 NPC 实体
+    participant D as C# SkillDispatcher
+    participant S as C# SkillController / SkillEntity / Stage
+    W->>M: Start 注册 FixedUpdate 和 Last 优先级的 LaterFixUpdate
+    M->>W: 固定更新段触发 FixedUpdate
+    W->>G: OnEnterFrame → EnterFrame
+    G->>E: 运行中遍历实体控制器
+    E->>D: NPCEntityBase.EnterFrame
+    D->>S: EnterFrame 更新活跃技能等
+    W->>W: 同一 OnEnterFrame 另调 BattleManager / ClientNpcManager
+    M->>W: Last 段 LaterFixUpdate
+    W->>G: EnterFixLaterFrame
+    G->>G: EntityFactory / SimpleDataFactory 清理已释放对象

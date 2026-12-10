@@ -1,0 +1,10 @@
+flowchart TD
+A["UIEditor · Assets/Create/Lua Module Script"] --> B["CreateScriptAssetAction"]
+B --> C["替换模板占位符；写 .lua.txt；ImportAsset"]
+D["BuildWindow 本地/远程构建配置"] -. "可选入口" .-> E["BuildPack"]
+E -->|本地打包：BuildRes 参数或手动 buildres 条件通过| F["BuildRes.BuildAddressables"]
+E -->|另有明确调用的远端打包入口| F
+F --> G["AddressableAssetSettings.BuildPlayerContent"]
+E --> H["BuildPipeline.BuildPlayer"]
+I["Packages/manifest.json"] --> J["选中 URP/Core 12.1.9；ShaderGraph 12.1.9；Timeline 1.7.7-custom"]
+K["其它本地包副本 / 示例 / 旧 diagrams"] -. "不能当作选中或运行证据" .-> I

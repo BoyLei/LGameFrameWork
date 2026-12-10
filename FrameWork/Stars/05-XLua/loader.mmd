@@ -1,0 +1,14 @@
+flowchart TD
+A["C# LuaManager 构造"] --> B["xLua LuaEnv + AddLoader"]
+C["C# OnPostInit"] --> D["Global.lua TextAsset"]
+D -->|文本命中| E["同步 DoString；等待两帧后调用 Main<br/>AppMain 不 await 这段工作"]
+D -->|未命中| Z["跳过启动脚本；继续 ReleaseAllLuaConfig / LuaTimer.Init"]
+E --> Z
+E --> F["Lua ConfigDataAccessor.Init"]
+D --> G["Lua require：Common.Class / Define / Helper"]
+G --> H["C# CustomLoaderHandler：点替换为斜线"]
+H --> I["ResourceFormalManager.LoadTxtAssetSync"]
+I --> G
+J["C# LuaModule"] --> K["按模块地址取 bytes / DoString"]
+K --> L["返回的 LuaTable"]
+L --> M["绑定 OnModuleMessage 等委托"]

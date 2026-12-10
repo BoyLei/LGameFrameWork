@@ -1,0 +1,29 @@
+sequenceDiagram
+    participant H as HeroEntityBase
+    participant V as ViewFactory
+    participant A as ResourceFormalManager
+    participant E as EntityFactory
+    participant G as GameManager
+    H->>H: CreateSkillDispatcher / 注册回调 / 同步出生位置
+    H->>V: CreateViewAsync 提交模板地址
+    alt 视图池命中
+    V->>V: 先 cb，再 SetView；命中分支未检查 IsReleased
+    else 未命中
+    V->>A: LoadResourceUniRefAsync
+    A-->>V: 异步返回 prefab
+    opt gob 非 null
+    V->>V: 实例化并 GetComponent
+    alt 缺 ViewObject
+    V->>V: LogError，cb(null)；这里未销毁刚建 GO
+    else 实体标记已释放
+    V->>V: Destroy 该组件，不走 SetView
+    else 实体仍有效
+    V->>V: 先 cb，再激活、挂父、配置；只有无旧映射时才登记
+    end
+    end
+    end
+    opt 释放时 m_mapObject 含该实体且值有效
+    V->>V: 移除映射、ReleaseInFactory、SetActive(false)、立即归还视图池
+    end
+    G->>E: EnterFixLaterFrame / ClearReleasedObjects
+    E->>E: 已标记对象移出活跃表并归还 Recycler

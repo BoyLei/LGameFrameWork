@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant E as GlobalEvent.OnTimelineEvent
+    participant T as TimelineManager
+    participant S as SoundManager
+    participant A as AkSoundEngine
+    E->>T: OnTimelineEventHandler
+    T->>T: EventType 查询 TimelineEventMap
+    T->>T: OnPlaySoundHandler 验证类型与参数
+    T->>S: PlayWwiseAudio，系统监听器
+    S->>S: PlayEventName / Wwise 事件
+    S->>A: 按条件 PostEvent
+    Note over S,A: 音频 bank 与平台输出不在纯源码验证范围

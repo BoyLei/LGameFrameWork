@@ -1,0 +1,21 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stars · 三轮独立源码复核 | Stars</title><link rel="stylesheet" href="atlas.css"></head><body><div class="hero"><header><p>STARS · 源码架构图册</p><h1>Stars · 三轮独立源码复核</h1><nav aria-label="图册导航"><a href="index.html">图册首页</a></nav></header></div><main class="frame"><p>三位新开的 GPT-6.2 Astra Ultra 各自对照原始图册、模块页和固定源码提交 <strong>766727b6</strong>，不参考其他复核者的发现。每轮均检查 全部 14 个阅读域和总览 的模块归口并跟读所选关键入口、调用者和边界。发现先合并去重，再回到原始源文件确认，最终版本同步修改图源、可视化和解释文字。不是把三个报告原样拼起来。</p>
+<p>本版在原有 35 张图上<strong>修订 18 张、补 4 张</strong>，合计 39 张。构建后检查模块目录、固定提交源码链接和行号、SVG/PDF 渲染，以及是否有图文冲突。每项具体源码链接见对应模块页。</p>
+<h2 id="关键修订">关键修订</h2>
+<ul>
+<li><strong><a href="01-Boot/01-Boot.html">首屏与预载</a></strong>：当前 UpdateGame 热更开关为 false；config 与 lua 合并计数。Lua OnPostInit 不阻塞 AppMain 后续安装，ShaderVariantLoading.Init 不是等待全量预热完成。</li>
+<li><strong><a href="05-XLua/05-XLua.html#lua-cache">模块登记与 xLua</a></strong>：先登记后拉脚本；文本未命中可以留下未绑定模块，回放缓存和按名缓存的释放边界分别处理。</li>
+<li><strong><a href="03-Network/03-Network.html#receive">旧 TCP／网络 V2</a></strong>：TCP 心跳在 SocketBase 给 Ping；校时由 Manager 就地预处理，业务先排队转快照。V2 将验证改变投到事件泵，立即通知仍同步；generation 不贯穿已锁存的包。</li>
+<li><strong><a href="06-UI/06-UI.html#bag">C# UI 与 Lua 窗口</a></strong>：背包首次判空/复开分开，关闭仍会走资源和队列清理，父窗口重开是异步请求。补红点及功能开启服务的跨语言路线。</li>
+<li><strong><a href="08-BattleRefactor/08-BattleRefactor.html#phase">战斗与重构</a></strong>：现行战斗遍历两份阶段集合；StageEnable 不是暂停计时。重构版 PendingServer 可本地推进但不能自然结束，效果确认独立。</li>
+<li><strong><a href="09-Entity/09-Entity.html#lifecycle">实体、表现与两个池</a></strong>：明确池命中、缺组件、空模板、失效实体、已有映射等不同结果；成功回调仍早于 SetView。</li>
+<li><strong><a href="11-World/11-World.html#scene">资源与场景</a></strong>：入队后还有二次资源缓存命中；地图用 MeekFromFb，同场景同步通知与异场景回调各自有条件。旧场景清 FX 不能等同所有 ID 变化都清理。</li>
+<li><strong><a href="12-Business/12-Business.html#task">Lua 任务网络退订</a></strong>：对比新闭包与原委托身份、Lua dispatcher 和 C# 网络订阅注册表，不把 Off 的调用画成成功保证。</li>
+<li><strong><a href="14-ToolsPackages/14-ToolsPackages.html#build">编辑构建</a></strong>：本地 Addressables 构建受选项控制；远端入口和 Player 构建分开。</li>
+</ul>
+<h2 id="验证边界">验证边界</h2>
+<ul>
+<li>「覆盖」分三层：列入清单、模块关键关系有源码证据、运行时验证。这次完成前两层的核对，不将源码索引视作逐方法人工审计。</li>
+<li>当前修订收录本轮确认的图义错误和会影响理解的遗漏；同一发现不按报告数重复计。</li>
+<li>没有运行游戏、Unity、服务器或宿主适配器。缺失的资产、构建注入、动态脚本绑定和部署配置不能仅凭静态源码保证。若图上标为可能或不确定，必须保留其条件。</li>
+</ul>
+</main></body></html>

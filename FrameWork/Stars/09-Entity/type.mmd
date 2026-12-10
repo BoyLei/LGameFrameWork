@@ -1,0 +1,34 @@
+classDiagram
+class IRecyclableObject
+class EntityObject
+class EntityLocalStatic
+class EntityLocalDynamic
+class EntityRemoteStatic
+class EntityRemoteDynamic
+class AOIEntityObject
+class NPCEntityBase
+class HeroEntityBase
+class ViewObject
+class ViewModel
+IRecyclableObject <|.. EntityObject
+EntityObject <|-- EntityLocalStatic
+EntityObject <|-- EntityLocalDynamic
+EntityObject <|-- EntityRemoteStatic
+EntityObject <|-- EntityRemoteDynamic
+EntityRemoteDynamic <|-- AOIEntityObject
+AOIEntityObject <|-- NPCEntityBase
+NPCEntityBase <|-- HeroEntityBase
+IRecyclableObject <|.. ViewObject
+ViewObject <|-- ViewModel
+ViewObject : +GetRecycleType() string
+EntityObject : +GetRecycleType() string
+
+class MonoBehaviour
+class EntityFactory
+class ViewFactory
+class Recycler
+MonoBehaviour <|-- ViewObject
+EntityFactory o-- Recycler : 独立逻辑池实例
+ViewFactory o-- Recycler : 独立表现池实例
+EntityFactory --> EntityObject : 创建与标记延迟归池
+ViewFactory --> ViewObject : 映射与立即归池

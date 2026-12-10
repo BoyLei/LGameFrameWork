@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant M as C# ModuleManager
+    participant W as C# LuaModule
+    participant L as C# LuaManager 与 xLua
+    participant B as Lua BagModule
+    participant D as Lua LuaModuleDispatcher
+    M->>W: Create
+    W->>L: CreateLuaModuleScriptAsync（实现为同步取 TextAsset）
+    L->>B: 在模块环境执行 chunk
+    B-->>L: return BagModule
+    L->>W: BindLuaCall 返回表
+    W->>B: OnModuleCreate 委托
+    B->>D: Register
+    alt Lua 已登记的目标
+    D->>B: OnModuleMessage 直接查表
+    else 未登记的合法目标
+    D->>M: SendMessage 经 C# 查询或缓存
+    end

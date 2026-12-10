@@ -1,0 +1,28 @@
+sequenceDiagram
+    participant M as GameMap
+    participant U as UIManager
+    participant S as StarScenesManager
+    participant A as Unity 场景事件／Addressables
+    participant N as NetworkManager
+    M->>U: 监听 onSceneLoaded；EnterMainPage(MeekFromFb)
+    U->>U: OpenPageWorkerMeek
+    alt 活动场景等于目标，且 LoadSceneType.Default
+        opt 页面不同
+            U->>U: 发起 OpenAsync UIPage
+        end
+        U-->>M: 同步通知 onSceneLoaded(toScene,true)
+        Note over U,N: 此分支不请求实际场景，也不进 LoadScene 锁分支
+    else 需要实际场景流程
+        U->>U: 登记同名才触发的一次回调
+        U->>S: 发起 LoadScene，不 await
+        S->>N: 按首次与预载条件调整消息门
+        par 场景迁移／预载
+            S->>A: 未预载的地图走 LoadMapScene(Single)
+            Note over S,A: 预载可以跳过重复请求，完成路径的解锁时点不同
+        and 普通 Unity 场景事件桥
+            A-->>U: sceneLoaded(scene.name)
+            U-->>M: 命中回调时发 onSceneLoaded(sceneName,false)
+        end
+        Note over S,M: StarScenesManager 某些预载或完成分支也发事件，不保证与上面时间顺序一致
+    end
+    M->>M: 处理匹配场景回调／配置数据

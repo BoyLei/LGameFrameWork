@@ -1,0 +1,12 @@
+flowchart TD
+  A["AppMain.InitServices"] --> R["RedPointManager.Init：初始化条件配置"]
+  A --> O["SystemOpenManager.Init：订阅事件，载入条件／缓存与配置"]
+  W["已装配的 RedPoint.Awake／OnDestroy"] -->|登记／取消两类索引| R
+  F["Lua FriendApplyListWidget"] -->|"RefreshRedPointCount(FriendRequest, count)"| N["RedPointManager：按类型更新计数"]
+  N -->|仅同类已登记点| D["RedPoint.MarkDirty"]
+  O --> E["GlobalEvent：PlayerDataChange／TaskStageChange"]
+  E -->|"指定属性变化／type 为 3 的任务阶段"| S["TriggerRefresh → RefreshSystemOpen"]
+  S -->|"需要提示且允许 tips；DelayInvoker 延后 0.2s"| M["ModuleManager.SendMessage：SystemOpenTipsModule / OnOpen"]
+  M --> L["C# LuaModule → Lua 消息表 → OnOpen"]
+  L --> U["UIManager.OpenWidgetAsync；回调有 ui 且未缓存才取 ScriptTable"]
+  U --> V["未开则 OnShow；已开则 RefreshDatas"]
