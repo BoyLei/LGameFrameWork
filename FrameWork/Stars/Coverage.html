@@ -147,12 +147,27 @@
 <td>逐文件筛选，验证 StructAccessor 对业务模型与 View 路径的直接依赖</td>
 </tr>
 <tr class="odd">
-<td>DevTools / 第三方 xLua</td>
-<td style="text-align: right;">12</td>
-<td>模板 2、第三方 10；与业务启动分开</td>
+<td>Assets/Resources</td>
+<td style="text-align: right;">3</td>
+<td>独立资源目录，不并入主 LuaScripts 启动链</td>
+</tr>
+<tr class="even">
+<td>Assets/StreamingAssets</td>
+<td style="text-align: right;">1</td>
+<td>HotLuaFix 有 xlua.hotfix 调用；实际加载需另证</td>
+</tr>
+<tr class="odd">
+<td>Assets/DevTools/UIEditor</td>
+<td style="text-align: right;">2</td>
+<td>编辑器占位模板</td>
+</tr>
+<tr class="even">
+<td>Assets/ThirdParts/XLua</td>
+<td style="text-align: right;">6</td>
+<td>xLua 自带脚本、生成模板与示例</td>
 </tr>
 </tbody>
 </table>
-<p>按精确计数：Globals、Common 共 294（2+3+274+2+13），View 共 594，运行时目录共 978。新增 <a href="Lua-Architecture-Edges.tsv">Lua-Architecture-Edges.tsv</a> 对整个跟踪清单执行去注释字面扫描，共 4341 条候选声明或调用，包含 768 条字面 require：653 精确路径，113 仅忽略大小写匹配，2 个无项目 Lua 路径匹配（第三方 tdr/native 或 hotfix 依赖）。表中部分注册或开窗栏记录的是调用写法，不能由字面定位推出运行可达、生命周期成对或动态路径确定。字符串拼接、回调实参流、反射、C# 内部状态等不在扫描的完整性承诺里。源文件级索引保留全部 990 行。</p>
+<p>按精确计数：Globals、Common 共 294（2+3+274+2+13），View 共 594，主目录 Assets/Res/LuaScripts 共 978。新增 <a href="Lua-Architecture-Edges.tsv">Lua-Architecture-Edges.tsv</a> 对整个跟踪清单执行字面扫描，并用固定提交的 Lua AST 补查，共 5,381 条候选声明或调用，包含 768 条字面 require：653 精确路径，113 仅忽略大小写匹配（源码证实自定义 loader 的资源缓存查找使用小写键，不证明缓存或 catalog 命中），2 个无项目 Lua 路径匹配（第三方 tdr/native 或 hotfix 依赖）。新增的 AST 候选有 59 个 MsgRetManager 回调优先参数的登记/注销、2 个 FullName 消息键调用、4 个字符串或动态模块参数、727 个 Start/OnEnable/OnDisable 同名声明、1 个 pcall(require, …) 可选调用，以及 247 个 SendRPCMsg 发包调用点。另逐项对照 ModuleDef.Name，标出 16 处精确枚举成员缺失，例如 PvpModule 释放使用 PVPModule；标记不等同于已观察到异常。它们不代表都被绑定到 Unity、运行时必达，或与普通 NetworkManager 的枚举消息等价。两份编辑器占位模板无法完整解析；本表不承诺覆盖其语法边。表中部分注册或开窗栏记录的是调用写法，不能由字面定位推出运行可达、生命周期成对或动态路径确定。关系表是所列语法类别的索引，不遍历任意 API（例如 FixMessageManager、Timer）。字符串拼接、回调实参流、反射、C# 内部状态也不在覆盖承诺里。源文件级索引保留全部 990 行。</p>
 <p>新增或加深：<a href="05-XLua/05-XLua.html#lua-boot-dependencies">Lua 启动依赖</a>、<a href="05-XLua/05-XLua.html#module-binding">绑定与消息/事件分流</a>、<a href="06-UI/06-UI.html#ui-address-registry">UI 地址、实例缓存和脚本绑定</a>、<a href="12-Business/12-Business.html#lua-event-schedule">活动日程与 HUD</a>、<a href="12-Business/12-Business.html#lua-event-network">GVE 网络和窗口依赖</a>、<a href="12-Business/12-Business.html#lua-social-delivery">社交转发与邮件</a>、<a href="12-Business/12-Business.html#lua-feature-routes">装备、商店和玩法</a>。图中实际连接来自对应源码；条件及未证资源映射已标明。未运行 Unity、xLua 或 Addressables。</p>
 </main></body></html>

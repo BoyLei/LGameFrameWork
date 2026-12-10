@@ -3,7 +3,8 @@ flowchart LR
  B -.->|Lua 尝试登记，签名待验证| C["FriendModule.OnClient2ThirdRet"]
  C --> D["FriendModule 业务状态"]
  D -->|添加好友后 OnSyncCurrentSelect| E["ChatModule"]
- D -->|邀请操作 OnInviteToGuild| F["GuildModule"]
- G["NetworkManager · 普通命令分发"] -->|MailGetRewardRetID| H["MailModule"]
+ U["好友列表独立 UI 操作"] -->|OnInviteToGuild| F["GuildModule"]
+ G["NetworkManager · 普通命令分发"] -->|MailGetRewardRetID| J["MailModule · 更新状态和红点"]
+ G -->|GetMailAttachedContentNtfID| H["MailModule · 组装附件奖励"]
  H -->|OnOpenRewardsPop| I["RewardsPopModule"]
  H -->|保存原闭包；Release 按原回调注销| G

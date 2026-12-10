@@ -6,8 +6,8 @@ flowchart LR
  E -->|OnOpenEventPopWindow| F
  F -->|重算开放时间| G["openedEvent"]
  G --> D
- D -->|按活动和时间条件| H["C# GlobalEvent.OnSetEventTime"]
+ D -->|时间窗内且同类活动尚未标记| H["C# GlobalEvent.OnSetEventTime"]
  H -->|监听 / 移除| E
  F -->|OnOpenWildBossWindow| I["Lua WildBossModule"]
  F -->|延时满足后 OnAddRunHorse| J["Lua RunHorseModule"]
- F -->|条件：有效 idx| K["打开 EventPopWindow 地址"]
+ F -->|按 idx 直接索引开放列表| K["打开 EventPopWindow 地址"]

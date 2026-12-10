@@ -1,5 +1,7 @@
 flowchart LR
- A["LuaManager · Global.lua"] --> B["Lua Global.lua.txt"]
+ S["AppMain 发起 OnPostInit<br/>async void，不等待"] --> A{"缓存有 Global.lua?"}
+ A -->|有：DoString| B["Lua Global.lua.txt"]
+ A -->|无：跳过 Main| Z["ReleaseAllLuaConfig → LuaTimer.Init"]
  B -->|require| C["oop.class / CS 别名"]
  B -->|require| D["BaseLuaModule / UIPanel"]
  B -->|require| E["StructAccessor"]
@@ -8,6 +10,7 @@ flowchart LR
  B -->|实例化| H["LuaModuleDispatcher"]
  E -->|require| I["TaskInfo / AwardInfo"]
  E -->|require| J["ItemPreview / PartnerInfo"]
- B -->|Main| K["ConfigDataAccessor.Init"]
+ B -->|顶层执行后等 2 帧，再调 Main| K["ConfigDataAccessor.Init"]
+ K --> Z
  F -->|静态 require| L["配置表，如 Item / Mail"]
  K --> F

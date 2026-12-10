@@ -1,12 +1,16 @@
-flowchart LR
- A["OpenWindowAsync：传入 UI 名"] --> B["小写 name / LoadAsyncUIState"]
- B --> C["LoadAsync：找 parent / UIRoot"]
- C -->|未找到| D["UIRes.UIResRoot + name"]
- D --> E["资源加载后 Instantiate"]
- E --> F["GetComponent&lt;UIWindow&gt;"]
- C -->|找到| G["m_listLoadedPanel[name]"]
+flowchart TD
+ A["OpenWindowAsync：UI 名转小写"] --> B{"cb 为空且状态在加载 / 完成？"}
+ B -->|是| R["直接返回，不再开窗"]
+ B -->|否| C["OpenAsync 传 parent=null<br/>LoadAsync 查 UIWindow 分类根"]
+ C -->|找到| G["登记或补齐 m_listLoadedPanel"]
+ C -->|未找到| W{"存在同名加载状态？"}
+ W -->|InLoaded| P["追加回调，不重复加载"]
+ W -->|其他已有状态| R
+ W -->|无| D["UIResRoot + name → 异步加载并实例化"]
+ D --> F["GetComponent&lt;UIWindow&gt;"]
  F -->|有组件| G
- E -.->|若实例带此宿主| H["LuaUIWindow.Awake"]
+ G -->|成功返回组件| O["OpenAsync：AddUIQueuePanel → ui.Open(arg)"]
+ D -.->|若实例带 Lua 宿主| H["LuaUIWindow.Awake"]
  H --> I["LuaFilePath → TextAsset"]
  I --> J["DoString → ScriptTable"]
- K["UIEditor 模板 → .lua.txt"] -.->|生成源文件，不是运行时映射| J
+ K["UIEditor 模板 → .lua.txt"] -.->|只生成代码，不登记运行地址| J

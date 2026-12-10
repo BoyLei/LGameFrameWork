@@ -1,17 +1,19 @@
-flowchart LR
- A["C# CreateModule / Lua fallback"] --> B["LuaManager.GetLuaModule"]
- B --> C["私有环境 __index = Global"]
- C --> D["DoString 返回表"]
- D --> E["BindLuaCall · 缓存委托"]
- E --> F["注入 self / Event / LuaEventTable"]
- F --> G["OnModuleCreate"]
- G -->|各模块显式 Register| H["LuaModuleDispatcher.Modules"]
- I["Lua 调用方"] -->|SendMessage| J{"Modules 有目标?"}
- J -->|有| K["Lua OnModuleMessage"]
- J -->|无| M["C# ModuleManager.SendMessage"]
- M -->|Lua 包装存在才转发| K
- I -->|Event| N{"Modules 有目标?"}
- N -->|有| O["调用目标注入的 Event"]
- N -->|无| P["LuaCallModuleManager.Event"]
- O --> Q["C# ModuleEvent"]
- P --> Q
+flowchart TD
+ A["C# CreateModule 的 Lua 分支"] --> B["LuaManager.GetLuaModule"]
+ B --> C["环境表：__index=Global"]
+ C --> D["DoString 首个返回表"]
+ D --> E["BindLuaCall：绑定委托并注入 self / Event / LuaEventTable"]
+ E --> G["OnModuleCreate"]
+ G -.->|由业务显式 Register| H["LuaModuleDispatcher.Modules"]
+ I["Lua SendMessage / Event"] --> S{"GetModuleDefState 为 None？"}
+ S -->|是| X["不分发"]
+ S -->|否| V{"Lua dispatcher 中已登记？"}
+ H -.-> V
+ V -->|是 / SendMessage| J["ToTable 只看第一个值 → Lua OnModuleMessage"]
+ V -->|否 / SendMessage| M["C# ModuleManager.SendMessage<br/>原 varargs"]
+ M -->|有模块| P["HandleMessage：同名方法优先，否则 OnModuleMessage"]
+ M -->|无模块| Q["缓存消息，创建后回放"]
+ V -->|是 / Event| N["调用目标注入的 Event"]
+ V -->|否 / Event| O["LuaCallModuleManager.Event"]
+ N --> T["返回 ModuleEvent，不触发"]
+ O -->|已有模块取事件 / 未建则建预监听| T

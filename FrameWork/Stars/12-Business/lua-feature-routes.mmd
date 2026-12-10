@@ -1,9 +1,11 @@
 flowchart LR
- A["PartnerModule"] -->|OnOpenEquip| B["EquipModule"]
+ A["BagWindow 装备入口 → BagModule.OpenEquip"] -->|OnOpenEquip| B["EquipModule"]
+ K["PartnerWindow 装备页签"] -->|OpenEquipWidget| L["BattleTeamModule"]
  B -->|OnOpenBagTag| C["BagModule"]
  B -->|OnOpenTips| D["ItemTipsModule"]
  E["ShopModule"] -->|OnOpenItemBuy| F["ItemBuyModule"]
  F -->|OpenWindowAsync| G["Item/ItemBuyWindow 地址"]
+ F -->|BuyItem 组装 ShopBuyReq| Q["gameSocket.SendRPCMsg → Lobby"]
  H["NetworkManager"] -->|ShopBuyRetID| E
- I["EctypeEntranceModule"] -->|OnCustomLevelEctype| J["EctypeSettleModule"]
+ I["EctypeEntranceModule"] -->|OnCustomLevelEctype| J["EctypeSettleModule：关闭旧结算"]
  K["PvpModule"] -->|OnAnalogReceptionChatMsg| L["ChatModule"]

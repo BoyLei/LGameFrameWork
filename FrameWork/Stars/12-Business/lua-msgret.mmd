@@ -1,0 +1,7 @@
+flowchart LR
+ A["StarWorldModule"] -->|登记 MsgRetID| B["NetworkManager 外层消息"]
+ B -->|MsgRetID| C["MsgRetManager.OnMsgRet"]
+ C --> D["msgRet.RetMsgID 查回调表"]
+ E["Lua ArenaModule"] -->|回调优先：ArenaChallengeTargetReqID| D
+ D -->|命中键后调用| F["Lua OnArenaChallengeTargetRet"]
+ A -->|释放时撤销外层订阅| B

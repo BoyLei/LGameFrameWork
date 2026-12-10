@@ -2,12 +2,14 @@ flowchart LR
  A["ProtoMap：7030 → GVEEndNtf"] --> B["NetworkManager · 按 key 分发"]
  R["EventModule.OnModuleCreate"] -->|OnMessageEnum / nil target| B
  B -->|xLua 委托闭包| C["OnGVEEndNtfRet"]
- C -->|仅 maps 含当前 mapId| D["OpenWindowAsync：EventSuccessWindow 地址"]
+ C -->|仅 map 匹配才发出开窗请求| D["OpenWindowAsync：EventSuccessWindow 地址"]
  R -->|也登记秒回调| H["MonoHelper"]
  R -->|模块注册| F["LuaModuleDispatcher"]
  X["OnModuleRelease"] -->|只 UnRegister| F
  Y["EventModule.OnOpenEventMsg"] -->|异步成功时首绑 ScriptTable| G["EventWindow 行为契约"]
- G -->|require| I["DailyActRoot / ObjectPool"]
- G -->|BindModule，OpenEvent| Y
+ G -->|字面 require| I["DailyActRoot / ObjectPool"]
+ I -.->|池的 className → 动态 require| W["Event/EventItem"]
+ Y -->|调用 BindModule / InitItems / OpenEvent| G
+ G -->|OpenEvent 调用| T["EventModule.OnCalEventOpenTime"]
  D -.->|资产挂载未证| J["EventSuccessWindow.lua.txt"]
- J -->|require 拼写 Uiwindow| K["EventSuccessItem · 仓库为 UIWindow"]
+ J -->|require Uiwindow；缓存地址转小写| K["EventSuccessItem · catalog 未证"]
