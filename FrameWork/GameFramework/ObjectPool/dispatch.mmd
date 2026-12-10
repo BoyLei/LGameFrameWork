@@ -1,0 +1,36 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 24
+    rankSpacing: 28
+    wrappingWidth: 300
+    padding: 8
+---
+flowchart TD
+    Make["IObjectPoolManager.CreateSingleSpawnObjectPool / CreateMultiSpawnObjectPool"] --> Pool["InternalCreateObjectPool：按类型、名称建池；单取 false，多取 true"]
+    Register["IObjectPool.Register → ObjectPool.Register"] --> Wrap["Object&lt;T&gt;.Create：Acquire 内部条目；spawned 时设置计数 1 并 OnSpawn"]
+    Wrap --> Names["m_Objects.Add(Name, entry)"]
+    Names --> Targets{"m_ObjectMap.Add(Target, entry) 成功？"}
+    Targets -->|"Target 重复"| Partial["抛异常；先写的名字索引不回滚"]
+    Targets -->|"成功且超容量"| Demand
+    Spawn["IObjectPool.Spawn → ObjectPool.Spawn"] --> Acquire["从名字索引取第一个合格条目；未命中返回 null"]
+    Acquire --> UpdateSpawn["Object&lt;T&gt;.Spawn：计数 +1 → 时间 → T.OnSpawn"]
+    Unspawn["IObjectPool.Unspawn → ObjectPool.Unspawn"] --> Find["按 Target 索引找条目；未命中抛错"]
+    Find --> UpdateUnspawn["Object&lt;T&gt;.Unspawn：T.OnUnspawn → 时间 → 计数 −1；负数抛错"]
+    UpdateUnspawn -->|"已无借用且超容量"| Demand
+    Tick["ObjectPoolManager.Update → ObjectPool.Update"] -->|"达到自动释放间隔"| Demand["Release：目标数 Count − Capacity"]
+    Demand --> Filter["Release(count, filter)：GetCanReleaseObjects → 默认或定制筛选"]
+    Filter --> Recheck["ReleaseObject：逐条复核在用、锁定、自定义标记"]
+    Recheck -->|"通过"| Normal["从两套索引删除该条目 → Object&lt;T&gt;.Release(false)"]
+    Shutdown["ObjectPool.Shutdown：枚举 Target 索引，不筛选"] --> Force["Object&lt;T&gt;.Release(true)"]
+    Normal --> UserRelease["T.Release：实际 Target 清理由业务实现"]
+    Force --> UserRelease
+    UserRelease --> ReturnT["ReferencePool.Release(T)：业务包装"]
+    ReturnT --> ReturnEntry["ReferencePool.Release(Object&lt;T&gt;)：内部计数条目，由池负责"]
+    Force -. "全部条目处理后" .-> Clear["清空名字、Target 索引与筛选缓存"]
+
+Destroy["DestroyObjectPool(pool)：从实参取类型及名字"] --> Current{"当前注册表里同键池存在？"}
+    Current -->|是| Shutdown
+    Current -->|否| NoPool["返回 false"]
+    Clear --> RemoveManager["该销毁入口成功返回后，从管理器注册表移除该键"]
+    Destroy -. "不比较实参与注册对象身份" .-> Current

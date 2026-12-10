@@ -1,0 +1,20 @@
+digraph G {
+graph [bgcolor="#f8fafc",rankdir=TB,pad=".25",nodesep=".35",ranksep=".45",fontname="Noto Sans CJK SC",labelloc=t,label="Setting · 方法分派与关键分支"];
+node [shape=box,style="rounded,filled",color="#a7c7c8",fillcolor="white",fontname="Noto Sans CJK SC",fontsize=11];
+edge [color="#526e85",fontcolor="#35566d",fontname="Noto Sans CJK SC",fontsize=9];
+n0 [label="业务 ISettingManager.GetObject(Type,key,defaultObj)\n→ SettingManager.GetObject(Type,key,defaultObj)",fillcolor="#d9f3ee"];
+n1 [label="SettingManager：验 helper / Type / key",fillcolor="#d9f3ee"];
+n2 [label="ISettingHelper.GetObject(Type,key,defaultObj)\n→ 注入的具体实现（本模块无实现）"];
+n3 [label="参数异常 → GameFrameworkException\n不调用 helper"];
+n4 [label="ISettingManager.SetFloat(key,value)\n→ SettingManager.SetFloat(key,value)"];
+n5 [label="ISettingHelper.SetFloat(key,value)\n只委托；未再调用 Save"];
+n6 [label="ISettingManager.Load / Save\n→ SettingManager.Load / Save"];
+n7 [label="ISettingHelper.Load / Save\nbool 原样返回"];
+n8 [label="GameFrameworkModule.Shutdown()\n→ SettingManager.Shutdown()"];
+n0 -> n1 [label="接口分派"];
+n1 -> n2 [label="校验成功"];
+n1 -> n3 [label="未注入、Type 为空或键非法"];
+n4 -> n5 [label="校验 helper 和 key 后委托"];
+n6 -> n7 [label="注入成功"];
+n8 -> n6 [label="Save；不处理 bool"];
+}

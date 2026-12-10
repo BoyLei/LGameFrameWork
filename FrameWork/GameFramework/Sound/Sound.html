@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sound · 声音</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#172b42;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}header{background:#10394b;color:#fff;padding:2.7rem max(1.2rem,calc((100vw - 1100px)/2));}header h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.18;margin:.4rem 0}header small{color:#9fddd2}header p{margin:.6rem 0 0;color:#e6f1f5}header a{color:#b6f5e9} main{max-width:1140px;margin:auto;padding:1rem 1.25rem 3.5rem}a{color:#126970;text-underline-offset:.18em}h2{margin-top:1.6rem}figure{margin:1rem 0 1.6rem;background:#fff;border:1px solid #d1e0e9;border-radius:12px;overflow:hidden}figure figcaption{padding:.55rem .85rem;border-bottom:1px solid #d1e0e9;background:#eaf3f5}figure a img{display:block;width:100%;max-height:570px;object-fit:contain;}img{max-width:100%;height:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.card{border:1px solid #d1e0e9;border-radius:10px;padding:.65rem .9rem;background:#fff}.card h3{margin:.1rem 0}.card p{margin:.2rem 0 .45rem;color:#486177}.links{display:flex;gap:.65rem;flex-wrap:wrap}.muted{color:#50667c}nav{display:flex;gap:1rem;flex-wrap:wrap}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d1e0e9;padding:.45rem .55rem;text-align:left;vertical-align:top}pre{padding:1rem;background:#eaf1f5;overflow:auto}code{font-family:Menlo,Consolas,monospace;overflow-wrap:anywhere}details{background:white;border:1px solid #d1e0e9;padding:.55rem .8rem;border-radius:8px}summary{cursor:pointer;font-weight:600} .scroll{overflow:auto}</style></head><body><header><small>GAMEFRAMEWORK / d0c010b / V3</small><h1>Sound · 声音</h1><nav><a href="../index.html">返回框架</a><a href="Sound.pdf">同名 PDF</a><a href="https://github.com/BoyLei/GameFramework/tree/d0c010b05167c58e92350449d04864a91ca13fd2">固定源码提交</a></nav><p>维护音效组、播放代理和资源生命周期。PDF 每图一页；HTML 另含源码核对说明。</p></header><main><h2>图册目录</h2><section id="ultra-verified"><h3 id="停止加载不等于终止原请求">停止加载不等于终止原请求</h3>
+<p>StopSound 标记正在加载的序号。依赖失败若先到，会消耗该标记并归还标为
+Referenced
+的播放参数；原父任务若仍成功，旧请求可能重新选中代理并播放，不能假定池里的旧播放参数仍未变化。只有成功时仍命中取消标记才直接释放而不播放。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L622-L638">停止加载</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L644-L680">成功处理</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L692-L716">失败处理</a></p>
+</section><ol><li><a href="#architecture">模块架构</a></li><li><a href="#classes">核心类图</a></li><li><a href="#classes-events">事件参数继承图</a></li><li><a href="#dispatch">方法与接口调用</a> （修订）</li><li><a href="#dispatch-lifecycle">方法时序补充 · lifecycle</a> （修订）</li></ol><figure id="architecture"><figcaption><b>模块架构</b>　<a href="architecture.svg">打开原图／缩放</a>　<a href="architecture.dot">可编辑 DOT</a></figcaption><a href="architecture.svg"><img loading="lazy" src="architecture.svg" alt="模块架构"></a></figure><figure id="classes"><figcaption><b>核心类图</b>　<a href="classes.svg">打开原图／缩放</a>　<a href="classes.dot">可编辑 DOT</a></figcaption><a href="classes.svg"><img loading="lazy" src="classes.svg" alt="核心类图"></a></figure><figure id="classes-events"><figcaption><b>事件参数继承图</b>　<a href="classes-events.svg">打开原图／缩放</a>　<a href="classes-events.dot">可编辑 DOT</a></figcaption><a href="classes-events.svg"><img loading="lazy" src="classes-events.svg" alt="事件参数继承图"></a></figure><figure id="dispatch"><figcaption><b>方法与接口调用</b>　<a href="dispatch.svg">打开原图／缩放</a>　<a href="dispatch.mmd">可编辑 Mermaid</a></figcaption><a href="dispatch.svg"><img loading="lazy" src="dispatch.svg" alt="方法与接口调用"></a></figure><figure id="dispatch-lifecycle"><figcaption><b>方法时序补充 · lifecycle</b>　<a href="dispatch-lifecycle.svg">打开原图／缩放</a>　<a href="dispatch-lifecycle.mmd">可编辑 Mermaid</a></figcaption><a href="dispatch-lifecycle.svg"><img loading="lazy" src="dispatch-lifecycle.svg" alt="方法时序补充 · lifecycle"></a></figure><section id="independent-review"><h2>三轮复核补注</h2><p>加载中的单项 StopSound 加标记并从 beingLoaded 移除；StopAllLoadingSounds 只批量标记，不摘集合。如一个回调命中标记直接返回，仍可能在 IsLoadingSound 看见该序号。此处只描述该分支，不表示实际仍在读资源。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L509-L558">单项和批量</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L622-L635">成功早退</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L692-L703">失败早退</a></p>
+</section><h2>方法调度与源码证据</h2><h1 id="具体方法分派">具体方法分派</h1>
+<p><a href="dispatch.svg">主请求分派</a> · <a href="dispatch-lifecycle.svg">生命周期分派</a></p>
+<p>箭头表示逻辑调用或注册回调的最终目标，不表示线程切换。完成事件的事件参数通常在同步通知后归还
+ReferencePool。宿主接口是边界，不能从本仓库推断具体 Unity
+适配器的方法体。</p>
+<ul>
+<li><p><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L437-L531">Sound/SoundManager.cs
+L437–531</a></p></li>
+<li><p><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L614-L752">Sound/SoundManager.cs
+L614–752</a></p></li>
+<li><p><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.SoundGroup.cs#L154-L290">Sound/SoundManager.SoundGroup.cs
+L154–290</a></p></li>
+<li><p><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.SoundAgent.cs#L300-L419">Sound/SoundManager.SoundAgent.cs
+L300–419</a></p></li>
+</ul>
+<p><a href="classes-events.svg">事件参数逐类继承图</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkEventArgs.cs#L11-L23">Base/GameFrameworkEventArgs.cs
+L11–23</a></p>
+<details><summary>补充说明与文件索引</summary><h1 id="sound模块源码导读">Sound｜模块源码导读</h1>
+<p>一次 PlaySound
+是一个独立序号；资源加载成功不等于播放成功。实际播放前，目标 SoundGroup
+还须选中可用的 SoundAgent。</p>
+<h2 id="架构图一次操作如何完成">架构图：一次操作如何完成</h2>
+<p><a href="architecture.dot">可编辑
+DOT</a>。箭头表示调用或回调，不代表线程切换。</p>
+<h2 id="类图谁保存谁谁调用谁">类图：谁保存谁、谁调用谁</h2>
+<p><a href="classes.dot">可编辑
+DOT</a>。空心三角为继承／实现；实心菱形所在的一端维护容器或字段，不表示对底层资产独占。节点中的类型名省略命名空间；私有嵌套类型按下方文件辨认。</p>
+<h2 id="源码里容易读错的边界">源码里容易读错的边界</h2>
+<ol type="1">
+<li>传给 Resource.LoadAsset 的 priority
+是加载优先级；PlaySoundParams.Priority
+才决定能否抢占代理。遍历时遇空闲即选；低于新声音优先级的代理按较低优先级比较；允许同级替换时，同级分支按
+SetSoundAssetTime 与当前候选比较。不是全组统一按时间排序。</li>
+<li>StopSound
+在加载中仅记序号；已播放则由组查代理停止。SoundAgent.SetSoundAsset 会先
+Reset 释放旧资源；随后记录新资源并交给 ISoundAgentHelper。Mute 和 Volume
+由组与代理本地值共同决定。</li>
+<li>失败区分
+SoundGroupNotExist、SoundGroupHasNoAgent、LoadAssetFailure、IgnoredDueToLowPriority、SetSoundAssetFailure。组选择或设置失败后管理器释放已加载的
+soundAsset；SetSoundAsset 在 helper
+返回前已保存字段，因此不要从图推断本版本所有失败路径都保证恰好释放一次。</li>
+<li>Referenced 为真的 PlaySoundParams 才走相应的
+ReferencePool.Release；不要在事件外长期持有临时参数。LoadAssetFailureCallback
+中未显式归还 PlaySoundInfo。此模块不实现 Unity AudioSource
+或音频解码。</li>
+</ol>
+<h2 id="关键实现入口">关键实现入口</h2>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L437-L491">SoundManager.cs
+· L437–491</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L509-L531">SoundManager.cs
+· L509–531</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L614-L721">SoundManager.cs
+· L614–721</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.SoundGroup.cs#L1-L303">SoundManager.SoundGroup.cs
+· L1–303</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.SoundAgent.cs#L375-L419">SoundManager.SoundAgent.cs
+· L375–419</a></li>
+</ul>
+<h2 id="源文件与类型清单">源文件与类型清单</h2>
+<p><strong>管理器、契约、嵌套实现与参数</strong></p>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/Constant.cs#L13-L28">Constant.cs
+· L13–28</a>：声音相关常量。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/ISoundAgent.cs#L13-L210">ISoundAgent.cs
+· L13–210</a>：声音代理接口。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/ISoundAgentHelper.cs#L15-L164">ISoundAgentHelper.cs
+· L15–164</a>：声音代理辅助器接口。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/ISoundGroup.cs#L13-L77">ISoundGroup.cs
+· L13–77</a>：声音组接口。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/ISoundGroupHelper.cs#L13-L16">ISoundGroupHelper.cs
+· L13–16</a>：声音组辅助器接口。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/ISoundHelper.cs#L13-L21">ISoundHelper.cs
+· L13–21</a>：声音辅助器接口。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/ISoundManager.cs#L17-L263">ISoundManager.cs
+· L17–263</a>：声音管理器接口。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/PlaySoundErrorCode.cs#L13-L45">PlaySoundErrorCode.cs
+· L13–45</a>：播放声音错误码。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/PlaySoundParams.cs#L13-L249">PlaySoundParams.cs
+· L13–249</a>：播放声音参数。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.PlaySoundInfo.cs#L12-L78">SoundManager.PlaySoundInfo.cs
+· L12–78</a>：</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.SoundAgent.cs#L17-L421">SoundManager.SoundAgent.cs
+· L17–421</a>：声音代理。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.SoundGroup.cs#L17-L303">SoundManager.SoundGroup.cs
+· L17–303</a>：声音组。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L17-L754">SoundManager.cs
+· L17–754</a>：声音管理器。</li>
+</ul>
+<p><strong>事件参数</strong>（图中按通知族归组；不是独立服务）</p>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/PlaySoundDependencyAssetEventArgs.cs#L13-L143">PlaySoundDependencyAssetEventArgs.cs
+· L13–143</a>：播放声音时加载依赖资源事件。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/PlaySoundFailureEventArgs.cs#L13-L130">PlaySoundFailureEventArgs.cs
+· L13–130</a>：播放声音失败事件。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/PlaySoundSuccessEventArgs.cs#L13-L104">PlaySoundSuccessEventArgs.cs
+· L13–104</a>：播放声音成功事件。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/PlaySoundUpdateEventArgs.cs#L13-L117">PlaySoundUpdateEventArgs.cs
+· L13–117</a>：播放声音更新事件。</li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/ResetSoundAgentEventArgs.cs#L13-L39">ResetSoundAgentEventArgs.cs
+· L13–39</a>：重置声音代理事件。</li>
+</ul>
+<h2 id="相邻模块">相邻模块</h2>
+<p><a href="../overview/Infrastructure.md">基础设施</a> · <a href="../Resource/Resource.html">Resource</a></p>
+<p>分析对象仅为上述固定提交的 GameFramework C# 核心；不包含
+UnityGameFramework 适配实现。</p>
+</details><section id="revision-v3"><h2>本版修图依据</h2><h1 id="声音设置失败后的资源归属">声音：设置失败后的资源归属</h1>
+<ul>
+<li>分开画无候选和 Helper 拒绝两条路径。无候选时未交给代理；Helper 返回
+false 时，代理已经保存了该资产，管理器仍会立即调用
+ReleaseSoundAsset。以后若该代理 Reset 且字段仍持有此资产，还可能再次调用
+ReleaseSoundAsset；具体释放效果由注入实现决定。</li>
+<li>生命周期图把有／无资产两支汇合到恢复默认值和
+ISoundAgentHelper.Reset。StopSound
+对加载中的请求是逻辑取消，和按序号查已装载代理的路径分开。</li>
+</ul>
+<h2 id="对照源码">对照源码</h2>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L509-L528">SoundManager：加载中停止</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.SoundGroup.cs#L152-L203">SoundGroup：候选选择和拒绝</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.SoundAgent.cs#L372-L417">SoundAgent：保留字段、重置与释放</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs#L635-L664">SoundManager：失败后立即释放</a></li>
+</ul>
+</section></main></body></html>

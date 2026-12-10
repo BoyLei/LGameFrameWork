@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Localization · 本地化</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#172b42;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}header{background:#10394b;color:#fff;padding:2.7rem max(1.2rem,calc((100vw - 1100px)/2));}header h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.18;margin:.4rem 0}header small{color:#9fddd2}header p{margin:.6rem 0 0;color:#e6f1f5}header a{color:#b6f5e9} main{max-width:1140px;margin:auto;padding:1rem 1.25rem 3.5rem}a{color:#126970;text-underline-offset:.18em}h2{margin-top:1.6rem}figure{margin:1rem 0 1.6rem;background:#fff;border:1px solid #d1e0e9;border-radius:12px;overflow:hidden}figure figcaption{padding:.55rem .85rem;border-bottom:1px solid #d1e0e9;background:#eaf3f5}figure a img{display:block;width:100%;max-height:570px;object-fit:contain;}img{max-width:100%;height:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.card{border:1px solid #d1e0e9;border-radius:10px;padding:.65rem .9rem;background:#fff}.card h3{margin:.1rem 0}.card p{margin:.2rem 0 .45rem;color:#486177}.links{display:flex;gap:.65rem;flex-wrap:wrap}.muted{color:#50667c}nav{display:flex;gap:1rem;flex-wrap:wrap}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d1e0e9;padding:.45rem .55rem;text-align:left;vertical-align:top}pre{padding:1rem;background:#eaf1f5;overflow:auto}code{font-family:Menlo,Consolas,monospace;overflow-wrap:anywhere}details{background:white;border:1px solid #d1e0e9;padding:.55rem .8rem;border-radius:8px}summary{cursor:pointer;font-weight:600} .scroll{overflow:auto}</style></head><body><header><small>GAMEFRAMEWORK / d0c010b / V3</small><h1>Localization · 本地化</h1><nav><a href="../index.html">返回框架</a><a href="Localization.pdf">同名 PDF</a><a href="https://github.com/BoyLei/GameFramework/tree/d0c010b05167c58e92350449d04864a91ca13fd2">固定源码提交</a></nav><p>管理语言和本地化字典。PDF 每图一页；HTML 另含源码核对说明。</p></header><main><h2>图册目录</h2><ol><li><a href="#architecture">模块架构</a></li><li><a href="#classes">核心类图</a></li><li><a href="#dispatch">方法与接口调用</a> （修订）</li></ol><figure id="architecture"><figcaption><b>模块架构</b>　<a href="architecture.svg">打开原图／缩放</a>　<a href="architecture.dot">可编辑 DOT</a></figcaption><a href="architecture.svg"><img loading="lazy" src="architecture.svg" alt="模块架构"></a></figure><figure id="classes"><figcaption><b>核心类图</b>　<a href="classes.svg">打开原图／缩放</a>　<a href="classes.dot">可编辑 DOT</a></figcaption><a href="classes.svg"><img loading="lazy" src="classes.svg" alt="核心类图"></a></figure><figure id="dispatch"><figcaption><b>方法与接口调用</b>　<a href="dispatch.svg">打开原图／缩放</a>　<a href="dispatch.mmd">可编辑 Mermaid</a></figcaption><a href="dispatch.svg"><img loading="lazy" src="dispatch.svg" alt="方法与接口调用"></a></figure><section id="independent-review"><h2>三轮复核补注</h2><p>普通 GetString(string) 命中时直接返回 raw；带格式参数的重载才调用 Format 以及处理格式异常。新图不把所有读取都算作格式化。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Localization/LocalizationManager.cs#L330-L363">两个重载</a></p>
+</section><h2>方法调度与源码证据</h2><h2 id="localization方法分派判读">Localization｜方法分派判读</h2>
+<p>读取和直接解析委托给 provider；解析实现自己回调 owner
+写入译文，框架不替换既有键。Language setter 只写字段，既不调用 ReadData
+也不清字典；SystemLanguage getter 单独转发
+<code>ILocalizationHelper.SystemLanguage</code>，未注入时抛错。清词典调用
+RemoveAllRawStrings；Shutdown 无清理操作。</p>
+<p><strong>不经过失败事件的路径。</strong> <code>HasAsset</code>
+返回不支持的状态（含不存在）、文件系统二进制同步读取实际长度与预期不符时，直接抛异常，即使订阅了
+<code>ReadDataFailure</code>
+也不会收到通知。普通资源或磁盘二进制的<strong>加载失败回调</strong>才按订阅情况决定通知或抛异常；在成功回调中
+helper 返回 false 或抛异常也走这一处理方式。直接 <code>ParseData</code>
+不发读取事件。普通资源加载成功回调的 <code>finally</code>
+总会尝试释放资源对象；事件参数只在订阅委托正常返回后归池。</p>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Localization/LocalizationManager.cs#L38-L69">语言字段、helper
+分派</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Localization/LocalizationManager.cs#L158-L169">空
+Shutdown</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Localization/LocalizationManager.cs#L222-L322">读取及解析入口</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Localization/LocalizationManager.cs#L330-L368">查询与格式化</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Localization/LocalizationManager.cs#L1004-L1063">词典写删</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L182-L247">ReadData
+四个资源条件及文件系统同步分支</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L264-L374">ParseData
+文本与二进制边界验证</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L402-L496">资源回调、错误事件与释放</a></li>
+</ul>
+<details><summary>补充说明与文件索引</summary><h1 id="localization当前语言系统语言与词典彼此独立">Localization｜当前语言、系统语言与词典彼此独立</h1>
+<p><a href="architecture.dot">架构图 DOT</a> · <a href="classes.dot">类图 DOT</a></p>
+<h2 id="查询与换语言">查询与换语言</h2>
+<p>Language 初始值为 Language.Unspecified，setter
+拒绝再赋这个值。赋新语言只改字段；SystemLanguage 另向
+ILocalizationHelper
+查询，未注入会抛错。管理器没有“每种语言一个字典”的索引。若要把当前词典切到另一份语言包，调用方须安排替换，否则
+AddRawString 遇到已有 key 会返回
+false，并不会更新译文。切换字段也不会刷新已有界面。</p>
+<p>以 <code>GetString("hp", 25)</code> 为例：先查原文，再用
+Utility.Text.Format 填参数。无原文时返回带 <code>&lt;NoKey&gt;</code>
+的文本；格式化异常返回带 <code>&lt;Error&gt;</code> 的诊断文本；直接
+GetRawString 对不存在的合法键返回 null。空 key 抛错，写入 null
+文本则变为空串。1–16 个参数是同一格式化流程的泛型重载，不是 16
+个服务。Shutdown 不清词典，显式清空用 RemoveAllRawStrings。</p>
+<h3 id="从资源读还是直接解析">从资源读，还是直接解析？</h3>
+<p><code>ReadData(assetName)</code> 调用资源管理器的
+<code>HasAsset</code>：普通资源走 <code>LoadAsset</code>
+回调、磁盘二进制走 <code>LoadBinary</code>
+回调、文件系统二进制则<strong>同步</strong>读入静态缓存并立即交给
+helper。缓存按闭合泛型类型共享，不应把这段工作区作为长期持有的数据。已有文本或
+byte 切片时，<code>ParseData</code> 直接调用解析
+helper，不需要先走资源加载。文件格式和拆分策略属于接入层，不是管理器自带的协议。</p>
+<p>资源读取有成功、失败、进度、依赖四类事件，不表示每个分支都会发出全部事件。标准事件参数在回调后归还引用池，不宜跨回调持有；普通资源成功回调在
+<code>finally</code> 里交给 helper 释放资源对象。</p>
+<p>此闭合类型是 DataProvider<ilocalizationmanager>。负责解析的 helper
+与只提供系统语言的 ILocalizationHelper 是两个不同接口。</ilocalizationmanager></p>
+<h2 id="类型与依赖">类型与依赖</h2>
+<p>空心三角指向基类或接口；实心菱形位于持有端。标注“依赖”的虚线表示调用或注入，不表示所有权。</p>
+<h2 id="对照源码">对照源码</h2>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Localization/LocalizationManager.cs#L17-L70">初始语言、setter
+与系统语言</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Localization/LocalizationManager.cs#L158-L201">生命周期与
+helper 注入</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Localization/LocalizationManager.cs#L330-L369">查词、缺键与格式化错误</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Localization/LocalizationManager.cs#L965-L1063">16
+参数版本与词典写删</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Localization/Language.cs#L13-L33">语言枚举</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L182-L247">共享读取分支与同步二进制缓存</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L402-L496">资源回调、事件回收与
+ReleaseDataAsset</a></li>
+</ul>
+<p>关联模块：<a href="../Config/Config.html">Config</a>、<a href="../Resource/Resource.html">Resource</a>。</p>
+</details></main></body></html>

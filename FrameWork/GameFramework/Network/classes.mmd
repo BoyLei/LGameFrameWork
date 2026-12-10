@@ -1,0 +1,67 @@
+classDiagram
+  direction TB
+  class INetworkManager {
+    <<interface>>
+  }
+  class INetworkChannel {
+    <<interface>>
+  }
+  class IDisposable {
+    <<interface>>
+    Dispose()
+  }
+  class INetworkChannelHelper {
+    <<interface>>
+    Serialize()
+    DeserializePacketHeader()
+    DeserializePacket()
+  }
+  class IPacketHeader {
+    <<interface>>
+    PacketLength
+  }
+  class IPacketHandler {
+    <<interface>>
+    Id
+    Handle()
+  }
+  class NetworkManager {
+    CreateNetworkChannel()
+    DestroyNetworkChannel()
+  }
+  class NetworkChannelBase {
+    Connect()
+    Close()
+    Send()
+    Update()
+    Shutdown()
+    Dispose()
+  }
+  class TcpNetworkChannel {
+    ReceiveAsync()
+    ReceiveCallback()
+  }
+  class TcpWithSyncReceiveNetworkChannel {
+    ProcessReceive()
+    ReceiveSync()
+  }
+  class PacketPool["EventPool~Packet~"]
+  GameFrameworkModule <|-- NetworkManager
+  INetworkManager <|.. NetworkManager
+  INetworkChannel <|.. NetworkChannelBase
+  IDisposable <|.. NetworkChannelBase
+  NetworkChannelBase <|-- TcpNetworkChannel
+  NetworkChannelBase <|-- TcpWithSyncReceiveNetworkChannel
+  BaseEventArgs <|-- Packet
+  NetworkManager "1" *-- "0..*" NetworkChannelBase : 按名称管理；销毁调用 Shutdown
+  NetworkChannelBase *-- SendState : Dispose 处置
+  NetworkChannelBase *-- ReceiveState : Dispose 处置
+  NetworkChannelBase *-- HeartBeatState
+  NetworkChannelBase *-- PacketPool : Shutdown 关停
+  NetworkChannelBase --> INetworkChannelHelper : 协议与生命周期
+  NetworkChannelBase --> IPacketHandler : 订阅 Handle
+  TcpNetworkChannel ..> ConnectState : 异步连接上下文
+  TcpWithSyncReceiveNetworkChannel ..> ConnectState : 异步连接上下文
+  INetworkChannelHelper ..> IPacketHeader : 解析包头
+  INetworkChannelHelper ..> Packet : 编解码
+  PacketPool --> Packet : 排队和派发

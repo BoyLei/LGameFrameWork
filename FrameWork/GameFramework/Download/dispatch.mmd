@@ -1,0 +1,40 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 24
+    rankSpacing: 28
+    wrappingWidth: 300
+    padding: 8
+---
+flowchart TD
+    Submit["DownloadManager.AddDownload → 创建 DownloadTask"] --> Queue["TaskPool.AddTask：优先级从高到低，同级先入先出"]
+    Queue -. "等待轮询" .-> Dispatch["ProcessWaitingTasks：空闲 Agent 加入工作链后调用 Start"]
+    Dispatch --> Open["先设置 Doing，再打开或新建 .download；已存在则定位到末尾"]
+    Open --> NotifyStart["随后通过 AgentStart → Manager 通知开始"]
+    NotifyStart --> Helper["调用 Helper.Download；偏移大于 0 时使用带偏移重载"]
+    Helper -->|"Start 正常返回 CanResume"| Keep["摘除等待节点；Agent 留在工作链"]
+    Helper -. "Helper 事件" .-> Events{"下载通知"}
+    Events -->|"UpdateBytes"| Write["写入 .download，达到阈值才 Flush；重置等待时间"]
+    Events -->|"UpdateLength"| Progress["重置等待时间；Manager 先更新 DownloadCounter，再按订阅通知进度"]
+    Events -->|"Complete"| Check{"已写字节等于 CurrentLength？"}
+    Check -->|"否"| Throw["Complete 抛出内部下载异常；该方法不转调 Failure"]
+    Check -->|"是"| Complete["Helper.Reset → 关流 → 删除旧目标（若存在）→ Move → Success → Done=true"]
+    Events -->|"Error"| Failure["Helper.Reset → 关流；按 DeleteDownloading 决定是否删除 .download → Failure → Done=true"]
+    Keep -. "轮询未完成任务" .-> Timeout["Agent.Update：两类进度均重置计时；无进度达到 Timeout 进入 Error，保留临时文件"]
+    Timeout --> Failure
+    Write -->|"写入或 Flush 抛错"| Failure
+    Open -->|"Start 内部捕获异常"| StartError["走 Error；临时文件不删除；若处理正常返回，Start 返回 UnknownError"]
+    NotifyStart -->|"Start 内部捕获异常"| StartError
+    Helper -->|"Start 内部捕获异常"| StartError
+    StartError --> Immediate["ProcessWaitingTasks 当次 Reset、归还 Agent、摘除等待和工作节点、回收任务"]
+    Complete -. "非 Start 失败；后续运行队列扫描" .-> Poll["ProcessRunningTasks 发现 Done：Reset、归还 Agent、摘工作节点、回收任务"]
+    Failure -. "正常进入终态后，后续运行队列扫描" .-> Poll
+    Complete -. "同步完成通知也可能重入 Remove：工作代理可被 Reset" .-> Remove
+    Failure -. "同步失败通知同理；返回后访问 m_Task 不保证安全" .-> Remove
+    Remove["DownloadManager.RemoveDownload → TaskPool.RemoveTask"] --> Location{"按 serialId 查状态"}
+    NotifyStart -. "同步订阅者可重入" .-> Remove
+    Location -->|"先查等待表，命中即返回"| RemoveWaiting["立即摘除等待节点并回收任务"]
+    Location -->|"等待未命中，再查工作代理"| RemoveRunning["立即 Reset、归还 Agent、摘工作节点、回收任务"]
+    RemoveWaiting -. "若是 Start 内重入" .-> Reentry["当前节点已被移除，Start 尚未返回；外层仍会按 Start 状态处理旧节点"]
+    Location -->|"未找到"| NotFound["返回 false"]
+    RemoveRunning --> Retain["不合成 Failure；Reset 关流但不删除临时文件"]

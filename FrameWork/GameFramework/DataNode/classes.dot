@@ -1,0 +1,25 @@
+digraph G {
+graph [bgcolor="#f8fafc",fontname="Noto Sans CJK SC",rankdir=TB,pad=".25",nodesep=".35",ranksep=".48",labelloc=t,label="DataNode · 类型与关系"];
+node [shape=box,style="rounded,filled",color="#a7c7c8",fillcolor="white",fontname="Noto Sans CJK SC",fontsize=11,margin=".16,.10"];
+edge [color="#526e85",fontcolor="#35566d",fontname="Noto Sans CJK SC",fontsize=9,arrowsize=.7];
+n0 [label="DataNodeManager\nm_Root / GetNode / GetOrAddNode",fillcolor="#d9f3ee"];
+n1 [label="DataNodeManager.DataNode\nm_Name / m_Parent / m_Childs / m_Data",fillcolor="#d9f3ee"];
+n2 [label="IDataNodeManager"];
+n3 [label="GameFrameworkModule\nUpdate / Shutdown"];
+n4 [label="IDataNode\nParent / FullName / GetData / Clear"];
+n5 [label="IReference\nClear"];
+n6 [label="Variable（抽象）\n节点数据（可空）"];
+n7 [label="ReferencePool\nAcquire / Release"];
+n0 -> n2 [label="实现",style=dashed,arrowhead=empty];
+n0 -> n3 [label="继承",arrowhead=empty];
+n0 -> n1 [label="组合：根",dir=both,arrowtail=diamond,arrowhead=none];
+n1 -> n4 [label="实现",style=dashed,arrowhead=empty];
+n1 -> n5 [label="实现",style=dashed,arrowhead=empty];
+n1 -> n1 [label="组合：0..* 子节点；反向 Parent",dir=both,arrowtail=diamond,arrowhead=none];
+n1 -> n6 [label="组合：0..1",dir=both,arrowtail=diamond,arrowhead=none];
+n1 -> n7 [label="依赖：创建与回收",style=dashed];
+n0 -> n7 [label="依赖：关闭时释放根",style=dashed];
+n6 -> n5 [style=dashed,arrowhead=empty,label="实现"];
+n8 [label="Variable<T>（抽象）"];
+n8 -> n6 [arrowhead=empty,label="继承"];
+}

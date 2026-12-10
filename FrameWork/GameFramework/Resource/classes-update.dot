@@ -1,0 +1,31 @@
+digraph atlas {
+graph [bgcolor="#f8fafc", fontname="Noto Sans CJK SC", fontcolor="#18394a", fontsize=19, label="可更新类图｜阶段对象、内部状态与清单",labelloc=t,rankdir=TB];
+node [shape=box,style="rounded,filled",color="#74a4a7",fillcolor="white",fontcolor="#163747",fontname="Noto Sans CJK SC",fontsize=12,margin="0.17,0.11"];
+edge [color="#526e85", fontcolor="#415b70",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=0.7];
+a [label="ResourceManager"];
+b [label="ResourceChecker\nm_CheckInfos / CheckResources(string, bool)"];
+c [label="CheckInfo\nRefreshStatus(string, bool)"];
+d [label="LocalVersionInfo"];
+e [label="RemoteVersionInfo"];
+f [label="CheckStatus"];
+g [label="ResourceVerifier\nUpdate(float, float) / VerifyResources(int)"];
+h [label="VerifyInfo"];
+i [label="ResourceUpdater\nApplyResources(string) / UpdateResources(ResourceGroup) / UpdateResource(ResourceName)"];
+j [label="ApplyInfo"];
+k [label="UpdateInfo"];
+l [label="VersionListProcessor\nCheckVersionList(int) / UpdateVersionList(int, int, int, int)"];
+m [label="IDownloadManager"];
+a -> b [label="持有"];
+b -> c [label="拥有每个资源的记录"];
+c -> d [label="拥有两个本地状态"];
+c -> e [label="拥有目标状态"];
+c -> f [label="判定结果"];
+a -> g [label="可选拥有"];
+g -> h [label="校验项"];
+a -> i [label="持有"];
+i -> j [label="离线包队列"];
+i -> k [label="下载候选与等待集合"];
+a -> l [label="持有"];
+l -> m [label="注入"];
+i -> m [label="注入"];
+}

@@ -1,0 +1,20 @@
+digraph G {
+graph [rankdir=TB,bgcolor="#f8fafc",pad=.25,ranksep=.48,labelloc=t,fontname="Noto Sans CJK SC",label="Sound｜classes-events"];
+node [shape=box,style="rounded,filled",fillcolor="#e8f8f6",color="#82b5b0",fontname="Noto Sans CJK SC",fontsize=11];
+edge [color="#526e85",fontname="Noto Sans CJK SC",fontsize=9];
+"base" [label="GameFrameworkEventArgs\nabstract"];
+"ea" [label="System.EventArgs"];
+"ref" [label="IReference\nvoid Clear()"];
+"ResetSoundAgentEventArgs" [label="ResetSoundAgentEventArgs"];
+"PlaySoundUpdateEventArgs" [label="PlaySoundUpdateEventArgs"];
+"PlaySoundSuccessEventArgs" [label="PlaySoundSuccessEventArgs"];
+"PlaySoundFailureEventArgs" [label="PlaySoundFailureEventArgs"];
+"PlaySoundDependencyAssetEventArgs" [label="PlaySoundDependencyAssetEventArgs"];
+"base" -> "ea" [label="继承",arrowhead=empty];
+"base" -> "ref" [label="实现",arrowhead=empty,style=dashed];
+"ResetSoundAgentEventArgs" -> "base" [label="继承",arrowhead=empty];
+"PlaySoundUpdateEventArgs" -> "base" [label="继承",arrowhead=empty];
+"PlaySoundSuccessEventArgs" -> "base" [label="继承",arrowhead=empty];
+"PlaySoundFailureEventArgs" -> "base" [label="继承",arrowhead=empty];
+"PlaySoundDependencyAssetEventArgs" -> "base" [label="继承",arrowhead=empty];
+}

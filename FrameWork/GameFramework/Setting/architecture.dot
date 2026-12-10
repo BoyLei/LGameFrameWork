@@ -1,0 +1,14 @@
+digraph G {
+graph [bgcolor="#f8fafc",fontname="Noto Sans CJK SC",rankdir=TB,pad=".25",nodesep=".35",ranksep=".48",labelloc=t,label="Setting · 运行架构"];
+node [shape=box,style="rounded,filled",color="#a7c7c8",fillcolor="white",fontname="Noto Sans CJK SC",fontsize=11,margin=".16,.10"];
+edge [color="#526e85",fontcolor="#35566d",fontname="Noto Sans CJK SC",fontsize=9,arrowsize=.7];
+n0 [label="业务代码\nISettingManager",fillcolor="#d9f3ee"];
+n1 [label="SettingManager\n检查 helper / 键 / 类型",fillcolor="#d9f3ee"];
+n2 [label="ISettingHelper\n类型化读写与枚举"];
+n3 [label="ISettingHelper.Load / Save\n存储介质、格式取决于实现"];
+n4 [label="GameFramework 模块关闭"];
+n0 -> n1 [label="Get / Set / Remove / Load / Save"];
+n1 -> n2 [label="委托键值操作"];
+n1 -> n3 [label="显式加载或保存"];
+n4 -> n1 [label="Shutdown 调用 Save"];
+}

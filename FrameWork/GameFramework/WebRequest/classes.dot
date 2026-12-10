@@ -1,0 +1,26 @@
+digraph G {
+graph [bgcolor="#f8fafc",rankdir=TB,pad=.22,nodesep=.32,ranksep=.55,fontname="Noto Sans CJK SC"];
+node [shape=box,style="rounded,filled",color="#7897a2",fillcolor="white",fontname="Noto Sans CJK SC",fontsize=11,margin=".15,.09"];
+edge [color="#526e85",fontcolor="#415a70",fontname="Noto Sans CJK SC",fontsize=10];
+m [label="WebRequestManager\nAddWebRequest / RemoveWebRequest",fillcolor="#d8f2ed"];
+i [label="«interface» IWebRequestManager",fillcolor="#ffffff"];
+b [label="GameFrameworkModule\nUpdate / Shutdown",fillcolor="#ffffff"];
+p [label="TaskPool<WebRequestTask>\nAddAgent / AddTask / Update",fillcolor="#d8f2ed"];
+a [label="WebRequestAgent\nStart / Reset / Update",fillcolor="#ffffff"];
+ia [label="ITaskAgent<WebRequestTask>",fillcolor="#ffffff"];
+h [label="«interface» IWebRequestAgentHelper\nRequest / Reset",fillcolor="#d8f2ed"];
+t [label="WebRequestTask\nCreate / Clear",fillcolor="#ffffff"];
+tb [label="TaskBase\nSerialId / Priority / Done",fillcolor="#ffffff"];
+st [label="WebRequestTaskStatus\nTodo / Doing / Done / Error",fillcolor="#d8f2ed"];
+args [label="WebRequestSuccessEventArgs\nGetWebResponseBytes()",fillcolor="#ffffff"];
+m -> i [label="实现",style=dashed,arrowhead=empty];
+m -> b [label="继承",arrowhead=empty];
+m -> p [label="持有 1",dir=both,arrowtail=diamond,arrowhead=none];
+p -> a [label="调度 0..*",arrowhead=vee];
+a -> ia [label="实现",style=dashed,arrowhead=empty];
+a -> h [label="依赖 1",arrowhead=vee];
+a -> t [label="执行 0..1",arrowhead=vee];
+t -> tb [label="继承",arrowhead=empty];
+t -> st [label="状态",arrowhead=vee];
+m -> args [label="成功事件参数",arrowhead=vee];
+}

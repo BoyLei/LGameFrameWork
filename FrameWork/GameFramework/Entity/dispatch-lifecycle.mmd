@@ -1,0 +1,26 @@
+flowchart TD
+  attach["EntityManager.AttachEntity"] --> guard{"子父 ID 不同、两实体存在<br/>且都未进入 WillHide 或之后状态？"}
+  guard -->|不满足| bad["拒绝并抛错"]
+  guard -->|满足| reparent["摘掉子实体旧关系<br/>写入新的 ParentEntity 和 ChildEntities"]
+  reparent --> notifyAttach["父 OnAttached → 子 OnAttachTo"]
+  guard -.-> noCycle["没有遍历祖先检查环<br/>调用方须维持无环"]
+
+  hide["EntityManager.InternalHideEntity"] --> child{"还有子实体？"}
+  child -->|是| recursive["先递归 HideEntity(child.Id)"]
+  recursive -->|正常摘掉子关系后再检查| child
+  noCycle -.->|如果业务挂成环| recursive
+  child -->|否| hidden{"已是 Hidden？"}
+  hidden -->|是| stop["返回"]
+  hidden -->|否| detach["Manager.DetachEntity<br/>先移关系，再父 OnDetached、子 OnDetachFrom"]
+  detach --> onHide["WillHide → IEntity.OnHide → Hidden"]
+  onHide --> remove["Manager 从组、ID 索引移除实体"]
+  remove --> notify{"有 HideEntityComplete 订阅者？"}
+  notify -->|有| event["Manager 同步通知；正常返回后归还参数"]
+  notify -->|无| queue["Manager 将 EntityInfo 加入回收队列"]
+  event --> queue
+  queue -.->|下一次 EntityManager.Update，可在同一帧| update["GameFrameworkEntry.Update → EntityManager.Update"]
+  update -->|先清回收队列| recycle["IEntity.OnRecycle<br/>EntityGroup.UnspawnEntity → 实例池 Unspawn<br/>Manager 归还 EntityInfo"]
+  update -->|随后| group["EntityGroup.Update → IEntity.OnUpdate"]
+  evict["池淘汰：EntityInstanceObject.Release"] --> helper["IEntityHelper.ReleaseEntity"]
+  classDef warn fill:#fff3e0,stroke:#b87333,color:#603b16
+  class noCycle,bad warn

@@ -1,0 +1,29 @@
+flowchart TD
+  factory["NetworkManager.CreateNetworkChannel<br/>按 ServiceType 选择频道；基类构造调用 Helper.Initialize"] --> connect["频道 Connect：base.Connect → Helper.PrepareForConnecting → BeginConnect"]
+  connect --> connected["ConnectCallback：EndConnect → 清队列、心跳和统计<br/>先通知 Connected，再置 Active；异步版开始 ReceiveAsync"]
+  connected -->|只有异步接收版| recvAsync["ReceiveCallback → EndReceive"]
+  connected -.->|首连同步通知内调用 Send| inactive["Active 尚未置 true：Send 走 SendError，不入 FIFO"]
+  frame["NetworkManager.Update → 活跃频道 Update"] --> send["ProcessSend：FIFO → Helper.Serialize<br/>BeginSend / EndSend，按流偏移继续发"]
+  frame --> recvSync["同步接收版：ProcessReceive 检查 Available → ReceiveSync"]
+  recvAsync --> head["累积到包头长度，Helper.DeserializePacketHeader"]
+  recvSync --> head
+  head --> size{"PrepareForPacket 按 PacketLength 准备包体"}
+  size -->|负值，准备时即抛| err["包头错误通知：DeserializePacketHeaderError<br/>不会执行包体解码"]
+  size -->|零| body["ProcessPacket → Helper.DeserializePacket"]
+  size -->|正数| wait["继续接收，直到包体齐"]
+  wait --> body
+  head -.->|customErrorData 有值且订阅| diag["同步 CustomError；正常返回后仍判包头有效性"]
+  body -.->|customErrorData 有值且订阅| diagBody["同步 CustomError；正常返回后有效包仍可入队"]
+  head -.->|包头为空或解码异常| direct["走对应 NetworkError 或抛错"]
+  body -.->|解码或通知异常| direct
+  body -->|产生非空 Packet| fire["EventPool.Fire：仅排队"]
+  frame -->|仍活跃时| tick["EventPool.Update"]
+  fire -.->|队列元素| tick
+  tick --> handler{"存在按 ID 注册的处理器？"}
+  handler -->|有| call["IPacketHandler.Handle"]
+  handler -->|无| defaultHandler{"设置了默认处理器？"}
+  defaultHandler -->|是| fallback["执行默认处理器"]
+  defaultHandler -->|否| throwUpdate["EventPool 归还包参数后抛异常<br/>不进入 NetworkError 转发"]
+  tick -.->|正常返回后| heart["按真实时间累计心跳<br/>交给 Helper.SendHeartBeat"]
+  classDef warn fill:#fff3e0,stroke:#b87333,color:#603b16
+  class inactive,err,throwUpdate warn

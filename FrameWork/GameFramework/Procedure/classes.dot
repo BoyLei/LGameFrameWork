@@ -1,0 +1,21 @@
+digraph G {
+graph [bgcolor="#f8fafc",pad=.22,nodesep=.35,ranksep=.48,rankdir=TB];
+node [shape=box,style="rounded,filled",fontname="Noto Sans CJK SC",fontsize=11,color="#7295a1",fontcolor="#153743",margin=".15,.10"];
+edge [color="#526e85",fontcolor="#355467",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=.72];
+n0 [label="ProcedureManager\nm_FsmManager / m_ProcedureFsm",fillcolor="#d9f3ef"];
+n1 [label="IProcedureManager\nInitialize / StartProcedure / CurrentProcedure",fillcolor="white"];
+n2 [label="GameFrameworkModule\nPriority = -2",fillcolor="white"];
+n3 [label="IFsmManager\nCreateFsm / DestroyFsm",fillcolor="white"];
+n4 [label="IFsm<IProcedureManager>\nStart / GetState / CurrentStateTime",fillcolor="white"];
+n5 [label="ProcedureBase\n覆盖五个生命周期钩子",fillcolor="white"];
+n6 [label="FsmState<IProcedureManager>\nChangeState<TState>",fillcolor="white"];
+n7 [label="业务流程子类\n项目提供，非仓库声明",fillcolor="white"];
+n0 -> n1 [label="实现"];
+n0 -> n2 [label="继承"];
+n0 -> n3 [label="注入并保存"];
+n0 -> n4 [label="持有 0..1"];
+n5 -> n6 [label="继承"];
+n7 -> n5 [label="继承"];
+n5 -> n4 [label="回调参数 ProcedureOwner"];
+n4 -> n1 [label="Owner 类型"];
+}

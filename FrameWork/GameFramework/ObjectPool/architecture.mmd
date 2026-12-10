@@ -1,0 +1,25 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 24
+    rankSpacing: 28
+    wrappingWidth: 300
+    padding: 8
+---
+flowchart TD
+    Manager["ObjectPoolManager：按类型和名称注册池"] --> Register["Register(obj, spawned)：创建计数条目；spawned=true 时先 OnSpawn"]
+    Register --> NameIndex["先写 m_Objects：Name → 可有多个候选"]
+    NameIndex --> TargetIndex{"再写 m_ObjectMap：Target → 唯一条目"}
+    TargetIndex -->|"成功"| Both["两个索引均可找到该条目"]
+    Both -. "Register 返回前若超容量，也可同栈 Release" .-> Tick
+    TargetIndex -->|"Target 重复，Dictionary.Add 抛错"| Partial["未回滚名称索引；按名字仍可能选中第二条，按 Target 仍定位第一条"]
+    Both --> Spawn["Spawn 按名字选：单取只选空闲，多取可重复返回同一业务对象"]
+    Spawn --> OnSpawn["计数 +1 → 更新时间 → OnSpawn"]
+    OnSpawn --> Unspawn["Unspawn 按 Target 查：OnUnspawn → 更新时间 → 计数 −1"]
+    Unspawn --> Zero{"借用计数 ≤ 0 且 Count > Capacity？"}
+    Zero -->|"条件不成立"| Both
+    Zero -->|"条件成立：同栈 Release，按超容量计算释放数"| Tick
+    Manager --> Tick["Update 到间隔 / 显式 Release"]
+    Tick --> Filter["先排除在用、锁定和自定义不可释放条目；默认先过期，再低优先级、上次使用早"]
+    Filter --> Release["ReleaseObject 再查资格；移除双索引并调用业务释放"]
+    Manager --> Shutdown["Shutdown：按 Target 索引释放全部已登记条目，不经常规淘汰条件，再清空两索引"]

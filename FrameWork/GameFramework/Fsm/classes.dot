@@ -1,0 +1,25 @@
+digraph G {
+graph [bgcolor="#f8fafc",pad=.22,nodesep=.35,ranksep=.48,rankdir=TB];
+node [shape=box,style="rounded,filled",fontname="Noto Sans CJK SC",fontsize=11,color="#7295a1",fontcolor="#153743",margin=".15,.10"];
+edge [color="#526e85",fontcolor="#355467",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=.72];
+n0 [label="FsmManager\nm_Fsms / m_TempFsms",fillcolor="#d9f3ef"];
+n1 [label="IFsmManager\nCreateFsm / GetFsm / DestroyFsm",fillcolor="white"];
+n2 [label="GameFrameworkModule\nPriority / Update / Shutdown",fillcolor="white"];
+n3 [label="FsmBase\nName / OwnerType / IsDestroyed",fillcolor="white"];
+n4 [label="Fsm<T>\nm_CurrentState / m_States / m_Datas",fillcolor="white"];
+n5 [label="IFsm<T>\nOwner / Start / GetState / SetData",fillcolor="white"];
+n6 [label="IReference\nClear",fillcolor="white"];
+n7 [label="FsmState<T>\nOnInit / OnEnter / OnUpdate\nOnLeave / OnDestroy / ChangeState",fillcolor="white"];
+n8 [label="Variable\n命名数据",fillcolor="white"];
+n9 [label="TypeNamePair\n查找键",fillcolor="white"];
+n0 -> n1 [label="实现"];
+n0 -> n2 [label="继承"];
+n0 -> n3 [label="索引 0..*"];
+n0 -> n9 [label="键：typeof(T) 与 name"];
+n4 -> n3 [label="继承"];
+n4 -> n5 [label="实现"];
+n4 -> n6 [label="实现"];
+n4 -> n7 [label="按具体类型持有 1..*"];
+n7 -> n4 [label="ChangeState 向下转型并调用"];
+n4 -> n8 [label="按名称管理、归还"];
+}

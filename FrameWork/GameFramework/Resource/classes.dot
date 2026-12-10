@@ -1,0 +1,36 @@
+digraph atlas {
+graph [bgcolor="#f8fafc", fontname="Noto Sans CJK SC", fontcolor="#18394a", fontsize=19, label="资源｜门面与核心协作者（细节见分图）", labelloc=t, rankdir=TB, nodesep=0.33, ranksep=0.52, pad=0.26];
+node [shape=box,style="rounded,filled",color="#74a4a7",fillcolor="white",fontcolor="#163747",fontname="Noto Sans CJK SC",fontsize=12,margin="0.17,0.11"];
+edge [color="#526e85", fontcolor="#415b70",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=0.7];
+mgr [label="ResourceManager\nSetResourceMode / CheckResources / LoadAsset",fillcolor="#d5f2ee"];
+i [label="IResourceManager"];
+gm [label="GameFrameworkModule"];
+init [label="ResourceIniter"];
+vp [label="VersionListProcessor"];
+ck [label="ResourceChecker"];
+vf [label="ResourceVerifier"];
+up [label="ResourceUpdater"];
+ld [label="ResourceLoader"];
+group [label="ResourceGroup : IResourceGroup\nAddResource / GetResourceNames"];
+coll [label="ResourceGroupCollection : IResourceGroupCollection\n资源组并集、去重后的统计"];
+meta [label="AssetInfo / ResourceInfo / ReadWriteResourceInfo\nResourceName + ResourceNameComparer"];
+f [label="IFileSystemManager"];
+d [label="IDownloadManager"];
+op [label="IObjectPoolManager"];
+mgr -> i [label="实现",style=dashed,arrowhead=empty];
+mgr -> gm [label="继承",arrowhead=empty];
+mgr -> init [label="包模式拥有"];
+mgr -> vp [label="更新模式拥有"];
+mgr -> ck [label="更新模式拥有"];
+mgr -> vf [label="校验时创建"];
+mgr -> up [label="更新模式拥有"];
+mgr -> ld [label="拥有"];
+mgr -> group [label="按名字管理"];
+mgr -> coll [label="查询时构造"];
+coll -> group [label="引用组"];
+mgr -> meta [label="持有索引"];
+mgr -> f [label="注入；获取容器"];
+up -> d [label="注入下载服务"];
+vp -> d [label="下载版本清单"];
+ld -> op [label="注入并创建双池"];
+}

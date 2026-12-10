@@ -1,0 +1,24 @@
+flowchart TD
+  req["ResourceLoader.LoadAsset / LoadScene<br/>依赖先入队，主任务最后提交"] --> pool["TaskPool 为等待任务分配空闲代理"]
+  pool --> start{"LoadResourceAgent.Start<br/>资源 Ready 且同名资产不在加载中？"}
+  start -->|否| wait["HasToWait：归还代理、任务留队<br/>先尝试后续候选，下轮可再试"]
+  start -->|是| asset{"非场景且 AssetObject 可 Spawn？"}
+  asset -->|是| hit["直接复用，执行成功回调<br/>正常返回后标 Done，本轮回收任务与代理"]
+  asset -->|否：包括场景| deps{"依赖都可 Spawn 且同资源未在加载？"}
+  deps -->|否| wait
+  deps -->|是| mark["记录资产正在加载"]
+  mark --> resource{"ResourceObject 可 Spawn？"}
+  resource -->|是| main["LoadMain → 宿主 Helper.LoadAsset"]
+  resource -->|否| io["标记资源正在加载<br/>ReadFile，或 ReadBytes → 按类型解密 → ParseBytes"]
+  io -->|成功| reg["登记 ResourceObject 并清资源 loading"]
+  reg --> main
+  main -->|完成事件| finished["建立 AssetObject 及其映射（场景先试池）<br/>清资产 loading，再通知成功"]
+  finished -->|回调正常返回| done["标 Done，由 TaskPool 回收"]
+  io -->|错误事件| err["Helper.Reset → 回调失败"]
+  main -->|错误事件| err
+  err -->|回调正常返回| cleanup["清资产和资源 loading"]
+  cleanup --> done
+  err -->|回调抛异常| skipped["后续清理和 Done 未执行"]
+  finished -->|回调抛异常| skipped
+  classDef warn fill:#fff3e0,stroke:#b87333,color:#603b16
+  class skipped warn

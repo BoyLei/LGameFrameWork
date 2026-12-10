@@ -1,0 +1,27 @@
+# Game Framework · 全局架构
+
+源码快照：[BoyLei/GameFramework · d0c010b05167c58e92350449d04864a91ca13fd2](https://github.com/BoyLei/GameFramework/tree/d0c010b05167c58e92350449d04864a91ca13fd2)。只以该提交中的源码为证据，不包含原任务未提交的文件。
+
+| 图 | 内容 | 可编辑源 |
+| --- | --- | --- |
+| [01 全局模块架构](architecture.svg) | 19 个功能模块、显式依赖、Unity 宿主和 helper 边界 | [DOT](architecture.dot) |
+| [02 从注册到关闭](lifecycle.svg) | 接口查找、按需创建、优先级顺序、逆序关闭 | [Mermaid](lifecycle.mmd) |
+| [03 基础类结构](core-classes.svg) | Entry、Module、TaskPool、EventPool、ReferencePool、DataProvider、Utility | [DOT](core-classes.dot) |
+| [TaskPool 调度](task-pool-dispatch.svg) | 优先队列、Start 返回状态、代理及任务回收 | [Mermaid](task-pool-dispatch.mmd) |
+| [ReferencePool 归还与借用](reference-pool-dispatch.svg) | 类型桶、先 Clear 后归还、严格检查与池清空 | [Mermaid](reference-pool-dispatch.mmd) |
+| [Utility helper 绑定](utility-helpers.svg) | Text 可选回退；Json、Compression 必须绑定 helper | [Mermaid](utility-helpers.mmd) |
+
+## 读图时要留意
+
+- **目录不等于运行时模块。** [项目文件](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/GameFramework.csproj#L6-L43) 编译核心 C# 库，不引用 UnityEngine；Base、Utility、Properties 不是 GameFrameworkModule。Unity 组件、具体适配器和实际启动绑定顺序不在该快照中。
+- **优先级不是初始化拓扑。** [入口](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkEntry.cs#L25-L130) 只轮询已经创建的模块；[默认优先级为 0](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkModule.cs#L13-L37)，同优先级按创建先后轮询；Shutdown 整体逆序。依赖由外部传入，例如 [Resource 的三个 Set*Manager](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.cs#L980-L1027) 和 [Procedure.Initialize](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Procedure/ProcedureManager.cs#L105-L130)。
+- **引用池不等于资源池。** [ReferencePool](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/ReferencePool/ReferencePool.cs#L71-L118) 复用实现 IReference 的托管对象；ObjectPool 的 Unspawn 归还借用，不等于当场销毁。[ObjectPool 的释放条件](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/ObjectPool/ObjectPoolManager.ObjectPool.cs#L416-L448) · [Resource 的 asset/resource 两个 multi-spawn 池](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.cs#L233-L249)。
+- **共享类型不等于依赖同一实例。** [EventManager](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Event/EventManager.cs#L17-L26) 和每个 [Network channel](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.NetworkChannelBase.cs#L40-L65) 分别持有自己的 EventPool；网络包不经过全局 EventManager。TaskPool 是模块组合的调度器，不是全局线程池。
+- **DataProvider 是组合。** [DataProvider](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L182-L216) 通过 Resource 读 asset 或 binary；[IDataProviderHelper](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/IDataProviderHelper.cs#L13-L64) 提供格式判定、解析及释放，业务存储留在各自模块。
+
+## 新增图的源码依据
+
+- **懒创建与枚举。** [GameFrameworkEntry](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkEntry.cs#L25-L30) 枚举原链表；[懒创建](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkEntry.cs#L84-L128) 修改同一表，若在模块回调中首次获取未创建模块，后续 [MoveNext](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkLinkedList.cs#L391-L442) 可能因结构修改抛异常；获取已存在的模块不会因这条路径改变表。
+- **TaskPool。** [AddTask](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L257-L278) 按优先级降序插入、同级入队顺序；[Update](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L98-L119) 先处理工作中任务再派发；[派发与回收](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L391-L441) 中 HasToWait 保留原等待项但不占用代理，不阻塞下一项。
+- **ReferencePool。** [入口及严格检查默认值](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/ReferencePool/ReferencePool.cs#L18-L32)、[ClearAll](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/ReferencePool/ReferencePool.cs#L71-L81)、[桶的出入队](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/ReferencePool/ReferencePool.ReferenceCollection.cs#L92-L144)。队列有锁不等于 Clear、计数和借用协议是一个原子操作；ClearAll 没有活动借用表可供追收。
+- **Utility。** [Text.Format](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Utility/Utility.Text.cs#L17-L47) 可回退到 string.Format；[Json.ToJson](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Utility/Utility.Json.cs#L19-L44) 和 [Compression.Compress](https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Utility/Utility.Compression.cs#L92-L116) 在未注入 helper 时直接抛错。入口关闭只释放 Marshal 缓存并清日志 helper，不是一次清掉所有 Utility 静态 helper。

@@ -1,0 +1,25 @@
+digraph G {
+graph [rankdir=TB,bgcolor="#f8fafc",pad=.28,nodesep=.30,ranksep=.55,fontname="Noto Sans CJK SC",fontsize=19,labelloc=t,label="Scene  /  类型与所有权"];
+node [shape=box,style="filled,rounded",fillcolor="#ffffff",color="#82b5b0",fontname="Noto Sans CJK SC",fontsize=11,margin=".14,.10"];
+edge [color="#526e85",fontcolor="#365669",fontname="Noto Sans CJK SC",fontsize=9,arrowsize=.7];
+"m" [label="SceneManager\nLoadScene · UnloadScene · HasScene\nSceneIsLoaded / SceneIsLoading / SceneIsUnloading",fillcolor="#d2f1ec"];
+"int" [label="ISceneManager"];
+"mod" [label="GameFrameworkModule"];
+"RM" [label="IResourceManager\nHasAsset · LoadScene · UnloadScene"];
+"L" [label="LoadSceneCallbacks"];
+"U" [label="UnloadSceneCallbacks"];
+"T" [label="List<string> × 3\nm_LoadedSceneAssetNames\nm_LoadingSceneAssetNames\nm_UnloadingSceneAssetNames"];
+"RP" [label="ReferencePool"];
+"EV" [label="场景事件参数 × 6\n四类加载／两类卸载"];
+"m" -> "int" [label="实现",style=dashed,arrowhead=empty];
+"m" -> "mod" [label="继承",arrowhead=empty];
+"m" -> "RM" [label="注入后委托装卸"];
+"m" -> "L" [label="持有加载回调组",dir=both,arrowtail=diamond];
+"m" -> "U" [label="持有卸载回调组",dir=both,arrowtail=diamond];
+"m" -> "T" [label="持有三张状态表",dir=both,arrowtail=diamond];
+"L" -> "m" [label="四个回调"];
+"U" -> "m" [label="两个回调"];
+"m" -> "EV" [label="同步发布"];
+"EV" -> "RP" [label="Create 从池获取"];
+"m" -> "RP" [label="通知返回后 Release"];
+}

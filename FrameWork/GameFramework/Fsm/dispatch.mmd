@@ -1,0 +1,24 @@
+flowchart TD
+  subgraph C["创建与显式启动"]
+    Create["IFsmManager.CreateFsm：按 typeof(T) + name 查重"] --> Acquire["Fsm.Create：从 ReferencePool 取实例"]
+    Acquire --> Init["逐个按具体 Type 登记状态，再调 OnInit"]
+    Init --> Register["全部初始化成功后，管理器才登记机器并返回 IFsm"]
+    Start["IFsm.Start：未启动且目标已登记"] --> Enter["清零状态时长、设当前态，再调 OnEnter"]
+  end
+  subgraph U["帧轮询与同步转移"]
+    Frame["FsmManager.Update：复制当前 FSM 引用<br/>无代际校验，当帧复用同对象时可看到新机器"] --> Alive{"IsDestroyed？"}
+    Alive -- "是" --> Skip["跳过该引用"]
+    Alive -- "否" --> Running{"存在当前态？"}
+    Running -- "是" --> Tick["累计逻辑时间，OnUpdate 收到两种时间"]
+    Tick -. "状态调用继承的 ChangeState" .-> Change["转成 Fsm，按具体 Type 查找目标"]
+    Change --> Leave["旧状态 OnLeave(false)"]
+    Leave --> Enter
+  end
+  subgraph D["显式销毁"]
+    Destroy["IFsmManager.DestroyFsm：按注册键定位"] --> Clear["Fsm.Shutdown → ReferencePool.Release → Clear"]
+    Clear --> Current{"当前态存在？"}
+    Current -- "是" --> EndState["当前态 OnLeave(true)"]
+    Current -- "否：未 Start" --> AllStates["对所有已登记状态调用 OnDestroy"]
+    EndState --> AllStates
+    AllStates --> Reset["清 name、owner 与状态；归还 Variable；重置当前态、时间与销毁标记<br/>正常返回后管理器移除注册键"]
+  end

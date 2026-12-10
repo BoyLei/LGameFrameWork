@@ -1,0 +1,27 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 24
+    rankSpacing: 28
+    wrappingWidth: 300
+    padding: 8
+---
+flowchart TD
+    Create["IDataTableManager.CreateDataTable：以行类型和表名定位"] --> Check["校验依赖、同键判重；运行时 Type 入口检查 IDataRow 并反射构造"]
+    Check --> Table["构造 DataTable；基类创建 DataProvider，owner 固定为本表"]
+    Table --> Input{"DataTableBase.ReadData / ParseData"}
+    Input -->|"ReadData：普通资源或磁盘裸二进制"| Async["Resource.LoadAsset / LoadBinary：为这个 provider 注册回调"]
+    Input -->|"ReadData：容器内裸二进制"| Sync["同步读取容器字节切片"]
+    Input -->|"ParseData"| Direct["直接交付输入，不触发 ReadData 事件"]
+    Async -. "成功回调时不查注册表" .-> Helper["IDataProviderHelper.ReadData / ParseData：收到请求发起时绑定的表"]
+    Sync --> Helper
+    Direct --> Helper
+    Helper -->|"由 helper 将数据拆行"| Add["DataTableBase.AddDataRow 虚分派 → DataTable.AddDataRow：new T → IDataRow.ParseDataRow"]
+    Add -->|"false"| Skipped["该行不入表"]
+    Add -->|"true"| Insert["InternalAddDataRow：重复 Id 抛错，否则写入字典并更新最小 / 最大行"]
+    Async -->|"加载期间可发生"| Destroy["DestroyDataTable：旧表 Shutdown 清字典，再移出管理器注册表"]
+    Table -->|"显式销毁"| Destroy
+    Destroy --> Rebuild["同键可重建；新表有新的 provider 和 owner"]
+    Destroy -. "不取消旧读取，也不清除旧 provider 的 owner" .-> Late["旧回调到达时仍向旧表交付；helper 若写行，会写旧表，不写新表"]
+    Late --> Helper
+    Rebuild --> Stale["DestroyDataTable(oldTable) 按行类型及名字重新查键<br/>旧表引用可能销毁同键新表"]

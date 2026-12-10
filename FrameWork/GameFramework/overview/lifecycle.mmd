@@ -1,0 +1,27 @@
+flowchart TD
+  subgraph Boot["取得模块：按约定懒创建，不是自动装配"]
+    Get["宿主 GetModule：校验 GameFramework 下的接口"] --> Type["同命名空间，去掉接口名首字符，Type.GetType"]
+    Type --> Find{"实现 Type 已在链表中？"}
+    Find -- "是" --> Return["返回已创建模块"]
+    Find -- "否" --> Create["Activator.CreateInstance；按 Priority 降序插入"]
+    Create --> Return
+    Return -. "需要时单独操作" .-> Inject["宿主调用 Set* 或 Initialize"]
+  end
+  subgraph Run["Frame Update：正向遍历已创建模块"]
+    Update["GameFrameworkEntry.Update：遍历原模块链表，传入逻辑与实际时间"] --> Module["各模块 Update，跳过尚未创建的模块"]
+    Module -. "回调中若首次取得未创建模块" .-> Modify["懒创建修改当前正在枚举的链表；后续 MoveNext 可抛异常"]
+  end
+  subgraph Order["已创建模块的顺序：同优先级按创建顺序"]
+    P7["7 Event"] --> P6["6 ObjectPool"] --> P5["5 Download"] --> P4["4 FileSystem"]
+    P4 --> P3["3 Resource"] --> P2["2 Scene"] --> P1["1 Fsm"]
+    P1 --> P0["0 Config / DataNode / DataTable / Entity / Localization<br/>Network / Setting / Sound / UI / WebRequest"]
+    P0 --> PN1["-1 Debugger"] --> PN2["-2 Procedure"]
+  end
+  Update -. "顺序" .-> P7
+  subgraph End["Shutdown：正常路径"]
+    Shutdown["GameFrameworkEntry.Shutdown：从链表末端逐个关闭"] --> EndModules["清模块链表"]
+    Shutdown -. "某模块 Shutdown 抛错" .-> Abort["本次直接退出；剩余模块及后续清理均未执行"]
+    EndModules --> EndRef["ReferencePool.ClearAll"]
+    EndRef --> EndMem["Utility.Marshal.FreeCachedHGlobal"]
+    EndMem --> EndLog["GameFrameworkLog.SetLogHelper(null)"]
+  end

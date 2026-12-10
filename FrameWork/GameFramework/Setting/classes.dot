@@ -1,0 +1,13 @@
+digraph G {
+graph [bgcolor="#f8fafc",fontname="Noto Sans CJK SC",rankdir=TB,pad=".25",nodesep=".35",ranksep=".48",labelloc=t,label="Setting · 类型与关系"];
+node [shape=box,style="rounded,filled",color="#a7c7c8",fillcolor="white",fontname="Noto Sans CJK SC",fontsize=11,margin=".16,.10"];
+edge [color="#526e85",fontcolor="#35566d",fontname="Noto Sans CJK SC",fontsize=9,arrowsize=.7];
+n0 [label="SettingManager\nm_SettingHelper / SetSettingHelper\nLoad / Save / Shutdown",fillcolor="#d9f3ee"];
+n1 [label="ISettingManager\nCount / GetAllSettingNames / RemoveSetting\nGet、Set：Bool / Int / Float / String / Object",fillcolor="#d9f3ee"];
+n2 [label="GameFrameworkModule\nUpdate / Shutdown"];
+n3 [label="ISettingHelper\nCount / Load / Save / 键值操作\nGetObject<T>(name[, defaultObj])\nGetObject(Type, name[, defaultObj])"];
+n0 -> n1 [label="实现",style=dashed,arrowhead=empty];
+n0 -> n2 [label="继承",arrowhead=empty];
+n0 -> n3 [label="关联：注入后转发调用"];
+
+}

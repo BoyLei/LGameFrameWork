@@ -1,0 +1,15 @@
+flowchart TD
+  Entry["GameFrameworkEntry：诊断信息使用 Text.Format"] --> Text
+  EntryEnd["GameFrameworkEntry.Shutdown"] --> Marshal["Utility.Marshal.FreeCachedHGlobal：释放共享非托管缓存"]
+  Host["接入层：按需绑定静态 helper，不是 GetModule 创建"] -. "SetTextHelper" .-> Text
+  Host -. "SetJsonHelper" .-> Json
+  Host -. "SetCompressionHelper" .-> Compression
+  Text["Utility.Text.Format"] --> TextHelper{"ITextHelper 已设置？"}
+  TextHelper -- "有" --> CustomText["委托 ITextHelper.Format"]
+  TextHelper -- "无" --> Default["回退 string.Format"]
+  Json["Utility.Json：ToJson / ToObject"] --> JsonHelper{"IJsonHelper 已设置？"}
+  JsonHelper -- "有" --> CustomJson["委托 IJsonHelper"]
+  JsonHelper -- "无" --> Error["抛 GameFrameworkException"]
+  Compression["Utility.Compression：Compress / Decompress"] --> CompressionHelper{"ICompressionHelper 已设置？"}
+  CompressionHelper -- "有" --> CustomCompression["委托 ICompressionHelper"]
+  CompressionHelper -- "无" --> Error

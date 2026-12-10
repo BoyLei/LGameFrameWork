@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Network · 网络</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#172b42;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}header{background:#10394b;color:#fff;padding:2.7rem max(1.2rem,calc((100vw - 1100px)/2));}header h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.18;margin:.4rem 0}header small{color:#9fddd2}header p{margin:.6rem 0 0;color:#e6f1f5}header a{color:#b6f5e9} main{max-width:1140px;margin:auto;padding:1rem 1.25rem 3.5rem}a{color:#126970;text-underline-offset:.18em}h2{margin-top:1.6rem}figure{margin:1rem 0 1.6rem;background:#fff;border:1px solid #d1e0e9;border-radius:12px;overflow:hidden}figure figcaption{padding:.55rem .85rem;border-bottom:1px solid #d1e0e9;background:#eaf3f5}figure a img{display:block;width:100%;max-height:570px;object-fit:contain;}img{max-width:100%;height:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.card{border:1px solid #d1e0e9;border-radius:10px;padding:.65rem .9rem;background:#fff}.card h3{margin:.1rem 0}.card p{margin:.2rem 0 .45rem;color:#486177}.links{display:flex;gap:.65rem;flex-wrap:wrap}.muted{color:#50667c}nav{display:flex;gap:1rem;flex-wrap:wrap}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d1e0e9;padding:.45rem .55rem;text-align:left;vertical-align:top}pre{padding:1rem;background:#eaf1f5;overflow:auto}code{font-family:Menlo,Consolas,monospace;overflow-wrap:anywhere}details{background:white;border:1px solid #d1e0e9;padding:.55rem .8rem;border-radius:8px}summary{cursor:pointer;font-weight:600} .scroll{overflow:auto}</style></head><body><header><small>GAMEFRAMEWORK / d0c010b / V3</small><h1>Network · 网络</h1><nav><a href="../index.html">返回框架</a><a href="Network.pdf">同名 PDF</a><a href="https://github.com/BoyLei/GameFramework/tree/d0c010b05167c58e92350449d04864a91ca13fd2">固定源码提交</a></nav><p>组织 TCP 通道、收发、心跳和事件。PDF 每图一页；HTML 另含源码核对说明。</p></header><main><h2>图册目录</h2><ol><li><a href="#architecture">模块架构</a> （修订）</li><li><a href="#classes">核心类图</a> （修订）</li><li><a href="#dispatch">方法与接口调用</a> （修订）</li></ol><figure id="architecture"><figcaption><b>模块架构</b>　<a href="architecture.svg">打开原图／缩放</a>　<a href="architecture.mmd">可编辑 Mermaid</a></figcaption><a href="architecture.svg"><img loading="lazy" src="architecture.svg" alt="模块架构"></a></figure><figure id="classes"><figcaption><b>核心类图</b>　<a href="classes.svg">打开原图／缩放</a>　<a href="classes.mmd">可编辑 Mermaid</a></figcaption><a href="classes.svg"><img loading="lazy" src="classes.svg" alt="核心类图"></a></figure><figure id="dispatch"><figcaption><b>方法与接口调用</b>　<a href="dispatch.svg">打开原图／缩放</a>　<a href="dispatch.mmd">可编辑 Mermaid</a></figcaption><a href="dispatch.svg"><img loading="lazy" src="dispatch.svg" alt="方法与接口调用"></a></figure><section id="independent-review"><h2>三轮复核补注</h2><p>CustomError 数据与有效解码结果可以同时存在。前者同步通知并正常返回后，非空包头仍可 PrepareForPacket，非空包体仍可 Fire；回调抛错属于异常路径。不要把诊断通知等同丢包终点。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.NetworkChannelBase.cs#L547-L575">包头</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.NetworkChannelBase.cs#L595-L624">包体</a></p>
+</section><h2>方法调度与源码证据</h2><h1 id="network-方法级调用与接口分派">Network 方法级调用与接口分派</h1>
+<p><a href="#dispatch">回看方法调度图</a></p>
+<ul>
+<li>创建：NetworkManager 按 ServiceType new
+两种私有频道之一，基类构造中立即调用
+INetworkChannelHelper.Initialize(this)，返回管理器后才绑定五类通知。两个频道覆写
+Connect，先调用基类初始化收发状态，再由 Helper 准备协议连接并发起
+BeginConnect。Connected 在 Socket 回调中转发，m_Active=true
+写在它之后。</li>
+<li>发送：INetworkChannel.Send<t>
+的实现为基类方法；更新时才执行两个具体频道覆写的
+ProcessSend，都先调用基类 ProcessSend 把队列编码进同一个流。EndSend
+后按偏移继续发送剩余字节，不重新序列化部分发送的包。</t></li>
+<li>接收：Tcp 从 ConnectCallback 启动 ReceiveAsync，之后由
+ReceiveCallback 继续读；同步收包版由 ProcessReceive 查询 Available 再叫
+ReceiveSync。两路共用包头/包体方法，按目标长度读齐；IPacketHeader.PacketLength
+供接收状态定长，Helper 返回的 Packet 非空才入队。RegisterHandler
+实际绑定 handler.Id 与 handler.Handle；业务处理统一由频道 Update
+清接收队列。</li>
+<li>通知和关闭：自定义错误由 Helper 的 out 参数携带，和 Socket
+错误都是独立直接通知，不必等待接收队列；事件参数转发返回后回收。Destroy
+先解绑再 Shutdown；手工 Close 与 EOF 触发 Close 可能处于不同线程。</li>
+</ul>
+<p>源码定位：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.cs#L225-L350">Network/NetworkManager.cs:225–350</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.NetworkChannelBase.cs#L236-L314">Network/NetworkManager.NetworkChannelBase.cs:236–314</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.NetworkChannelBase.cs#L493-L635">Network/NetworkManager.NetworkChannelBase.cs:493–635</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.TcpNetworkChannel.cs#L55-L284">Network/NetworkManager.TcpNetworkChannel.cs:55–284</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.TcpWithSyncReceiveNetworkChannel.cs#L53-L257">Network/NetworkManager.TcpWithSyncReceiveNetworkChannel.cs:53–257</a></p>
+<ul>
+<li>包头：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.NetworkChannelBase.cs#L547-L588">PrepareForPacket
+后才判断长度</a>；<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.ReceiveState.cs#L85-L94">Reset
+拒绝负长度</a>，所以零长度才直接进入包体解码。</li>
+<li>业务派发：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.NetworkChannelBase.cs#L293-L314">注册默认处理器</a>
+与 <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/EventPool/EventPool.cs#L252-L281">EventPool
+路由</a>：无 ID 处理器则尝试默认处理器，若也没有才在 Update
+派发栈抛异常。</li>
+<li>关闭范围：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.cs#L271-L282">DestroyNetworkChannel</a>
+调用 <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.NetworkChannelBase.cs#L286-L291">Shutdown</a>，不等同于
+<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.NetworkChannelBase.cs#L466-L490">Dispose</a>。</li>
+</ul>
+<details><summary>补充说明与文件索引</summary><h1 id="network具名-tcp-频道收发与包分派">Network｜具名 TCP
+频道、收发与包分派</h1>
+<p><a href="../README.md">返回总览</a> · <a href="../Network/Network.html">Network</a> · <a href="../Download/Download.html">Download</a> · <a href="../WebRequest/WebRequest.html">WebRequest</a></p>
+<h2 id="架构谁发起谁执行何时回调">架构：谁发起、谁执行、何时回调</h2>
+<p><strong>入口与职责。</strong> INetworkManager
+以名字查找、创建、销毁频道；创建按 ServiceType 选择两个 TCP
+实现之一，绑定五类频道通知。每个频道有自己的 Socket、发送 FIFO、接收
+EventPool 和心跳状态。外部实现 INetworkChannelHelper
+决定包头长度、包体编解码、连接准备及如何发心跳；业务包继承 Packet，按 Id
+注册 IPacketHandler。不是一个全局收包队列，也不提供 HTTP。</p>
+<p><strong>发送路径。</strong> Send 入队，不等于网络已送达。每次频道
+Update 尝试 ProcessSend；上次缓冲未清空则不能复写。基类把排队包依次经
+Helper.Serialize 写入同一 MemoryStream；具体 TCP 类 BeginSend，EndSend
+后推进 Position，若未发完继续发送，发完再 Reset。这里没有应用层
+ACK、重传或自动重连策略。</p>
+<p><strong>接收状态机。</strong> ReceiveState
+先准备固定长度包头缓冲，读不满继续积累；满后
+Helper.DeserializePacketHeader 决定
+PacketLength，再准备包体。长度为零才立即进包处理；负长度在准备包体缓冲时就抛异常，走包头错误分支，不调用包体解码。包体满后
+DeserializePacket；非空 Packet 经 EventPool.Fire
+入队，再为下一包头重置。两种频道共享这段状态机，区别在调用它的线程：Tcp
+由 BeginReceive / EndReceive 回调推进；TcpWithSyncReceive 在频道 Update
+内检查 Socket.Available 并循环同步
+Receive。两者的连接、发送均是异步的。同步收包版的反序列化也占用更新线程时间。</p>
+<p><strong>业务处理与线程边界。</strong> 两种模式都在频道 Update
+中派发队列：有注册的包 ID
+走该处理器；未匹配时走已设置的默认处理器，否则在 EventPool
+的派发栈抛异常，不转成
+NetworkError。连接成功、断开、错误、自定义错误则经管理器直接转发，并不经过收包池，不能据此假设所有通知均在主线程。异步模式下连
+Helper 的反序列化也可能处于 Socket 回调中。</p>
+<p><strong>心跳、错误和释放。</strong> Update
+按真实时间累计心跳间隔，调用
+Helper.SendHeartBeat，满足未收到包等条件时报告漏心跳次数；解析包时重置漏计数，可配置是否同时重置已走时间。报告漏心跳不等于自动断线。Socket/编解码失败可进入
+NetworkError，协议解析还可独立给出 customErrorData；字节数为零的接收路径
+Close。Close 清理 Socket、队列、计数与心跳；DestroyNetworkChannel
+先解绑五个转发，再 Shutdown 并从字典移除；不调用频道的
+IDisposable.Dispose。后者是单独处置收发缓冲对象的契约。五种外部通知分别为
+NetworkConnected、NetworkClosed、NetworkMissHeartBeat、NetworkError、NetworkCustomError（参数完整类名见索引）。</p>
+<h2 id="类图与源码入口">类图与源码入口</h2>
+<p>关系按边标注：空三角指向基类或接口，实心菱形位于持有方；组合框列出同职责的多个类型，不表示它们互相继承。图的可编辑源：<a href="architecture.mmd">架构</a> / <a href="classes.mmd">类图</a>。</p>
+<ul>
+<li>工厂与销毁：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.cs#L225-L286">Network/NetworkManager.cs:225–286</a></li>
+<li>频道轮询及心跳：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.NetworkChannelBase.cs#L236-L291">Network/NetworkManager.NetworkChannelBase.cs:236–291</a></li>
+<li>关闭与发送入队：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.NetworkChannelBase.cs#L368-L462">Network/NetworkManager.NetworkChannelBase.cs:368–462</a></li>
+<li>发送缓冲、包头包体状态推进：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.NetworkChannelBase.cs#L493-L635">Network/NetworkManager.NetworkChannelBase.cs:493–635</a></li>
+<li>异步接收：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.TcpNetworkChannel.cs#L210-L284">Network/NetworkManager.TcpNetworkChannel.cs:210–284</a></li>
+<li>同步模式入口：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.TcpWithSyncReceiveNetworkChannel.cs#L84-L94">Network/NetworkManager.TcpWithSyncReceiveNetworkChannel.cs:84–94</a></li>
+<li>同步读与解包：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.TcpWithSyncReceiveNetworkChannel.cs#L219-L266">Network/NetworkManager.TcpWithSyncReceiveNetworkChannel.cs:219–266</a></li>
+</ul>
+<h3 id="本模块源文件索引">本模块源文件索引</h3>
+<p>每行定位类型定义；Manager 的多个 partial
+文件共同构成一个管理器，不是彼此调用的多个管理器。</p>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/AddressFamily.cs#L13-L30">Network/AddressFamily.cs:13–30</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/INetworkChannel.cs#L17-L164">Network/INetworkChannel.cs:17–164</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/INetworkChannelHelper.cs#L15-L73">Network/INetworkChannelHelper.cs:15–73</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/INetworkManager.cs#L16-L93">Network/INetworkManager.cs:16–93</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/IPacketHandler.cs#L13-L30">Network/IPacketHandler.cs:13–30</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/IPacketHeader.cs#L13-L23">Network/IPacketHeader.cs:13–23</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkClosedEventArgs.cs#L13-L52">Network/NetworkClosedEventArgs.cs:13–52</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkConnectedEventArgs.cs#L13-L65">Network/NetworkConnectedEventArgs.cs:13–65</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkCustomErrorEventArgs.cs#L13-L65">Network/NetworkCustomErrorEventArgs.cs:13–65</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkErrorCode.cs#L13-L60">Network/NetworkErrorCode.cs:13–60</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkErrorEventArgs.cs#L15-L93">Network/NetworkErrorEventArgs.cs:15–93</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.ConnectState.cs#L14-L42">Network/NetworkManager.ConnectState.cs:14–42</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.HeartBeatState.cs#L12-L58">Network/NetworkManager.HeartBeatState.cs:12–58</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.NetworkChannelBase.cs#L20-L636">Network/NetworkManager.NetworkChannelBase.cs:20–636</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.ReceiveState.cs#L15-L98">Network/NetworkManager.ReceiveState.cs:15–98</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.SendState.cs#L15-L67">Network/NetworkManager.SendState.cs:15–67</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.TcpNetworkChannel.cs#L19-L290">Network/NetworkManager.TcpNetworkChannel.cs:19–290</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.TcpWithSyncReceiveNetworkChannel.cs#L19-L266">Network/NetworkManager.TcpWithSyncReceiveNetworkChannel.cs:19–266</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.cs#L17-L353">Network/NetworkManager.cs:17–353</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkMissHeartBeatEventArgs.cs#L13-L65">Network/NetworkMissHeartBeatEventArgs.cs:13–65</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/Packet.cs#L13-L16">Network/Packet.cs:13–16</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/ServiceType.cs#L13-L25">Network/ServiceType.cs:13–25</a></li>
+</ul>
+</details></main></body></html>

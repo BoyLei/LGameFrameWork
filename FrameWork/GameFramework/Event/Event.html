@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Event · 事件</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#172b42;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}header{background:#10394b;color:#fff;padding:2.7rem max(1.2rem,calc((100vw - 1100px)/2));}header h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.18;margin:.4rem 0}header small{color:#9fddd2}header p{margin:.6rem 0 0;color:#e6f1f5}header a{color:#b6f5e9} main{max-width:1140px;margin:auto;padding:1rem 1.25rem 3.5rem}a{color:#126970;text-underline-offset:.18em}h2{margin-top:1.6rem}figure{margin:1rem 0 1.6rem;background:#fff;border:1px solid #d1e0e9;border-radius:12px;overflow:hidden}figure figcaption{padding:.55rem .85rem;border-bottom:1px solid #d1e0e9;background:#eaf3f5}figure a img{display:block;width:100%;max-height:570px;object-fit:contain;}img{max-width:100%;height:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.card{border:1px solid #d1e0e9;border-radius:10px;padding:.65rem .9rem;background:#fff}.card h3{margin:.1rem 0}.card p{margin:.2rem 0 .45rem;color:#486177}.links{display:flex;gap:.65rem;flex-wrap:wrap}.muted{color:#50667c}nav{display:flex;gap:1rem;flex-wrap:wrap}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d1e0e9;padding:.45rem .55rem;text-align:left;vertical-align:top}pre{padding:1rem;background:#eaf1f5;overflow:auto}code{font-family:Menlo,Consolas,monospace;overflow-wrap:anywhere}details{background:white;border:1px solid #d1e0e9;padding:.55rem .8rem;border-radius:8px}summary{cursor:pointer;font-weight:600} .scroll{overflow:auto}</style></head><body><header><small>GAMEFRAMEWORK / d0c010b</small><h1>Event · 事件</h1><nav><a href="../index.html">返回框架</a><a href="Event.pdf">同名 PDF</a><a href="https://github.com/BoyLei/GameFramework/tree/d0c010b05167c58e92350449d04864a91ca13fd2">固定源码提交</a></nav><p>订阅、即时分派与队列事件。PDF 每图一页；HTML 另含源码核对说明。</p></header><main><h2>图册目录</h2><ol><li><a href="#architecture">模块架构</a></li><li><a href="#classes">核心类图</a></li><li><a href="#dispatch">方法与接口调用</a></li></ol><figure id="architecture"><figcaption><b>模块架构</b>　<a href="architecture.svg">打开原图／缩放</a>　<a href="architecture.dot">可编辑 DOT</a></figcaption><a href="architecture.svg"><img loading="lazy" src="architecture.svg" alt="模块架构"></a></figure><figure id="classes"><figcaption><b>核心类图</b>　<a href="classes.svg">打开原图／缩放</a>　<a href="classes.dot">可编辑 DOT</a></figcaption><a href="classes.svg"><img loading="lazy" src="classes.svg" alt="核心类图"></a></figure><figure id="dispatch"><figcaption><b>方法与接口调用</b>　<a href="dispatch.svg">打开原图／缩放</a>　<a href="dispatch.dot">可编辑 DOT</a></figcaption><a href="dispatch.svg"><img loading="lazy" src="dispatch.svg" alt="方法与接口调用"></a></figure><h2>方法调度与源码证据</h2><h1 id="event接口绑定与调用分派">Event｜接口绑定与调用分派</h1>
+<p><a href="#dispatch">回看方法调度图</a></p>
+<ul>
+<li><strong>不同调用栈。</strong> Fire 只入队；实际执行取决于谁调用
+GameFrameworkEntry.Update。FireNow
+就在发布者所在的线程分发。同步注册或退订直接修改订阅表，不经队列锁；回调里
+Fire 时可能在同一次 Update 继续消费。</li>
+<li><strong>退订不是快照。</strong> m_CachedNodes
+用事件参数作键，记录各进行中分发的下一个节点；Unsubscribe
+先把命中指定委托的缓存节点推进，再从指定 ID
+的范围移除。相同参数重入会共享游标键，不能当作两个独立分发。</li>
+<li><strong>异常不是正常回收。</strong>
+某个委托抛异常会打断其后回调、缓存删除与 Release；这段没有
+finally。Shutdown 清空排队项而非逐项派发及归还。允许无处理器是
+EventManager 实例的模式，不代表所有 EventPool<t> 实例都允许。</t></li>
+</ul>
+<h2 id="源码位置">源码位置</h2>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Event/EventManager.cs#L105-L147">Event/EventManager.cs
+L105–147</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Event/EventManager.cs#L17-L25">Event/EventManager.cs
+L17–25</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/EventPool/EventPool.cs#L67-L100">Base/EventPool/EventPool.cs
+L67–100</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/EventPool/EventPool.cs#L140-L201">Base/EventPool/EventPool.cs
+L140–201</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/EventPool/EventPool.cs#L218-L281">Base/EventPool/EventPool.cs
+L218–281</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/EventPool/EventPool.Event.cs#L42-L54">Base/EventPool/EventPool.Event.cs
+L42–54</a></li>
+</ul>
+<details><summary>补充说明与文件索引</summary><h1 id="event按事件-id-分发延迟与即时共用处理链">Event｜按事件 ID
+分发，延迟与即时共用处理链</h1>
+<p>EventManager 是公开入口的实现，真正的队列、订阅表和对象回收逻辑在
+Base/EventPool 中。区分两条路径很重要：Fire 入队，FireNow
+直接在调用栈里执行订阅者。</p>
+<h2 id="运行架构">运行架构</h2>
+<p><a href="architecture.dot">架构图 DOT</a> · <a href="architecture.svg">单独打开 SVG</a></p>
+<h2 id="类与接口">类与接口</h2>
+<p><a href="classes.dot">类图 DOT</a> · <a href="classes.svg">单独打开
+SVG</a>；边上的动词标明继承、实现、持有或调用。</p>
+<h3 id="订阅派发与回收">订阅、派发与回收</h3>
+<ul>
+<li>构造时只启用 AllowNoHandler 和 AllowMultiHandler：一个 ID
+可对应多个不同委托；同一 ID 重复订阅同一委托会抛错。默认处理器只用于该
+ID 无订阅者时。EventHandlerCount 实际返回多值字典的键数（有订阅的 ID
+数），Count(id) 才是单个 ID 的处理器数，EventCount 是队列长度。</li>
+<li>Fire 把 sender 与参数包装后放进队列，不复制参数；Update
+在同一把队列锁内反复取出并分发。若回调在该线程再次
+Fire，新事件可能在本次 Update 被取出，不是保证“下一帧”。FireNow
+不切线程、不拿队列锁。队列的锁不能推导为订阅、退订与即时分发均可并发。</li>
+<li>正在执行回调时，用事件参数实例作为键缓存“下一个回调节点”；退订会修正命中的游标，随后从订阅表移除。不要用同一参数实例嵌套
+FireNow，或把同一实例投递两次。参数在正常分发结束时交还
+ReferencePool，订阅者若需跨帧保留结果，应复制所需数据，不要保留参数引用或自行再
+Release。</li>
+<li>回调调用外没有
+try/finally；若监听器抛异常，不能承诺本次的参数、游标与信封仍按正常路径清理。Shutdown
+先 Clear 队列，未分发项没有逐个 Release
+或补发，再清订阅与缓存。扩展事件时继承 GameEventArgs，实现稳定的 Id 和
+Clear；业务字段在 Clear 中重置。</li>
+</ul>
+<h2 id="核对源码">核对源码</h2>
+<ul>
+<li>公共层策略与更新：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Event/EventManager.cs#L17-L78">EventManager.cs
+L17–78</a></li>
+<li>消费循环及关机：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/EventPool/EventPool.cs#L67-L100">EventPool.cs
+L67–100</a></li>
+<li>订阅与退订规则：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/EventPool/EventPool.cs#L140-L201">EventPool.cs
+L140–201</a></li>
+<li>两条发布路径、游标与回收：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/EventPool/EventPool.cs#L218-L281">EventPool.cs
+L218–281</a></li>
+<li>信封池化：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/EventPool/EventPool.Event.cs#L15-L54">EventPool.Event.cs
+L15–54</a></li>
+<li>键数而非委托数：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkMultiDictionary.cs#L36-L41">GameFrameworkMultiDictionary.cs
+L36–41</a></li>
+</ul>
+<p>本目录全部声明：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Event/EventManager.cs#L15-L149">EventManager.cs
+L15–149</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Event/GameEventArgs.cs#L13-L16">GameEventArgs.cs
+L13–16</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Event/IEventManager.cs#L15-L82">IEventManager.cs
+L15–82</a>。</p>
+<p>关联阅读：<a href="../GameFramework.html">Base：基础容器与对象复用</a>。</p>
+</details></main></body></html>

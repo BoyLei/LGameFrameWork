@@ -1,0 +1,45 @@
+digraph core_classes {
+graph [label="03  Base 核心类型、辅助池与数据读取边界", labelloc=t, labeljust=l, bgcolor="#f8fafc", pad=0.35, rankdir=TB, nodesep=0.26, ranksep=0.52, fontname="Noto Sans CJK SC", fontsize=21];
+node [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#cbd5e1", fontname="Noto Sans CJK SC", fontsize=12, margin="0.18,0.11"];
+edge [color="#526e85", fontcolor="#334155", fontname="Noto Sans CJK SC", fontsize=9, arrowsize=0.7];
+Entry [label="GameFrameworkEntry\nGetModule<T>() / Update() / Shutdown()", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkEntry.cs", fillcolor="#dbeafe"];
+Module [label="GameFrameworkModule\nPriority / Update() / Shutdown()", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkModule.cs"];
+List [label="GameFrameworkLinkedList<GameFrameworkModule>", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkLinkedList.cs"];
+Dict [label="GameFrameworkMultiDictionary<TKey, TValue>", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkMultiDictionary.cs"];
+TaskPool [label="TaskPool<T> where T : TaskBase\nAddAgent / AddTask / Update / Shutdown", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs", fillcolor="#dbeafe"];
+Task [label="TaskBase\nSerialId / Priority / Done", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskBase.cs"];
+Agent [label="ITaskAgent<T>\nInitialize / Start / Update / Reset / Shutdown", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/ITaskAgent.cs"];
+EventPool [label="EventPool<T> where T : BaseEventArgs\nSubscribe / Fire / FireNow / Update", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/EventPool/EventPool.cs", fillcolor="#dbeafe"];
+EventArgs [label="BaseEventArgs\nId / Clear", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/EventPool/BaseEventArgs.cs"];
+GFEventArgs [label="GameFrameworkEventArgs", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkEventArgs.cs"];
+Ref [label="ReferencePool\nAcquire<T>() / Release() / ClearAll()", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/ReferencePool/ReferencePool.cs", fillcolor="#dbeafe"];
+RefBucket [label="ReferencePool.ReferenceCollection\n同类型一组", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/ReferencePool/ReferencePool.ReferenceCollection.cs"];
+IRef [label="IReference\nClear()", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/ReferencePool/IReference.cs"];
+Creator [label="DataProviderCreator", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProviderCreator.cs"];
+DP [label="DataProvider<T>\nReadData / ParseData", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs", fillcolor="#dbeafe"];
+DPI [label="IDataProvider<T>", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/IDataProvider.cs"];
+DPH [label="IDataProviderHelper<T>\n读取策略 / 文本或二进制解析 / ReleaseDataAsset", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/IDataProviderHelper.cs"];
+Resources [label="IResourceManager\nLoadAsset / LoadBinary", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/IResourceManager.cs"];
+Utils [label="Utility（分部静态类）\nText / Marshal / Path / Json / Compression / Verifier…", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Utility/Utility.cs", fillcolor="#dbeafe"];
+Serializer [label="GameFrameworkSerializer<T>", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkSerializer.cs"];
+Entry -> Module [label="创建并驱动"];
+Entry -> List [label="存储模块"];
+Entry -> Utils [label="Text.Format / Marshal.FreeCachedHGlobal"];
+Entry -> Ref [label="关闭时 ClearAll"];
+TaskPool -> Task [label="优先级等待队列"];
+TaskPool -> Agent [label="分配空闲代理；更新工作中代理"];
+Agent -> Task [label="Start(T task)"];
+Task -> IRef [label="实现"];
+EventPool -> Dict [label="按 ID 保存订阅者"];
+EventPool -> EventArgs [label="分发事件"];
+EventPool -> Ref [label="归还事件；Fire 的队列包装亦来自池"];
+EventArgs -> GFEventArgs [label="继承"];
+GFEventArgs -> IRef [label="实现"];
+Ref -> RefBucket [label="按实际类型管理"];
+RefBucket -> IRef [label="Release 时 Clear"];
+Creator -> DP [label="创建"];
+DP -> DPI [label="实现"];
+DP -> DPH [label="委托解析和资源释放"];
+DP -> Resources [label="读取 asset 或 binary"];
+
+}

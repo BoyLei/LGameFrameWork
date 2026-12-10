@@ -1,0 +1,24 @@
+digraph G {
+graph [bgcolor="#f8fafc",rankdir=TB,pad=".25",nodesep=".35",ranksep=".45",fontname="Noto Sans CJK SC",labelloc=t,label="DataNode · 方法分派与关键分支"];
+node [shape=box,style="rounded,filled",color="#a7c7c8",fillcolor="white",fontname="Noto Sans CJK SC",fontsize=11];
+edge [color="#526e85",fontcolor="#35566d",fontname="Noto Sans CJK SC",fontsize=9];
+n0 [label="IDataNodeManager.GetData<T>(path,node)\n→ DataNodeManager.GetData<T>(path,node)",fillcolor="#d9f3ee"];
+n1 [label="GetNode(path,node) / GetOrAddNode(path,node)\nGetSplitedPath；起点 node ?? m_Root",fillcolor="#d9f3ee"];
+n2 [label="IDataNode.GetChild(name)\n→ 默认 DataNode.GetChild(name)"];
+n3 [label="IDataNode.GetData<T>() → DataNode.GetData<T>()\n(T)m_Data"];
+n4 [label="路径缺失 → GameFrameworkException（GetData）\n类型错误 → 强制转换失败"];
+n5 [label="IDataNodeManager.SetData<T>(path,data,node)\n→ DataNodeManager.SetData<T>(…)"];
+n6 [label="IDataNode.GetOrAddChild(name)\n→ 默认 DataNode.GetOrAddChild(name)"];
+n7 [label="IDataNode.SetData<T>(data) → DataNode.SetData(Variable)\nRelease(旧值) → 保存新值"];
+n8 [label="DataNodeManager.RemoveNode / Shutdown\n非根空路径指起点自身 → 父节点 RemoveChild\n根无父，不能经 RemoveNode 删除；Shutdown 才 Release(root)"];
+n9 [label="ReferencePool.Release → IReference.Clear\nDataNode 清身份、数据与子树"];
+n0 -> n1 [label="只读"];
+n1 -> n2 [label="逐个路径段"];
+n2 -> n3 [label="找到目标"];
+n2 -> n4 [label="找不到"];
+n3 -> n4 [label="不兼容类型"];
+n5 -> n1 [label="写入"];
+n1 -> n6 [label="逐个路径段"];
+n6 -> n7 [label="找到或新建"];
+n8 -> n9 [label="归池"];
+}

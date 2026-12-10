@@ -1,0 +1,32 @@
+flowchart TD
+  Manager["ILocalizationManager → LocalizationManager"] --> Provider["DataProvider：ReadData 或 ParseData"]
+  Provider -- "直接 ParseData" --> Parse["验证文本或字节切片 → helper.ParseData"]
+  Parse --> Result["返回 true / false，或抛异常；不发读取事件"]
+  Provider -- "ReadData" --> Find{"校验依赖 → HasAsset"}
+  Find -- "普通资源：磁盘 / 文件系统" --> Asset["LoadAsset 回调"]
+  Find -- "磁盘二进制" --> Binary["LoadBinary 回调"]
+  Find -- "文件系统二进制" --> Sync["同步读到按闭合泛型共享的缓存"]
+  Find -- "其他结果，如不存在" --> Direct["直接抛异常，不发 ReadDataFailure"]
+  Sync -- "读取长度不符" --> Direct
+  Sync -- "长度正确" --> SyncRead["helper.ReadData：共享 byte 切片"]
+  Asset -- "加载成功" --> ObjRead["helper.ReadData：资源对象"]
+  Binary -- "加载成功" --> BytesRead["helper.ReadData：返回的 byte 数组"]
+  Asset -- "加载失败回调" --> HasFailure{"有 ReadDataFailure 订阅？"}
+  Binary -- "加载失败回调" --> HasFailure
+  ObjRead -. "此加载成功回调退出时必尝试" .-> Finally["finally：helper.ReleaseDataAsset"]
+  ObjRead --> Eval{"读取结果（普通资源或二进制）"}
+  BytesRead --> Eval
+  SyncRead --> Eval
+  Eval -- "true" --> Ok["有订阅则发 ReadDataSuccess，正常返回后归还参数"]
+  Eval -- "false / helper 抛异常" --> HasFailure
+  Ok -- "成功订阅者抛异常也会进 catch" --> HasFailure
+  HasFailure -- "有" --> Fail["发 ReadDataFailure，正常返回后归还参数"]
+  HasFailure -- "无" --> Throw["抛异常"]
+  subgraph Store["业务存储与读取"]
+    Add["AddRawString：写入字典；重名不覆盖"] --> Query{"GetString：键是否存在？"}
+    Query -->|否| Ret["缺键提示 &lt;NoKey&gt;"]
+    Query -->|无参重载| Raw["直接返回字典里的 raw string"]
+    Query -->|带格式参数的重载| Format["Utility.Text.Format；失败提示 &lt;Error&gt;"]
+  end
+  Parse -. "helper 可调用 owner 写入" .-> Add
+  Eval -. "读取 helper 内可调用 owner 写入" .-> Add

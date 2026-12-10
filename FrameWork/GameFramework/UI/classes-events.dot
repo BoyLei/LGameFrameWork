@@ -1,0 +1,20 @@
+digraph G {
+graph [rankdir=TB,bgcolor="#f8fafc",pad=.25,ranksep=.48,labelloc=t,fontname="Noto Sans CJK SC",label="UI｜classes-events"];
+node [shape=box,style="rounded,filled",fillcolor="#e8f8f6",color="#82b5b0",fontname="Noto Sans CJK SC",fontsize=11];
+edge [color="#526e85",fontname="Noto Sans CJK SC",fontsize=9];
+"base" [label="GameFrameworkEventArgs\nabstract"];
+"ea" [label="System.EventArgs"];
+"ref" [label="IReference\nvoid Clear()"];
+"OpenUIFormUpdateEventArgs" [label="OpenUIFormUpdateEventArgs"];
+"OpenUIFormSuccessEventArgs" [label="OpenUIFormSuccessEventArgs"];
+"OpenUIFormFailureEventArgs" [label="OpenUIFormFailureEventArgs"];
+"OpenUIFormDependencyAssetEventArgs" [label="OpenUIFormDependencyAssetEventArgs"];
+"CloseUIFormCompleteEventArgs" [label="CloseUIFormCompleteEventArgs"];
+"base" -> "ea" [label="继承",arrowhead=empty];
+"base" -> "ref" [label="实现",arrowhead=empty,style=dashed];
+"OpenUIFormUpdateEventArgs" -> "base" [label="继承",arrowhead=empty];
+"OpenUIFormSuccessEventArgs" -> "base" [label="继承",arrowhead=empty];
+"OpenUIFormFailureEventArgs" -> "base" [label="继承",arrowhead=empty];
+"OpenUIFormDependencyAssetEventArgs" -> "base" [label="继承",arrowhead=empty];
+"CloseUIFormCompleteEventArgs" -> "base" [label="继承",arrowhead=empty];
+}

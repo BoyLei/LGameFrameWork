@@ -1,0 +1,27 @@
+digraph G {
+graph [rankdir=TB,bgcolor="#f8fafc",pad=.28,nodesep=.30,ranksep=.55,fontname="Noto Sans CJK SC",fontsize=19,labelloc=t,label="Sound  /  运行时路径"];
+node [shape=box,style="filled,rounded",fillcolor="#ffffff",color="#82b5b0",fontname="Noto Sans CJK SC",fontsize=11,margin=".14,.10"];
+edge [color="#526e85",fontcolor="#365669",fontname="Noto Sans CJK SC",fontsize=9,arrowsize=.7];
+"0" [label="PlaySound：分配 serialId"];
+"1" [label="验证组存在且有代理"];
+"2" [label="登记加载 → Resource.LoadAsset"];
+"3" [label="SoundGroup.PlaySound：遍历代理\n空闲优先；忙时比较优先级与时间"];
+"4" [label="SetSoundAsset → 写入播放参数\nSoundAgent.Play → helper"];
+"5" [label="ResetSoundAgent 事件 → Reset\nReleaseSoundAsset 并恢复默认值"];
+"6" [label="StopSound(加载中)：标记序号"];
+"8" [label="失败事件或抛错\n错误源：组／加载／选择／设置"];
+"0" -> "1" [label="入口"];
+"1" -> "2" [label="合法"];
+"1" -> "8" [label="无组或代理"];
+"2" -> "3" [label="成功且无取消标记"];
+"2" -> "8" [label="失败且无取消标记"];
+"3" -> "4" [label="找到候选"];
+"3" -> "8" [label="无候选或设置失败"];
+"4" -> "5" [label="重置"];
+"2" -> "6" [label="停止请求"];
+"lateFail" [label="失败先到且命中取消标记：消耗标记，不发普通失败通知"];
+"7" [label="成功先到且命中取消标记：释放本次资产，不播放"];
+"6" -> "7" [label="成功且标记仍在"];
+"6" -> "lateFail" [label="失败且标记仍在"];
+"lateFail" -> "3" [style=dashed,label="仅当依赖失败后原父任务又成功"];
+}

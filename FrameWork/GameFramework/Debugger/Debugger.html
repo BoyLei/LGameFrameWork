@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Debugger · 调试器</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#172b42;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}header{background:#10394b;color:#fff;padding:2.7rem max(1.2rem,calc((100vw - 1100px)/2));}header h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.18;margin:.4rem 0}header small{color:#9fddd2}header p{margin:.6rem 0 0;color:#e6f1f5}header a{color:#b6f5e9} main{max-width:1140px;margin:auto;padding:1rem 1.25rem 3.5rem}a{color:#126970;text-underline-offset:.18em}h2{margin-top:1.6rem}figure{margin:1rem 0 1.6rem;background:#fff;border:1px solid #d1e0e9;border-radius:12px;overflow:hidden}figure figcaption{padding:.55rem .85rem;border-bottom:1px solid #d1e0e9;background:#eaf3f5}figure a img{display:block;width:100%;max-height:570px;object-fit:contain;}img{max-width:100%;height:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.card{border:1px solid #d1e0e9;border-radius:10px;padding:.65rem .9rem;background:#fff}.card h3{margin:.1rem 0}.card p{margin:.2rem 0 .45rem;color:#486177}.links{display:flex;gap:.65rem;flex-wrap:wrap}.muted{color:#50667c}nav{display:flex;gap:1rem;flex-wrap:wrap}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d1e0e9;padding:.45rem .55rem;text-align:left;vertical-align:top}pre{padding:1rem;background:#eaf1f5;overflow:auto}code{font-family:Menlo,Consolas,monospace;overflow-wrap:anywhere}details{background:white;border:1px solid #d1e0e9;padding:.55rem .8rem;border-radius:8px}summary{cursor:pointer;font-weight:600} .scroll{overflow:auto}</style></head><body><header><small>GAMEFRAMEWORK / d0c010b</small><h1>Debugger · 调试器</h1><nav><a href="../index.html">返回框架</a><a href="Debugger.pdf">同名 PDF</a><a href="https://github.com/BoyLei/GameFramework/tree/d0c010b05167c58e92350449d04864a91ca13fd2">固定源码提交</a></nav><p>组织诊断面板及其生命周期。PDF 每图一页；HTML 另含源码核对说明。</p></header><main><h2>图册目录</h2><ol><li><a href="#architecture">模块架构</a></li><li><a href="#classes">核心类图</a></li><li><a href="#dispatch">方法与接口调用</a></li></ol><figure id="architecture"><figcaption><b>模块架构</b>　<a href="architecture.svg">打开原图／缩放</a>　<a href="architecture.dot">可编辑 DOT</a></figcaption><a href="architecture.svg"><img loading="lazy" src="architecture.svg" alt="模块架构"></a></figure><figure id="classes"><figcaption><b>核心类图</b>　<a href="classes.svg">打开原图／缩放</a>　<a href="classes.dot">可编辑 DOT</a></figcaption><a href="classes.svg"><img loading="lazy" src="classes.svg" alt="核心类图"></a></figure><figure id="dispatch"><figcaption><b>方法与接口调用</b>　<a href="dispatch.svg">打开原图／缩放</a>　<a href="dispatch.dot">可编辑 DOT</a></figcaption><a href="dispatch.svg"><img loading="lazy" src="dispatch.svg" alt="方法与接口调用"></a></figure><h2>方法调度与源码证据</h2><h1 id="debugger接口绑定与调用分派">Debugger｜接口绑定与调用分派</h1>
+<p><a href="#dispatch">回看方法调度图</a></p>
+<ul>
+<li><strong>两层合同。</strong> IDebuggerWindowGroup 继承
+IDebuggerWindow，增加索引和组内查询/注册；Manager 的入口有校验和
+Initialize，直接调用根组接口 RegisterDebuggerWindow 则不会替宿主执行
+Initialize。IDebuggerWindow 的实现者可为内部组或外部叶子。</li>
+<li><strong>选择 ≠ 生命周期。</strong> Select
+在深入前写祖先索引，不会通知旧节点 OnLeave 或新节点
+OnEnter，也不会在深层失败时回滚。组的 OnEnter/OnLeave 若被宿主调用才会向
+SelectedWindow 转发；组的 OnDraw 是空方法，Update 不绘制。</li>
+<li><strong>错误边界。</strong> 注册先挂树后初始化，Initialize
+抛异常时未见回滚。注销找不到叶子时取回 null，随后直接调用
+Shutdown；删节点不修正当前索引，不剪空组。激活空组时更新转发没有空保护。</li>
+</ul>
+<h2 id="源码位置">源码位置</h2>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/DebuggerManager.cs#L70-L139">Debugger/DebuggerManager.cs
+L70–139</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/DebuggerManager.DebuggerWindowGroup.cs#L59-L124">Debugger/DebuggerManager.DebuggerWindowGroup.cs
+L59–124</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/DebuggerManager.DebuggerWindowGroup.cs#L149-L242">Debugger/DebuggerManager.DebuggerWindowGroup.cs
+L149–242</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/DebuggerManager.DebuggerWindowGroup.cs#L251-L303">Debugger/DebuggerManager.DebuggerWindowGroup.cs
+L251–303</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/IDebuggerWindow.cs#L19-L46">Debugger/IDebuggerWindow.cs
+L19–46</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkEntry.cs#L25-L43">Base/GameFrameworkEntry.cs
+L25–43</a></li>
+</ul>
+<details><summary>补充说明与文件索引</summary><h1 id="debugger以路径组织调试窗口逐层选择当前叶子">Debugger｜以路径组织调试窗口，逐层选择当前叶子</h1>
+<p>它管理的是调试窗口树，不是 Unity 的 GUI
+绘制器。内部组节点和业务窗口共享 IDebuggerWindow
+接口，因此更新可以沿每层 SelectedWindow 传递。</p>
+<h2 id="运行架构">运行架构</h2>
+<p><a href="architecture.dot">架构图 DOT</a> · <a href="architecture.svg">单独打开 SVG</a></p>
+<h2 id="类与接口">类与接口</h2>
+<p><a href="classes.dot">类图 DOT</a> · <a href="classes.svg">单独打开
+SVG</a>；边上的动词标明继承、实现、持有或调用。</p>
+<h3 id="注册选择和关闭的真实行为">注册、选择和关闭的真实行为</h3>
+<ol type="1">
+<li>Manager 在构造时创建不可替换的根组，默认不激活。Register(path,
+window, args) 先把窗口挂入树，再调用窗口 Initialize(args)。组用有序 List
+保存「本级名称、IDebuggerWindow」，查询按段线性查找；增删后重建名称数组，不是全局路径字典。</li>
+<li>SelectDebuggerWindow 逐层选中索引，只修改 SelectedIndex，不调用旧叶
+OnLeave 或新叶
+OnEnter。深层路径失败时，祖先的选中索引可能已经改变。ActiveWindow setter
+也只赋值。外层若需要进入/离开通知，不能假设本模块已经发出。</li>
+<li>ActiveWindow 为真才从根调用 OnUpdate；组逐层转发给
+SelectedWindow。组的 OnDraw 是空实现，管理器的 Update
+不触发绘制；本仓库此模块不定义渲染器或布局。宿主应自己处理绘制与有效选择。</li>
+<li>单项注销先从列表移除、调用窗口
+Shutdown、刷新名称；不会重选索引或剪除空的父组。模块 Shutdown
+与单项不同：先取消激活，根递归关闭全部子项、清空列表。</li>
+</ol>
+<p><strong>调用边界。</strong>
+空组、删掉当前末项、或外部写入越界索引后，不能直接假定 SelectedWindow
+可用；负索引也未被 getter 防住。组的 OnUpdate/OnEnter/OnLeave
+不判空。注销不存在的末级窗口会对 null 调用
+Shutdown；中间路径若已有同名叶子，强转内部组可能抛
+InvalidCastException。用互不冲突的路径，在激活前注册并选中有效窗口。</p>
+<h2 id="核对源码">核对源码</h2>
+<ul>
+<li>根、激活与调度：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/DebuggerManager.cs#L15-L86">DebuggerManager.cs
+L15–86</a></li>
+<li>先注册后初始化：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/DebuggerManager.cs#L95-L108">DebuggerManager.cs
+L95–108</a></li>
+<li>选中窗口与生命周期转发：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/DebuggerManager.DebuggerWindowGroup.cs#L44-L124">DebuggerManager.DebuggerWindowGroup.cs
+L44–124</a></li>
+<li>选择与建树：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/DebuggerManager.DebuggerWindowGroup.cs#L178-L242">DebuggerManager.DebuggerWindowGroup.cs
+L178–242</a></li>
+<li>注销、索引更新：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/DebuggerManager.DebuggerWindowGroup.cs#L251-L303">DebuggerManager.DebuggerWindowGroup.cs
+L251–303</a></li>
+</ul>
+<p>本目录全部声明：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/DebuggerManager.DebuggerWindowGroup.cs#L12-L307">DebuggerManager.DebuggerWindowGroup.cs
+L12–307</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/DebuggerManager.cs#L13-L141">DebuggerManager.cs
+L13–141</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/IDebuggerManager.cs#L13-L61">IDebuggerManager.cs
+L13–61</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/IDebuggerWindow.cs#L13-L48">IDebuggerWindow.cs
+L13–48</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/IDebuggerWindowGroup.cs#L13-L59">IDebuggerWindowGroup.cs
+L13–59</a>。</p>
+<p>关联阅读：<a href="../GameFramework.html">Base：GameFrameworkModule
+的驱动入口</a>。</p>
+</details></main></body></html>

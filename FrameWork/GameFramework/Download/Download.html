@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Download · 下载</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#172b42;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}header{background:#10394b;color:#fff;padding:2.7rem max(1.2rem,calc((100vw - 1100px)/2));}header h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.18;margin:.4rem 0}header small{color:#9fddd2}header p{margin:.6rem 0 0;color:#e6f1f5}header a{color:#b6f5e9} main{max-width:1140px;margin:auto;padding:1rem 1.25rem 3.5rem}a{color:#126970;text-underline-offset:.18em}h2{margin-top:1.6rem}figure{margin:1rem 0 1.6rem;background:#fff;border:1px solid #d1e0e9;border-radius:12px;overflow:hidden}figure figcaption{padding:.55rem .85rem;border-bottom:1px solid #d1e0e9;background:#eaf3f5}figure a img{display:block;width:100%;max-height:570px;object-fit:contain;}img{max-width:100%;height:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.card{border:1px solid #d1e0e9;border-radius:10px;padding:.65rem .9rem;background:#fff}.card h3{margin:.1rem 0}.card p{margin:.2rem 0 .45rem;color:#486177}.links{display:flex;gap:.65rem;flex-wrap:wrap}.muted{color:#50667c}nav{display:flex;gap:1rem;flex-wrap:wrap}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d1e0e9;padding:.45rem .55rem;text-align:left;vertical-align:top}pre{padding:1rem;background:#eaf1f5;overflow:auto}code{font-family:Menlo,Consolas,monospace;overflow-wrap:anywhere}details{background:white;border:1px solid #d1e0e9;padding:.55rem .8rem;border-radius:8px}summary{cursor:pointer;font-weight:600} .scroll{overflow:auto}</style></head><body><header><small>GAMEFRAMEWORK / d0c010b / V3</small><h1>Download · 下载</h1><nav><a href="../index.html">返回框架</a><a href="Download.pdf">同名 PDF</a><a href="https://github.com/BoyLei/GameFramework/tree/d0c010b05167c58e92350449d04864a91ca13fd2">固定源码提交</a></nav><p>调度下载、续传、速度和落盘。PDF 每图一页；HTML 另含源码核对说明。</p></header><main><h2>图册目录</h2><section id="ultra-verified"><h3 id="start-通知重入不受保护">Start 通知重入不受保护</h3>
+<p>空闲代理先进入工作链，再执行 Start；任务在 Start
+返回前仍留在等待表。若同一任务在同步 Start 通知中被
+Remove，等待分支先命中并归还任务，不能把两种状态当成完全互斥，也不能保证外层迭代能安全继续。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L285-L315">RemoveTask</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L413-L441">ProcessWaitingTasks</a></p>
+</section><ol><li><a href="#architecture">模块架构</a></li><li><a href="#classes">核心类图</a></li><li><a href="#dispatch">方法与接口调用</a> （修订）</li></ol><figure id="architecture"><figcaption><b>模块架构</b>　<a href="architecture.svg">打开原图／缩放</a>　<a href="architecture.dot">可编辑 DOT</a></figcaption><a href="architecture.svg"><img loading="lazy" src="architecture.svg" alt="模块架构"></a></figure><figure id="classes"><figcaption><b>核心类图</b>　<a href="classes.svg">打开原图／缩放</a>　<a href="classes.dot">可编辑 DOT</a></figcaption><a href="classes.svg"><img loading="lazy" src="classes.svg" alt="核心类图"></a></figure><figure id="dispatch"><figcaption><b>方法与接口调用</b>　<a href="dispatch.svg">打开原图／缩放</a>　<a href="dispatch.mmd">可编辑 Mermaid</a></figcaption><a href="dispatch.svg"><img loading="lazy" src="dispatch.svg" alt="方法与接口调用"></a></figure><h2>方法调度与源码证据</h2><h1 id="download-方法级调用与接口分派">Download
+方法级调用与接口分派</h1>
+<p><a href="#dispatch">回看方法调度图</a></p>
+<ul>
+<li>Start 先打开临时文件并定位末尾，再通知开始事件，随后根据偏移选择
+Helper 的两个 Download 重载（非零偏移才续传）。Helper
+字节事件只驱动写入与 Flush；长度事件才驱动 Manager 的公开进度及
+DownloadCounter。</li>
+<li>Complete 校验保存长度后调用 Helper.Reset、关流、删除旧目标并
+Move，再设 Status=Done、通知成功、最后置 Done。长度不一致抛异常，不走
+Failure。Error 由 Helper 的 DeleteDownloading 决定临时文件去留；超时生成
+false，后续重新提交才可能续传。Start 捕获异常并生成 Error 后返回
+UnknownError，TaskPool
+在当次派发内回收；其他正常异步完成由运行队列回收。</li>
+<li>Helper 事件订阅发生在 Agent.Initialize，事件在发出者的调用栈直达
+Agent；没有核心线程切换。主动 Remove 仅通过 Reset 停止/清理 Helper
+并回收任务，不经过公开失败路径。</li>
+</ul>
+<p>源码定位：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.cs#L240-L253">Download/DownloadManager.cs:240–253</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.DownloadAgent.cs#L131-L235">Download/DownloadManager.DownloadAgent.cs:131–235</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.DownloadAgent.cs#L287-L371">Download/DownloadManager.DownloadAgent.cs:287–371</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L391-L444">Base/TaskPool/TaskPool.cs:391–446</a></p>
+<details><summary>补充说明与文件索引</summary><h1 id="download文件下载与断点续传">Download｜文件下载与断点续传</h1>
+<p><a href="../README.md">返回总览</a> · <a href="../Network/Network.html">Network</a> · <a href="../Download/Download.html">Download</a> · <a href="../WebRequest/WebRequest.html">WebRequest</a></p>
+<h2 id="架构谁发起谁执行何时回调">架构：谁发起、谁执行、何时回调</h2>
+<p><strong>职责边界。</strong> Download 的成功产物是本地文件。Manager
+管任务、总速度和对外事件；Agent 管临时文件与单任务进度；平台 Helper
+决定实际网络传输。它与 WebRequest 共享调度机制，但不是 WebRequest
+的包装。</p>
+<p>首个请求前必须至少注册一个
+Helper；每次注册只新增一个代理。并行上限取决于代理数，不是请求数。共享的
+TaskPool 按优先级降序排队，同优先级先进先出；每次 Update
+先处理工作代理，再把等待任务派给空闲代理。Paused 只跳过池轮询，并不调用
+Helper 暂停底层传输。</p>
+<p>取消按 serialId、tag 或全部：等待任务直接移除；运行中的代理 Reset
+后回到空闲栈，任务归还
+ReferencePool。这不是失败通知。正常完成时代理先通知业务再设置
+Task.Done，后续池轮询才回收。任务状态 Todo / Doing / Done / Error
+与调度器读取的 Done 布尔值不是同一字段。</p>
+<p><strong>一次断点续传。</strong> Start 打开目标名加
+<code>.download</code>
+的临时文件，若已存在则定位到末尾；已有长度非零就走带起始偏移的 Download
+重载。UpdateBytes 才实际写 FileStream 并累计 SavedLength，达到 FlushSize
+后 Flush；UpdateLength
+则累计下载进度、触发进度事件及全局速度统计。两类回调都重置无进展计时；默认超时
+30 秒，默认 Flush 阈值 1 MiB。</p>
+<p><strong>完成与失败。</strong> Complete
+对比已保存长度与起点加本次下载长度；不一致直接抛异常，不是普通 Failure
+事件。正常时关闭流，删除已有最终文件，再将临时文件 Move
+为目标名，这两步不是原子替换。Error 关闭流，由 DeleteDownloading
+决定是否删除临时文件。超时走
+Error(false)，保留临时文件；保留只让下一次提交有机会续传，不会自动重试。没有在此层校验哈希或按路径合并任务。</p>
+<p><strong>扩展和线程。</strong> 实现
+IDownloadAgentHelper，区分字节、增量长度、完成、错误四类事件。代理在事件调用栈中写文件、改变状态、触发订阅者；核心没有回主线程的调度器。不要假定文件写入在后台。四个公共事件参数（Start
+/ Update / Success / Failure）和四个 Helper
+事件参数按职责合并展示，完整类型与源码见下。</p>
+<h2 id="类图与源码入口">类图与源码入口</h2>
+<p>关系按边标注：空三角指向基类或接口，实心菱形位于持有方；组合框列出同职责的多个类型，不表示它们互相继承。图的可编辑源：<a href="architecture.dot">架构</a> / <a href="classes.dot">类图</a>。</p>
+<ul>
+<li>任务入队与校验：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.cs#L394-L415">Download/DownloadManager.cs:394–415</a></li>
+<li>更新、归还与再次派发：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L391-L444">Base/TaskPool/TaskPool.cs:391–444</a></li>
+<li>排序与按编号取消：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L257-L318">Base/TaskPool/TaskPool.cs:257–318</a></li>
+<li>转发后归还事件对象：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.cs#L445-L484">Download/DownloadManager.cs:445–484</a></li>
+<li>打开文件、选择续传、异常：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.DownloadAgent.cs#L176-L235">Download/DownloadManager.DownloadAgent.cs:176–235</a></li>
+<li>字节、长度、替换与错误清理：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.DownloadAgent.cs#L287-L371">Download/DownloadManager.DownloadAgent.cs:287–371</a></li>
+<li>滚动采样与速度计算：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.DownloadCounter.cs#L88-L160">Download/DownloadManager.DownloadCounter.cs:88–160</a></li>
+</ul>
+<h3 id="本模块源文件索引">本模块源文件索引</h3>
+<p>每行定位类型定义；Manager 的多个 partial
+文件共同构成一个管理器，不是彼此调用的多个管理器。</p>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/Constant.cs#L13-L20">Download/Constant.cs:13–20</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadAgentHelperCompleteEventArgs.cs#L13-L57">Download/DownloadAgentHelperCompleteEventArgs.cs:13–57</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadAgentHelperErrorEventArgs.cs#L13-L65">Download/DownloadAgentHelperErrorEventArgs.cs:13–65</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadAgentHelperUpdateBytesEventArgs.cs#L13-L94">Download/DownloadAgentHelperUpdateBytesEventArgs.cs:13–94</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadAgentHelperUpdateLengthEventArgs.cs#L13-L57">Download/DownloadAgentHelperUpdateLengthEventArgs.cs:13–57</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadFailureEventArgs.cs#L13-L104">Download/DownloadFailureEventArgs.cs:13–104</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.DownloadAgent.cs#L18-L375">Download/DownloadManager.DownloadAgent.cs:18–375</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.DownloadCounter.DownloadCounterNode.cs#L14-L64">Download/DownloadManager.DownloadCounter.DownloadCounterNode.cs:14–64</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.DownloadCounter.cs#L12-L170">Download/DownloadManager.DownloadCounter.cs:12–170</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.DownloadTask.cs#L15-L143">Download/DownloadManager.DownloadTask.cs:15–143</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.DownloadTaskStatus.cs#L15-L38">Download/DownloadManager.DownloadTaskStatus.cs:15–38</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.cs#L16-L486">Download/DownloadManager.cs:16–486</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadStartEventArgs.cs#L13-L104">Download/DownloadStartEventArgs.cs:13–104</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadSuccessEventArgs.cs#L13-L104">Download/DownloadSuccessEventArgs.cs:13–104</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadUpdateEventArgs.cs#L13-L104">Download/DownloadUpdateEventArgs.cs:13–104</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/IDownloadAgentHelper.cs#L15-L66">Download/IDownloadAgentHelper.cs:15–66</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/IDownloadManager.cs#L16-L240">Download/IDownloadManager.cs:16–240</a></li>
+</ul>
+</details><section id="revision-v3"><h2>本版修图依据</h2><h1 id="下载正常回收主动移除同步启动失败">下载：正常回收、主动移除、同步启动失败</h1>
+<ul>
+<li>主动 RemoveDownload 直接进入
+TaskPool.RemoveTask。等待中只摘任务并归池；运行中才
+Reset、归还代理、摘除工作节点、归还任务。两条路径都不经过
+ProcessRunningTasks，也不合成 Failure。</li>
+<li>Start 捕获异常后走 Error；若错误处理正常返回，Start 返回
+UnknownError，由 ProcessWaitingTasks
+当次归还代理和任务，不等后续帧。Complete 校验和 Helper
+错误分支另画；下载计时是无进度超时，两类进度事件均清零计时。</li>
+</ul>
+<h2 id="对照源码">对照源码</h2>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.cs#L416-L424">DownloadManager：移除入口</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.DownloadAgent.cs#L138-L253">DownloadAgent：Start、Reset
+与超时</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.DownloadAgent.cs#L287-L371">DownloadAgent：写入、完成校验和错误</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L280-L315">TaskPool：主动移除</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L391-L441">TaskPool：运行与等待队列</a></li>
+</ul>
+</section></main></body></html>

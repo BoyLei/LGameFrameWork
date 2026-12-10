@@ -1,0 +1,27 @@
+digraph atlas {
+graph [bgcolor="#f8fafc", fontname="Noto Sans CJK SC", fontcolor="#18394a", fontsize=19, label="资源｜加载任务继承树与代理契约", labelloc=t, rankdir=TB, nodesep=0.33, ranksep=0.52, pad=0.26];
+node [shape=box,style="rounded,filled",color="#74a4a7",fillcolor="white",fontcolor="#163747",fontname="Noto Sans CJK SC",fontsize=12,margin="0.17,0.11"];
+edge [color="#526e85", fontcolor="#415b70",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=0.7];
+ldr [label="ResourceLoader\nLoadDependencyAsset / AddLoadResourceAgentHelper",fillcolor="#d5f2ee"];
+pool [label="TaskPool<LoadResourceTaskBase>\nAddTask / AddAgent / Update"];
+agt [label="LoadResourceAgent\nStart / Reset / Shutdown"];
+ifc [label="ITaskAgent<LoadResourceTaskBase>"];
+help [label="ILoadResourceAgentHelper\nReadFile / ReadBytes / ParseBytes / LoadAsset"];
+task [label="LoadResourceTaskBase\nResourceInfo / m_DependencyAssets / LoadMain"];
+base [label="TaskBase"];
+at [label="LoadAssetTask\nLoadAssetCallbacks"];
+st [label="LoadSceneTask\nLoadSceneCallbacks"];
+dt [label="LoadDependencyAssetTask\nm_MainTask / OnLoadAssetFailure"];
+bin [label="LoadBinaryInfo : IReference\nResourceInfo / LoadBinaryCallbacks / UserData"];
+ldr -> pool [label="拥有任务池"];
+ldr -> bin [label="普通文件二进制回调上下文"];
+pool -> agt [label="调度代理"];
+agt -> ifc [label="实现",style=dashed,arrowhead=empty];
+agt -> help [label="调用并订阅"];
+agt -> task [label="当前执行"];
+task -> base [label="继承",arrowhead=empty];
+at -> task [label="继承",arrowhead=empty];
+st -> task [label="继承",arrowhead=empty];
+dt -> task [label="继承",arrowhead=empty];
+dt -> task [label="向直接父任务报告依赖完成或失败"];
+}

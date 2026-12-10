@@ -1,0 +1,27 @@
+digraph atlas {
+graph [bgcolor="#f8fafc", fontname="Noto Sans CJK SC", fontcolor="#18394a", fontsize=19, label="对象池｜类型、对象与业务目标", labelloc=t, rankdir=TB, nodesep=0.33, ranksep=0.52, pad=0.26];
+node [shape=box,style="rounded,filled",color="#74a4a7",fillcolor="white",fontcolor="#163747",fontname="Noto Sans CJK SC",fontsize=12,margin="0.17,0.11"];
+edge [color="#526e85", fontcolor="#415b70",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=0.7];
+mgr [label="ObjectPoolManager\nm_ObjectPools / InternalCreateObjectPool",fillcolor="#d5f2ee"];
+mi [label="IObjectPoolManager"];
+gm [label="GameFrameworkModule"];
+pool [label="ObjectPool<T>\nRegister / Spawn / Unspawn / ReleaseObject"];
+pi [label="IObjectPool<T>"];
+pb [label="ObjectPoolBase\nUpdate / Shutdown / ReleaseAllUnused"];
+obj [label="Object<T> : IReference\nm_Object / m_SpawnCount"];
+base [label="T : ObjectBase\nTarget / Locked / Priority / LastUseTime\nOnSpawn / OnUnspawn / Release"];
+ref [label="IReference"];
+info [label="ObjectInfo\n供 GetAllObjectInfos 查询的快照"];
+cb [label="ReleaseObjectFilterCallback<T>\n候选、数量、过期时间 → 淘汰列表"];
+mgr -> mi [label="实现",style=dashed,arrowhead=empty];
+mgr -> gm [label="继承",arrowhead=empty];
+mgr -> pool [label="拥有并按键管理"];
+pool -> pi [label="实现",style=dashed,arrowhead=empty];
+pool -> pb [label="继承",arrowhead=empty];
+pool -> obj [label="按名字和 Target 索引"];
+obj -> ref [label="实现",style=dashed,arrowhead=empty];
+obj -> base [label="包装业务对象"];
+base -> ref [label="实现",style=dashed,arrowhead=empty];
+pool -> cb [label="调用筛选"];
+pool -> info [label="生成快照"];
+}

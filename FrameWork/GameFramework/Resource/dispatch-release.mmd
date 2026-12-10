@@ -1,0 +1,23 @@
+flowchart TD
+  unloadAsset["ResourceManager.UnloadAsset"] --> loaderAsset["ResourceLoader.UnloadAsset"]
+  loaderAsset --> aUnspawn["资产池 Unspawn"]
+  aUnspawn --> aOnUnspawn["AssetObject.OnUnspawn<br/>逐个归还依赖资产"]
+  aOnUnspawn -.->|对每个依赖| aUnspawn
+
+  unloadScene["ResourceManager.UnloadScene"] --> loaderScene["ResourceLoader.UnloadScene"]
+  loaderScene --> lookup{"scene → asset 映射存在？"}
+  lookup -->|否| noMap["同步抛错；未调用宿主"]
+  lookup -->|是| remove["删除映射"]
+  remove -->|1| aUnspawn
+  remove -->|2：归还成功后| releaseObj["资产池 ReleaseObject：尝试淘汰"]
+  releaseObj -->|命中且无借用、未锁、允许释放| releaseAsset["AssetObject.Release(false)"]
+  releaseObj -.->|正常返回，不论是否淘汰| hostUnload["3：IResourceHelper.UnloadScene"]
+  hostUnload -->|失败回调| noRestore["Scene 层仅撤回 unloading<br/>资源层不重建映射"]
+
+  poolEvict["各池自动或显式淘汰"] --> releaseAsset
+  poolEvict --> releaseResource["ResourceObject.Release(false)"]
+  releaseAsset --> unspawnResource["减少资产依赖保护计数<br/>并归还所属资源"]
+  unspawnResource --> assetTarget["清资产索引，再委托 IResourceHelper.Release"]
+  releaseResource --> resourceTarget["减跨资源依赖计数<br/>并委托 IResourceHelper.Release"]
+  classDef warn fill:#fff3e0,stroke:#b87333,color:#603b16
+  class noMap,noRestore warn

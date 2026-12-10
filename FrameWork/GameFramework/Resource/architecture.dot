@@ -1,0 +1,26 @@
+digraph atlas {
+graph [bgcolor="#f8fafc", fontname="Noto Sans CJK SC", fontcolor="#18394a", fontsize=19, label="资源｜从发布清单到业务回调", labelloc=t, rankdir=TB, nodesep=0.33, ranksep=0.52, pad=0.26];
+node [shape=box,style="rounded,filled",color="#74a4a7",fillcolor="white",fontcolor="#163747",fontname="Noto Sans CJK SC",fontsize=12,margin="0.17,0.11"];
+edge [color="#526e85", fontcolor="#415b70",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=0.7];
+mgr [label="ResourceManager\n设置模式与辅助器，按帧推进",fillcolor="#d5f2ee"];
+pkg [label="Package：ResourceIniter\n读取随包清单"];
+upd [label="Updatable / UpdatableWhilePlaying\n版本检查、比对、更新"];
+meta [label="运行时索引\nAssetInfo → ResourceName → ResourceInfo"];
+ld [label="ResourceLoader\n解析依赖、建任务、查池"];
+ag [label="LoadResourceAgent\n等待就绪 / 去重 / 读入 / 加载"];
+hlp [label="ILoadResourceAgentHelper\n宿主实现读文件、解析与实际加载"];
+pool [label="AssetObject / ResourceObject\n多取池、依赖计数与最终释放"];
+cb [label="LoadAssetCallbacks / LoadSceneCallbacks\n回报成功、失败、进度、依赖"];
+bin [label="二进制单独入口 LoadBinary\nIResourceHelper.LoadBytes 或文件系统读取"];
+mgr -> pkg [label="包模式"];
+mgr -> upd [label="可更新模式"];
+pkg -> meta [label="建表"];
+upd -> meta [label="建表及标记 Ready"];
+mgr -> ld [label="请求"];
+meta -> ld [label="提供位置、类型与依赖"];
+ld -> ag [label="TaskPool 调度"];
+ag -> hlp [label="委托并监听事件"];
+ag -> pool [label="缓存与复用"];
+ag -> cb [label="通过任务转发"];
+ld -> bin [label="不走普通资产对象池"];
+}

@@ -1,0 +1,24 @@
+digraph G {
+graph [bgcolor="#f8fafc",fontname="Noto Sans CJK SC",rankdir=TB,pad=".25",nodesep=".35",ranksep=".48",labelloc=t,label="Config · 类型与关系"];
+node [shape=box,style="rounded,filled",color="#a7c7c8",fillcolor="white",fontname="Noto Sans CJK SC",fontsize=11,margin=".16,.10"];
+edge [color="#526e85",fontcolor="#35566d",fontname="Noto Sans CJK SC",fontsize=9,arrowsize=.7];
+n0 [label="ConfigManager\nm_ConfigDatas / AddConfig",fillcolor="#d9f3ee"];
+n1 [label="IConfigManager",fillcolor="#d9f3ee"];
+n2 [label="GameFrameworkModule\nUpdate / Shutdown"];
+n3 [label="IDataProvider<IConfigManager>"];
+n4 [label="DataProvider<IConfigManager>\nReadData / ParseData"];
+n5 [label="IDataProviderHelper<IConfigManager>\nReadData / ParseData / ReleaseDataAsset"];
+n6 [label="IResourceManager"];
+n7 [label="ConfigManager.ConfigData（私有结构体）\nBoolValue : bool / IntValue : int\nFloatValue : float / StringValue : string"];
+n8 [label="IConfigHelper\n空接口"];
+n0 -> n1 [label="实现",style=dashed,arrowhead=empty];
+n0 -> n2 [label="继承",arrowhead=empty];
+n1 -> n3 [label="继承",arrowhead=empty];
+n4 -> n3 [label="实现",style=dashed,arrowhead=empty];
+n0 -> n4 [label="组合：1",dir=both,arrowtail=diamond,arrowhead=none];
+n4 -> n5 [label="依赖：格式解析",style=dashed];
+n4 -> n6 [label="依赖：读取资源",style=dashed];
+n0 -> n7 [label="组合：字典",dir=both,arrowtail=diamond,arrowhead=none];
+n0 -> n8 [label="关联：注入"];
+
+}

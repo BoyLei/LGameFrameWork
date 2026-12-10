@@ -1,0 +1,16 @@
+digraph G {
+graph [bgcolor="#f8fafc",fontname="Noto Sans CJK SC",rankdir=TB,pad=".25",nodesep=".35",ranksep=".48",labelloc=t,label="DataNode · 运行架构"];
+node [shape=box,style="rounded,filled",color="#a7c7c8",fillcolor="white",fontname="Noto Sans CJK SC",fontsize=11,margin=".16,.10"];
+edge [color="#526e85",fontcolor="#35566d",fontname="Noto Sans CJK SC",fontsize=9,arrowsize=.7];
+n0 [label="IDataNodeManager\nGetNode / SetData / RemoveNode",fillcolor="#d9f3ee"];
+n1 [label="路径拆分\n从给定 node 或 <Root> 出发",fillcolor="#d9f3ee"];
+n2 [label="GetChild\n逐级只读查找"];
+n3 [label="GetOrAddChild\n必要时从池取得新节点"];
+n4 [label="SetData\n释放旧 Variable；接管新值"];
+n5 [label="RemoveChild / Shutdown\n释放被移除子树或根"];
+n0 -> n1 [label="解析路径"];
+n1 -> n2 [label="只读 / 删除定位"];
+n1 -> n3 [label="写入定位"];
+n3 -> n4 [label="叶节点"];
+n2 -> n5 [label="找到后由父节点移除；关闭释放根"];
+}

@@ -1,0 +1,21 @@
+digraph G {
+graph [bgcolor="#f8fafc",rankdir=TB,pad=.22,nodesep=.32,ranksep=.55,fontname="Noto Sans CJK SC"];
+node [shape=box,style="rounded,filled",color="#7897a2",fillcolor="white",fontname="Noto Sans CJK SC",fontsize=11,margin=".15,.09"];
+edge [color="#526e85",fontcolor="#415a70",fontname="Noto Sans CJK SC",fontsize=10];
+api [label="调用方\nAddDownload → serialId",fillcolor="#d8f2ed"];
+mgr [label="DownloadManager\n验证参数 / 注册代理",fillcolor="#ffffff"];
+pool [label="TaskPool<DownloadTask>\n等待队列 → 工作代理 / 空闲栈",fillcolor="#ffffff"];
+agent [label="DownloadAgent\n一个代理当前只处理一个任务",fillcolor="#d8f2ed"];
+helper [label="IDownloadAgentHelper\n平台实现：开始传输 / Reset",fillcolor="#ffffff"];
+event [label="调用方订阅的管理器事件\n同步调用后释放事件参数",fillcolor="#ffffff"];
+fs [label="目标路径.download\n追加 / Flush / 完成后 Move",fillcolor="#d8f2ed"];
+speed [label="DownloadCounter\n统计字节增量，不参与校验",fillcolor="#ffffff"];
+api -> mgr [label="提交",arrowhead=vee];
+mgr -> pool [label="AddTask / Update",arrowhead=vee];
+pool -> agent [label="Start / Update / Reset",arrowhead=vee];
+agent -> helper [label="调用传输入口",arrowhead=vee];
+helper -> agent [label="完成 / 错误",arrowhead=vee];
+agent -> event [label="经 Manager 转发",arrowhead=vee];
+agent -> fs [label="分块写入",arrowhead=vee];
+agent -> speed [label="经 Manager 记录进度",arrowhead=vee];
+}

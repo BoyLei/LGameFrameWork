@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Config · 全局配置</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#172b42;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}header{background:#10394b;color:#fff;padding:2.7rem max(1.2rem,calc((100vw - 1100px)/2));}header h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.18;margin:.4rem 0}header small{color:#9fddd2}header p{margin:.6rem 0 0;color:#e6f1f5}header a{color:#b6f5e9} main{max-width:1140px;margin:auto;padding:1rem 1.25rem 3.5rem}a{color:#126970;text-underline-offset:.18em}h2{margin-top:1.6rem}figure{margin:1rem 0 1.6rem;background:#fff;border:1px solid #d1e0e9;border-radius:12px;overflow:hidden}figure figcaption{padding:.55rem .85rem;border-bottom:1px solid #d1e0e9;background:#eaf3f5}figure a img{display:block;width:100%;max-height:570px;object-fit:contain;}img{max-width:100%;height:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.card{border:1px solid #d1e0e9;border-radius:10px;padding:.65rem .9rem;background:#fff}.card h3{margin:.1rem 0}.card p{margin:.2rem 0 .45rem;color:#486177}.links{display:flex;gap:.65rem;flex-wrap:wrap}.muted{color:#50667c}nav{display:flex;gap:1rem;flex-wrap:wrap}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d1e0e9;padding:.45rem .55rem;text-align:left;vertical-align:top}pre{padding:1rem;background:#eaf1f5;overflow:auto}code{font-family:Menlo,Consolas,monospace;overflow-wrap:anywhere}details{background:white;border:1px solid #d1e0e9;padding:.55rem .8rem;border-radius:8px}summary{cursor:pointer;font-weight:600} .scroll{overflow:auto}</style></head><body><header><small>GAMEFRAMEWORK / d0c010b / V3</small><h1>Config · 全局配置</h1><nav><a href="../index.html">返回框架</a><a href="Config.pdf">同名 PDF</a><a href="https://github.com/BoyLei/GameFramework/tree/d0c010b05167c58e92350449d04864a91ca13fd2">固定源码提交</a></nav><p>管理全局只读配置、接入数据读取。PDF 每图一页；HTML 另含源码核对说明。</p></header><main><h2>图册目录</h2><ol><li><a href="#architecture">模块架构</a></li><li><a href="#classes">核心类图</a></li><li><a href="#dispatch">方法与接口调用</a> （修订）</li></ol><figure id="architecture"><figcaption><b>模块架构</b>　<a href="architecture.svg">打开原图／缩放</a>　<a href="architecture.dot">可编辑 DOT</a></figcaption><a href="architecture.svg"><img loading="lazy" src="architecture.svg" alt="模块架构"></a></figure><figure id="classes"><figcaption><b>核心类图</b>　<a href="classes.svg">打开原图／缩放</a>　<a href="classes.dot">可编辑 DOT</a></figcaption><a href="classes.svg"><img loading="lazy" src="classes.svg" alt="核心类图"></a></figure><figure id="dispatch"><figcaption><b>方法与接口调用</b>　<a href="dispatch.svg">打开原图／缩放</a>　<a href="dispatch.mmd">可编辑 Mermaid</a></figcaption><a href="dispatch.svg"><img loading="lazy" src="dispatch.svg" alt="方法与接口调用"></a></figure><h2>方法调度与源码证据</h2><h2 id="config方法分派判读">Config｜方法分派判读</h2>
+<p>接口上的 <code>ReadData</code> 和 <code>ParseData</code> 由
+ConfigManager 的具体实现委托给 provider；注入的 IConfigHelper
+是空接口，解析实际调用 IDataProviderHelper<iconfigmanager>。AddConfig
+不覆盖已有键；空键在 GetConfigData
+抛错，带默认值的读法也不会吞掉空键错误。RemoveAllConfigs
+才清字典，父类生命周期分派到 ConfigManager.Shutdown 不会清字典。直接
+ParseData 的 false 原样返回，不会发 ReadDataFailure。</iconfigmanager></p>
+<p><strong>不经过失败事件的路径。</strong> <code>HasAsset</code>
+返回不支持的状态（含不存在）、文件系统二进制同步读取实际长度与预期不符时，直接抛异常，即使订阅了
+<code>ReadDataFailure</code>
+也不会收到通知。普通资源或磁盘二进制的<strong>加载失败回调</strong>才按订阅情况决定通知或抛异常；在成功回调中
+helper 返回 false 或抛异常也走这一处理方式。直接 <code>ParseData</code>
+不发读取事件。普通资源加载成功回调的 <code>finally</code>
+总会尝试释放资源对象；事件参数只在订阅委托正常返回后归池。</p>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Config/ConfigManager.cs#L184-L284">输入入口委托</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Config/ConfigManager.cs#L120-L130">Shutdown
+空实现</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Config/ConfigManager.cs#L330-L351">整数查询</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Config/ConfigManager.cs#L415-L485">增删与私有查找</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L182-L247">ReadData
+四个资源条件及文件系统同步分支</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L264-L374">ParseData
+文本与二进制边界验证</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L402-L496">资源回调、错误事件与释放</a></li>
+</ul>
+<details><summary>补充说明与文件索引</summary><h1 id="config一个配置键保留四种值视图">Config｜一个配置键保留四种值视图</h1>
+<p><a href="architecture.dot">架构图 DOT</a> · <a href="classes.dot">类图 DOT</a></p>
+<h2 id="数据与时序">数据与时序</h2>
+<p>例如写入 <code>AddConfig("port","0012")</code>，一次调用分别执行
+bool、int、float 的 TryParse，再连同原文存为一个私有值类型。所以 GetInt
+返回 12，GetString 保留前导零，GetBool 得到
+false；没有“先推断唯一类型”的过程。接入层也可直接给四个值。字符串键按
+Ordinal 比较；重名返回 false，不覆盖。</p>
+<p>缺失键的无默认值 getter
+抛异常；带默认值的重载才回退，空键名本身非法。删除单键 / 清空分别使用
+RemoveConfig / RemoveAllConfigs；模块的 Update、Shutdown
+都是空实现，不能把 Shutdown 当作重新载入配置。</p>
+<h3 id="从资源读还是直接解析">从资源读，还是直接解析？</h3>
+<p><code>ReadData(assetName)</code> 调用资源管理器的
+<code>HasAsset</code>：普通资源走 <code>LoadAsset</code>
+回调、磁盘二进制走 <code>LoadBinary</code>
+回调、文件系统二进制则<strong>同步</strong>读入静态缓存并立即交给
+helper。缓存按闭合泛型类型共享，不应把这段工作区作为长期持有的数据。已有文本或
+byte 切片时，<code>ParseData</code> 直接调用解析
+helper，不需要先走资源加载。文件格式和拆分策略属于接入层，不是管理器自带的协议。</p>
+<p>资源读取有成功、失败、进度、依赖四类事件，不表示每个分支都会发出全部事件。标准事件参数在回调后归还引用池，不宜跨回调持有；普通资源成功回调在
+<code>finally</code> 里交给 helper 释放资源对象。</p>
+<p>此闭合类型是 DataProvider<iconfigmanager>。IConfigHelper
+只作为空接口被保存，实际解析职责在
+IDataProviderHelper<iconfigmanager>。</iconfigmanager></iconfigmanager></p>
+<h2 id="类型与依赖">类型与依赖</h2>
+<p>空心三角指向基类或接口；实心菱形位于持有端。标注“依赖”的虚线表示调用或注入，不表示所有权。</p>
+<h2 id="对照源码">对照源码</h2>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Config/ConfigManager.cs#L17-L32">初始化、容器与
+provider</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Config/ConfigManager.cs#L120-L162">生命周期及
+helper 注入</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Config/ConfigManager.cs#L292-L325">getter
+缺键语义</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Config/ConfigManager.cs#L415-L487">四值转换、唯一键及移除</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Config/ConfigManager.ConfigData.cs#L15-L61">ConfigData
+的四项只读字段</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L182-L247">共享读取分支与同步二进制缓存</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L253-L374">内存解析与切片边界</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L402-L496">资源回调、事件回收与
+ReleaseDataAsset</a></li>
+</ul>
+<p>关联模块：<a href="../Resource/Resource.html">Resource</a>、<a href="../DataTable/DataTable.html">DataTable</a>、<a href="../Setting/Setting.html">Setting</a>。</p>
+</details></main></body></html>

@@ -1,0 +1,14 @@
+flowchart TD
+  Setup["宿主：注入 IFsmManager 与流程实例"] --> Init["ProcedureManager.Initialize"]
+  Init --> Ready["由 FsmManager 创建无名 FSM，逐流程 OnInit"]
+  Ready -- "显式选首流程" --> Begin["StartProcedure → IFsm.Start → OnEnter"]
+  Begin --> Current["当前流程"]
+  Frame["宿主帧轮询：FsmManager.Update"] --> Current
+  Current -- "OnUpdate 内按业务决定" --> Transition["同步 ChangeState，结束旧流程并进入新流程"]
+  Transition --> Current
+  Ready -- "关闭时可尚未启动" --> Destroy["ProcedureManager.Shutdown → DestroyFsm"]
+  Current -- "关闭时已经启动" --> Destroy
+  Destroy --> Condition{"存在当前流程？"}
+  Condition -- "是" --> Leave["当前流程 OnLeave(true)"]
+  Leave --> Every["全部登记流程 OnDestroy"]
+  Condition -- "否" --> Every

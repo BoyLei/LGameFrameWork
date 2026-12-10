@@ -1,0 +1,30 @@
+flowchart TD
+  request["ISceneManager.LoadScene"] --> sm["SceneManager.LoadScene"]
+  sm --> guard{"参数和依赖有效，且非 loading / unloading / loaded？"}
+  guard -->|否| refused["同步拒绝，不进入 Resource"]
+  guard -->|是：先加入 loading| rm["IResourceManager.LoadScene → ResourceManager.LoadScene"]
+  rm --> loader["ResourceLoader.LoadScene"]
+  loader --> pre{"主场景资产检查通过且非二进制？"}
+  pre -->|否：当前栈内| loadFail["SceneManager.LoadSceneFailureCallback<br/>清 loading；通知或抛错"]
+  pre -->|是| task["创建 LoadSceneTask，递归检查子树并逐棵入队"]
+  task -->|后续子树预检失败，本主任务不入队；已提交项不撤回| loadFail
+  task -->|全部依赖递归可提交，主任务入队| agent["有空闲代理且依赖、资源满足后加载<br/>ILoadResourceAgentHelper.LoadAsset，isScene = true"]
+  agent -->|宿主完成，先登记 scene → asset| ok["LoadSceneTask.OnLoadAssetSuccess<br/>→ SceneManager.LoadSceneSuccessCallback"]
+  ok --> loaded["移出 loading，再加入 loaded"]
+  agent -->|运行中失败| cb["LoadSceneTask.OnLoadAssetFailure"]
+  cb --> loadFail
+  loadFail -.->|若是运行期依赖失败，且原主任务后来成功| ok
+  agent -.-> update["LoadSceneTask.OnLoadAssetUpdate<br/>仅 LoadScene 进度 → SceneManager"]
+  task -.-> dep["LoadSceneTask.OnLoadDependencyAsset<br/>直接依赖成功 → SceneManager"]
+
+  requestU["ISceneManager.UnloadScene"] --> smU["SceneManager.UnloadScene：拒绝 loading / unloading 或未加载<br/>验证通过后加入 unloading"]
+  smU --> rmU["IResourceManager.UnloadScene → ResourceManager → ResourceLoader"]
+  rmU --> has{"scene → asset 存在？"}
+  has -->|否| thrown["同步抛错；SceneManager 没有 catch 回滚"]
+  has -->|是| drop["删除映射 → Unspawn → 尝试 ReleaseObject"]
+  drop --> helper["IResourceHelper.UnloadScene"]
+  helper -->|成功| okU["SceneManager.UnloadSceneSuccessCallback<br/>移出 unloading 和 loaded"]
+  helper -->|失败| failU["SceneManager.UnloadSceneFailureCallback<br/>只移出 unloading，通知或抛错；映射不恢复"]
+  failU -.->|立即重试| smU
+  classDef warn fill:#fff3e0,stroke:#b87333,color:#603b16
+  class loadFail,thrown,failU warn

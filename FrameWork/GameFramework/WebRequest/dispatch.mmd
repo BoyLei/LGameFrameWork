@@ -1,0 +1,35 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 24
+    rankSpacing: 28
+    wrappingWidth: 300
+    padding: 8
+---
+flowchart TD
+    Submit["WebRequestManager.AddWebRequest → 创建 WebRequestTask"] --> Queue["TaskPool.AddTask：优先级从高到低，同级先入先出"]
+    Queue -. "等待轮询" .-> Dispatch["ProcessWaitingTasks：空闲 Agent 加入工作链后调用 Start"]
+    Dispatch --> Start["设 Doing → AgentStart → Manager 同步通知"]
+    Start -. "开始订阅者或 Helper.Request 同步抛错" .-> Escape["异常离开 Start；不是 Failure 事件，也不是 UnknownError<br/>工作代理与等待节点尚未被 TaskPool 清理"]
+    Start --> Post{"GetPostData 是否为 null？"}
+    Post -->|"是"| NoBody["Helper.Request：不传字节数组"]
+    Post -->|"否，包括空数组"| WithBody["Helper.Request：传 postData"]
+    NoBody --> Keep["Start 正常返回 CanResume：摘去等待节点；Agent 留在工作链"]
+    WithBody --> Keep
+    NoBody -. "Helper 事件" .-> Callbacks{"Complete 或 Error"}
+    WithBody -. "Helper 事件" .-> Callbacks
+    Callbacks -->|"Complete"| Complete["Helper.Reset → Status=Done → Manager 通知 Success 并提供响应 byte[] → Done=true"]
+    Callbacks -->|"Error"| Failure["Helper.Reset → Status=Error → Manager 通知 Failure → Done=true"]
+    Keep -. "轮询未完成任务" .-> Timeout["Agent.Update 累计真实时间；超时构造 Error，不自动重试"]
+    Timeout --> Failure
+    Complete -. "后续运行队列扫描" .-> Poll["ProcessRunningTasks 发现 Done：Reset、归还 Agent、摘工作节点、回收任务"]
+    Failure -. "后续运行队列扫描" .-> Poll
+    Complete -. "同步完成通知也可能重入 Remove：工作代理可被 Reset" .-> Remove
+    Failure -. "同步失败通知同理；返回后访问 m_Task 不保证安全" .-> Remove
+    Remove["WebRequestManager.RemoveWebRequest → TaskPool.RemoveTask"] --> Location{"按 serialId 查状态"}
+    Start -. "同步订阅者可重入" .-> Remove
+    Location -->|"先查等待表，命中即返回"| RemoveWaiting["立即摘除等待节点并回收任务"]
+    Location -->|"等待未命中，再查工作代理"| RemoveRunning["立即 Reset、归还 Agent、摘工作节点、回收任务"]
+    RemoveWaiting -. "若是 Start 内重入" .-> Reentry["当前节点已被移除，Start 尚未返回；外层仍会按 Start 状态处理旧节点"]
+    Location -->|"未找到"| NotFound["返回 false"]
+    RemoveRunning --> NoFailure["不合成 Failure；核心调用 Helper.Reset，底层取消由 Helper 实现"]

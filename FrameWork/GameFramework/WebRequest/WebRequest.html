@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WebRequest · 网络请求</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#172b42;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}header{background:#10394b;color:#fff;padding:2.7rem max(1.2rem,calc((100vw - 1100px)/2));}header h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.18;margin:.4rem 0}header small{color:#9fddd2}header p{margin:.6rem 0 0;color:#e6f1f5}header a{color:#b6f5e9} main{max-width:1140px;margin:auto;padding:1rem 1.25rem 3.5rem}a{color:#126970;text-underline-offset:.18em}h2{margin-top:1.6rem}figure{margin:1rem 0 1.6rem;background:#fff;border:1px solid #d1e0e9;border-radius:12px;overflow:hidden}figure figcaption{padding:.55rem .85rem;border-bottom:1px solid #d1e0e9;background:#eaf3f5}figure a img{display:block;width:100%;max-height:570px;object-fit:contain;}img{max-width:100%;height:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.card{border:1px solid #d1e0e9;border-radius:10px;padding:.65rem .9rem;background:#fff}.card h3{margin:.1rem 0}.card p{margin:.2rem 0 .45rem;color:#486177}.links{display:flex;gap:.65rem;flex-wrap:wrap}.muted{color:#50667c}nav{display:flex;gap:1rem;flex-wrap:wrap}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d1e0e9;padding:.45rem .55rem;text-align:left;vertical-align:top}pre{padding:1rem;background:#eaf1f5;overflow:auto}code{font-family:Menlo,Consolas,monospace;overflow-wrap:anywhere}details{background:white;border:1px solid #d1e0e9;padding:.55rem .8rem;border-radius:8px}summary{cursor:pointer;font-weight:600} .scroll{overflow:auto}</style></head><body><header><small>GAMEFRAMEWORK / d0c010b / V3</small><h1>WebRequest · 网络请求</h1><nav><a href="../index.html">返回框架</a><a href="WebRequest.pdf">同名 PDF</a><a href="https://github.com/BoyLei/GameFramework/tree/d0c010b05167c58e92350449d04864a91ca13fd2">固定源码提交</a></nav><p>调度短请求、响应和超时。PDF 每图一页；HTML 另含源码核对说明。</p></header><main><h2>图册目录</h2><section id="ultra-verified"><h3 id="start-通知重入不受保护">Start 通知重入不受保护</h3>
+<p>空闲代理先进入工作链，再执行 Start；任务在 Start
+返回前仍留在等待表。若同一任务在同步 Start 通知中被
+Remove，等待分支先命中并归还任务，不能把两种状态当成完全互斥，也不能保证外层迭代能安全继续。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L285-L315">RemoveTask</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L413-L441">ProcessWaitingTasks</a></p>
+</section><ol><li><a href="#architecture">模块架构</a></li><li><a href="#classes">核心类图</a></li><li><a href="#dispatch">方法与接口调用</a> （修订）</li></ol><figure id="architecture"><figcaption><b>模块架构</b>　<a href="architecture.svg">打开原图／缩放</a>　<a href="architecture.dot">可编辑 DOT</a></figcaption><a href="architecture.svg"><img loading="lazy" src="architecture.svg" alt="模块架构"></a></figure><figure id="classes"><figcaption><b>核心类图</b>　<a href="classes.svg">打开原图／缩放</a>　<a href="classes.dot">可编辑 DOT</a></figcaption><a href="classes.svg"><img loading="lazy" src="classes.svg" alt="核心类图"></a></figure><figure id="dispatch"><figcaption><b>方法与接口调用</b>　<a href="dispatch.svg">打开原图／缩放</a>　<a href="dispatch.mmd">可编辑 Mermaid</a></figcaption><a href="dispatch.svg"><img loading="lazy" src="dispatch.svg" alt="方法与接口调用"></a></figure><section id="independent-review"><h2>三轮复核补注</h2><p>WebRequest.Start 的同步开始订阅者或 Helper.Request 若直接抛异常，不能套用正常 Failure 事件或 StartTaskStatus.UnknownError 的路径。TaskPool 在 Start 之前已把代理插进工作队列，但等待节点尚未摘除；外层没有在异常后复位这两份状态。Download 有自己不同的 catch 路径，不从此处推断它的所有异常行为。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.WebRequestAgent.cs#L110-L136">WebRequestAgent.Start</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.cs#L453-L460">同步通知</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L418-L438">TaskPool 先挂代理</a></p>
+</section><h2>方法调度与源码证据</h2><h1 id="webrequest-方法级调用与接口分派">WebRequest
+方法级调用与接口分派</h1>
+<p><a href="#dispatch">回看方法调度图</a></p>
+<ul>
+<li>Start 设置 Doing，先通过 AgentStart → Manager.OnWebRequestAgentStart
+通知，再读 GetPostData；null 走 Request(uri, userData)，非
+null（包括空数组）走 Request(uri, postData, userData)。Helper
+的具体类型由平台注入，不从核心推断 HTTP 实现。</li>
+<li>Complete 和 Error 都先 Helper.Reset，再更新
+Status，通知完成或错误，最后设置 Done。Manager 成功参数中传递
+GetWebResponseBytes()；事件参数在订阅者返回后归还。超时从 Update 走同一
+Error 回调，不自动重试。</li>
+<li>Helper 事件订阅发生在 Agent.Initialize，事件在发出者的调用栈直达
+Agent；没有核心线程切换。主动 Remove 仅通过 Reset 停止/清理 Helper
+并回收任务，不经过公开失败路径。</li>
+</ul>
+<p>源码定位：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.cs#L162-L173">WebRequest/WebRequestManager.cs:162–173</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.WebRequestAgent.cs#L70-L147">WebRequest/WebRequestManager.WebRequestAgent.cs:70–147</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.WebRequestAgent.cs#L149-L172">WebRequest/WebRequestManager.WebRequestAgent.cs:149–172</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L391-L444">Base/TaskPool/TaskPool.cs:391–446</a></p>
+<details><summary>补充说明与文件索引</summary><h1 id="webrequest请求调度与响应交付">WebRequest｜请求调度与响应交付</h1>
+<p><a href="../README.md">返回总览</a> · <a href="../Network/Network.html">Network</a> · <a href="../Download/Download.html">Download</a> · <a href="../WebRequest/WebRequest.html">WebRequest</a></p>
+<h2 id="架构谁发起谁执行何时回调">架构：谁发起、谁执行、何时回调</h2>
+<p><strong>职责边界。</strong> WebRequest
+用于一次请求换取响应字节：没有文件路径、增量进度或断点续传。是管理器与平台
+HTTP 实现的接口边界，而不是一套具体 HTTP 客户端。</p>
+<p>首个请求前必须至少注册一个
+Helper；每次注册只新增一个代理。并行上限取决于代理数，不是请求数。共享的
+TaskPool 按优先级降序排队，同优先级先进先出；每次 Update
+先处理工作代理，再把等待任务派给空闲代理。Paused 只跳过池轮询，并不调用
+Helper 暂停底层传输。</p>
+<p>取消按 serialId、tag 或全部：等待任务直接移除；运行中的代理 Reset
+后回到空闲栈，任务归还
+ReferencePool。这不是失败通知。正常完成时代理先通知业务再设置
+Task.Done，后续池轮询才回收。任务状态 Todo / Doing / Done / Error
+与调度器读取的 Done 布尔值不是同一字段。</p>
+<p><strong>请求与响应。</strong> WebRequestTask 在创建时记录
+URI、postData、超时和业务 UserData。Start 先发开始通知，再区分 postData
+是否为 null，选择两个 Request 重载；空字节数组不是
+null，也走带数据重载。HTTP 动词、头和底层网络线程由具体 Helper
+决定，不由 Manager 自己构造。成功时经 HelperComplete
+提取响应字节，代理重置 Helper、通知 Manager，调用方从成功事件取
+GetWebResponseBytes()。</p>
+<p><strong>超时、取消与重试。</strong> Doing 时按真实流逝时间累计
+WaitTime；不像文件下载，这个代理没有进度事件重置计时。达到任务 Timeout
+走与 HelperError
+相同的失败路径。在该层没有自动重试或状态码分流，需要重试就由上层重新提交、自己决定是否适合重发。Reset
+只承诺调用 Helper.Reset；能否中止在途请求取决于实现。</p>
+<p><strong>线程和对象生命周期。</strong>
+此处没有跨线程队列，HelperComplete / Error
+的订阅者在触发它的调用栈执行；超时则由轮询路径触发。池化的是任务与事件参数，不应在通知结束后保存事件参数本身。外部
+Start / Success / Failure 和内部 Complete / Error
+参数逐一列在索引中。</p>
+<h2 id="类图与源码入口">类图与源码入口</h2>
+<p>关系按边标注：空三角指向基类或接口，实心菱形位于持有方；组合框列出同职责的多个类型，不表示它们互相继承。图的可编辑源：<a href="architecture.dot">架构</a> / <a href="classes.dot">类图</a>。</p>
+<ul>
+<li>任务入队与校验：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.cs#L407-L423">WebRequest/WebRequestManager.cs:407–423</a></li>
+<li>更新、归还与再次派发：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L391-L444">Base/TaskPool/TaskPool.cs:391–444</a></li>
+<li>排序与按编号取消：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L257-L318">Base/TaskPool/TaskPool.cs:257–318</a></li>
+<li>转发后归还事件对象：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.cs#L453-L481">WebRequest/WebRequestManager.cs:453–481</a></li>
+<li>按 postData 选择请求入口：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.WebRequestAgent.cs#L110-L142">WebRequest/WebRequestManager.WebRequestAgent.cs:110–142</a></li>
+<li>超时计时：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.WebRequestAgent.cs#L81-L98">WebRequest/WebRequestManager.WebRequestAgent.cs:81–98</a></li>
+<li>完成、失败状态和通知顺序：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.WebRequestAgent.cs#L149-L174">WebRequest/WebRequestManager.WebRequestAgent.cs:149–174</a></li>
+</ul>
+<h3 id="本模块源文件索引">本模块源文件索引</h3>
+<p>每行定位类型定义；Manager 的多个 partial
+文件共同构成一个管理器，不是彼此调用的多个管理器。</p>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/Constant.cs#L13-L20">WebRequest/Constant.cs:13–20</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/IWebRequestAgentHelper.cs#L15-L47">WebRequest/IWebRequestAgentHelper.cs:15–47</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/IWebRequestManager.cs#L16-L277">WebRequest/IWebRequestManager.cs:16–277</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestAgentHelperCompleteEventArgs.cs#L13-L54">WebRequest/WebRequestAgentHelperCompleteEventArgs.cs:13–54</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestAgentHelperErrorEventArgs.cs#L13-L52">WebRequest/WebRequestAgentHelperErrorEventArgs.cs:13–52</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestFailureEventArgs.cs#L13-L91">WebRequest/WebRequestFailureEventArgs.cs:13–91</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.WebRequestAgent.cs#L15-L176">WebRequest/WebRequestManager.WebRequestAgent.cs:15–176</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.WebRequestTask.cs#L15-L121">WebRequest/WebRequestManager.WebRequestTask.cs:15–121</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.WebRequestTaskStatus.cs#L15-L38">WebRequest/WebRequestManager.WebRequestTaskStatus.cs:15–38</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.cs#L16-L483">WebRequest/WebRequestManager.cs:16–483</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestStartEventArgs.cs#L13-L78">WebRequest/WebRequestStartEventArgs.cs:13–78</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestSuccessEventArgs.cs#L13-L93">WebRequest/WebRequestSuccessEventArgs.cs:13–93</a></li>
+</ul>
+</details><section id="revision-v3"><h2>本版修图依据</h2><h1 id="网络请求主动移除不等轮询">网络请求：主动移除不等轮询</h1>
+<ul>
+<li>RemoveWebRequest 直接进入
+TaskPool.RemoveTask。等待中直接摘链并归还任务；运行中还会 Reset
+并归还代理。这和回调把 Done 设为 true、随后由 ProcessRunningTasks
+回收是两条独立路径。</li>
+<li>核心只调用 Helper.Reset，不合成
+Failure，不能据此断言平台的传输取消行为。只有 postData 为 null
+才选不传数组的 Request 重载。</li>
+</ul>
+<h2 id="对照源码">对照源码</h2>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.cs#L424-L432">WebRequestManager：移除入口</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.WebRequestAgent.cs#L110-L172">WebRequestAgent：启动、Reset
+和完成回调</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L280-L315">TaskPool：主动移除</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L391-L410">TaskPool：运行队列</a></li>
+</ul>
+</section></main></body></html>

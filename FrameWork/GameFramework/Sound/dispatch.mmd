@@ -1,0 +1,31 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 24
+    rankSpacing: 28
+    wrappingWidth: 300
+    padding: 8
+---
+flowchart TD
+    Play["ISoundManager.PlaySound → SoundManager.PlaySound"] --> Validate{"组存在且有代理？"}
+    Validate -->|"否"| Fail["通知 PlaySoundFailure；无订阅者则抛出"]
+    Validate -->|"是"| Load["IResourceManager.LoadAsset → ResourceManager → ResourceLoader<br/>携带 PlaySoundInfo 和 LoadAssetCallbacks"]
+    Load --> Cancel["StopSound 时若仍在加载：移出 loading，标记待释放序号；不终止资源请求"]
+    Load -. "进度 / 依赖回调" .-> Progress["按订阅通知，不检查取消标记"]
+    Load -. "资源回调；可能已经逻辑取消" .-> Callback{"结果"}
+    Callback -->|"失败"| Failed{"当前仍有取消标记？"}
+    Failed -->|"是"| LateBad["移除标记，不发失败事件<br/>若播放参数标记为 Referenced，归还它"]
+    Failed -->|"否"| Fail
+    Callback -->|"成功"| Succeeded{"当前仍有取消标记？"}
+    Succeeded -->|"是"| LateGood["移除标记并释放本次资产，不播放"]
+    Succeeded -->|"否"| Group{"SoundGroup.PlaySound：先找空闲，或按优先级选可抢占代理"}
+    LateBad -. "依赖失败且父任务后来成功，可再进入选声道" .-> Group
+    Group -->|"无候选"| RejectNoAgent["Manager 释放本次资产；未交给任何代理"]
+    Group -->|"有候选"| Set["SoundAgent.SetSoundAsset：先 Reset 旧资产，再保存新资产和时间"]
+    Set --> Helper{"ISoundAgentHelper.SetSoundAsset 返回值"}
+    Helper -->|"true"| Params["写入序号和播放参数 → SoundAgent.Play → ISoundAgentHelper.Play"]
+    Params --> Success["按订阅通知 PlaySoundSuccess"]
+    Helper -->|"false"| RejectSet["代理字段未清空；组返回 SetSoundAssetFailure，Manager 释放本次资产"]
+    RejectNoAgent --> Fail
+    RejectSet --> Fail
+    RejectSet -. "以后若该代理 Reset 且仍持有此资产" .-> Again["再次调用 ISoundHelper.ReleaseSoundAsset；不保证恰好一次"]

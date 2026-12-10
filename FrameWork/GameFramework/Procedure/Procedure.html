@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Procedure · 流程</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#172b42;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}header{background:#10394b;color:#fff;padding:2.7rem max(1.2rem,calc((100vw - 1100px)/2));}header h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.18;margin:.4rem 0}header small{color:#9fddd2}header p{margin:.6rem 0 0;color:#e6f1f5}header a{color:#b6f5e9} main{max-width:1140px;margin:auto;padding:1rem 1.25rem 3.5rem}a{color:#126970;text-underline-offset:.18em}h2{margin-top:1.6rem}figure{margin:1rem 0 1.6rem;background:#fff;border:1px solid #d1e0e9;border-radius:12px;overflow:hidden}figure figcaption{padding:.55rem .85rem;border-bottom:1px solid #d1e0e9;background:#eaf3f5}figure a img{display:block;width:100%;max-height:570px;object-fit:contain;}img{max-width:100%;height:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.card{border:1px solid #d1e0e9;border-radius:10px;padding:.65rem .9rem;background:#fff}.card h3{margin:.1rem 0}.card p{margin:.2rem 0 .45rem;color:#486177}.links{display:flex;gap:.65rem;flex-wrap:wrap}.muted{color:#50667c}nav{display:flex;gap:1rem;flex-wrap:wrap}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d1e0e9;padding:.45rem .55rem;text-align:left;vertical-align:top}pre{padding:1rem;background:#eaf1f5;overflow:auto}code{font-family:Menlo,Consolas,monospace;overflow-wrap:anywhere}details{background:white;border:1px solid #d1e0e9;padding:.55rem .8rem;border-radius:8px}summary{cursor:pointer;font-weight:600} .scroll{overflow:auto}</style></head><body><header><small>GAMEFRAMEWORK / d0c010b / V3</small><h1>Procedure · 流程</h1><nav><a href="../index.html">返回框架</a><a href="Procedure.pdf">同名 PDF</a><a href="https://github.com/BoyLei/GameFramework/tree/d0c010b05167c58e92350449d04864a91ca13fd2">固定源码提交</a></nav><p>在 FSM 上组织游戏流程。PDF 每图一页；HTML 另含源码核对说明。</p></header><main><h2>图册目录</h2><ol><li><a href="#architecture">模块架构</a> （修订）</li><li><a href="#classes">核心类图</a></li><li><a href="#dispatch">方法与接口调用</a> （修订）</li></ol><figure id="architecture"><figcaption><b>模块架构</b>　<a href="architecture.svg">打开原图／缩放</a>　<a href="architecture.mmd">可编辑 Mermaid</a></figcaption><a href="architecture.svg"><img loading="lazy" src="architecture.svg" alt="模块架构"></a></figure><figure id="classes"><figcaption><b>核心类图</b>　<a href="classes.svg">打开原图／缩放</a>　<a href="classes.dot">可编辑 DOT</a></figcaption><a href="classes.svg"><img loading="lazy" src="classes.svg" alt="核心类图"></a></figure><figure id="dispatch"><figcaption><b>方法与接口调用</b>　<a href="dispatch.svg">打开原图／缩放</a>　<a href="dispatch.mmd">可编辑 Mermaid</a></figcaption><a href="dispatch.svg"><img loading="lazy" src="dispatch.svg" alt="方法与接口调用"></a></figure><h2>方法调度与源码证据</h2><h1 id="procedure接口绑定与调用分派">Procedure｜接口绑定与调用分派</h1>
+<p><a href="#dispatch">回看方法调度图</a></p>
+<ul>
+<li><p><strong>两个接口各管一层。</strong> IProcedureManager
+向宿主提供流程语义；初始化时借 IFsmManager
+创建并登记一台无名机器，之后通过 IFsm<iproceduremanager>
+启动、读取当前态以及查询流程。传给业务状态的 ProcedureOwner
+不是管理器本身，拿管理器要访问 ProcedureOwner.Owner。</iproceduremanager></p></li>
+<li><p><strong>时序。</strong> 框架按模块优先级降序 Update，逆序
+Shutdown。FsmManager 的 1 早于 ProcedureManager 的 -2
+更新；后者仅占空回调。关闭时 ProcedureManager 先从 FsmManager
+注销自己使用的机器。初始化前查询/启动时报错；初始化后未开始
+CurrentProcedure 返回
+null。没有扫描、自动首流程选择或重复初始化替换旧机的逻辑。</p></li>
+<li><p><strong>Initialize 后没 Start 也会关停。</strong>
+这时没有当前流程，不执行 OnLeave(true)，但全部已登记流程都会收到
+OnDestroy。依据：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/Fsm.cs#L216-L226">Fsm.Clear</a>。</p></li>
+</ul>
+<h2 id="源码位置">源码位置</h2>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Procedure/ProcedureManager.cs#L34-L98">Procedure/ProcedureManager.cs
+L34–98</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Procedure/ProcedureManager.cs#L105-L144">Procedure/ProcedureManager.cs
+L105–144</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Procedure/ProcedureManager.cs#L149-L201">Procedure/ProcedureManager.cs
+L149–201</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Procedure/ProcedureBase.cs#L8-L64">Procedure/ProcedureBase.cs
+L8–64</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/Fsm.cs#L537-L585">Fsm/Fsm.cs
+L537–585</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkEntry.cs#L25-L43">Base/GameFrameworkEntry.cs
+L25–43</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkEntry.cs#L102-L122">Base/GameFrameworkEntry.cs
+L102–122</a></li>
+</ul>
+<details><summary>补充说明与文件索引</summary><h1 id="procedure用一台专用-fsm-表示游戏流程">Procedure｜用一台专用 FSM
+表示游戏流程</h1>
+<p>流程模块给 FSM
+换上流程语义，自己并没有第二套流程执行器。业务提供流程实例与首个流程；流程的注册、计时、切换和销毁仍走
+Fsm。</p>
+<h2 id="运行架构">运行架构</h2>
+<p><a href="architecture.mmd">架构图 Mermaid</a> · <a href="architecture.svg">单独打开 SVG</a></p>
+<h2 id="类与接口">类与接口</h2>
+<p><a href="classes.dot">类图 DOT</a> · <a href="classes.svg">单独打开
+SVG</a>；边上的动词标明继承、实现、持有或调用。</p>
+<h3 id="一个流程切换实际经过哪里">一个流程切换实际经过哪里</h3>
+<ol type="1">
+<li>Initialize 将传入的 IFsmManager 存入字段并执行 CreateFsm(this,
+procedures)。FSM 的 owner 是当前管理器，owner 的泛型类型是
+IProcedureManager；不是为每个 Procedure 分别创建机器。</li>
+<li>StartProcedure<t>/StartProcedure(Type) 委托
+Start。初始化完成但尚未启动时 CurrentProcedure 为 null；尚未 Initialize
+就查询 CurrentProcedure 或调用 Start/Has/Get 会抛异常。</t></li>
+<li>ProcedureBase 的五个覆盖仅调用
+base。业务流程覆盖需要的钩子；用继承的 ChangeState 发起普通转换，不要用
+StartProcedure 代替切换。ProcedureOwner 是文件内类型别名，实际为
+IFsm<iproceduremanager>，其 Owner 才是管理器。</iproceduremanager></li>
+<li>FsmManager 更新当前流程；ProcedureManager.Update
+是空实现，不会重复推进。CurrentProcedureTime 直接读 FSM
+的状态时钟。Shutdown 经注入的管理器 DestroyFsm，再清空两个引用。</li>
+</ol>
+<p><strong>装配约束。</strong> 同一 IFsmManager 不能登记两台同 owner
+类型且同名的 FSM。这里没有重新 Initialize
+时替换旧机的逻辑。流程表由调用者一次提供；模块不会按命名约定扫描流程、选初始流程、按照数组顺序自动推进，或自动加载场景。泛型与
+Type 查询共用 FSM 注册表。</p>
+<h2 id="核对源码">核对源码</h2>
+<ul>
+<li>别名与生命周期：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Procedure/ProcedureBase.cs#L8-L64">ProcedureBase.cs
+L8–64</a></li>
+<li>显式初始化、启动：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Procedure/ProcedureManager.cs#L105-L144">ProcedureManager.cs
+L105–144</a></li>
+<li>查询、帧与关闭：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Procedure/ProcedureManager.cs#L45-L98">ProcedureManager.cs
+L45–98</a></li>
+<li>实际切换：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/Fsm.cs#L569-L585">Fsm.cs
+L569–585</a></li>
+</ul>
+<p>本目录全部声明：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Procedure/IProcedureManager.cs#L16-L81">IProcedureManager.cs
+L16–81</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Procedure/ProcedureBase.cs#L16-L66">ProcedureBase.cs
+L16–66</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Procedure/ProcedureManager.cs#L16-L204">ProcedureManager.cs
+L16–204</a>。</p>
+<p>关联阅读：<a href="../Fsm/Fsm.html">Fsm：注册、转移与销毁的真实实现</a>。</p>
+</details></main></body></html>

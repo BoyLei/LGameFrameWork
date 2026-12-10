@@ -1,0 +1,17 @@
+flowchart TD
+  api["调用方：创建频道、注册处理器、Send"] --> manager["NetworkManager：按名管理频道"]
+  manager --> tick["Channel.Update<br/>活跃时：发包 → 同步版收包 → 再查活跃 → 派发 → 心跳"]
+  api -->|Send 入队| fifo["Queue<Packet> → SendState.Stream"]
+  tick -->|ProcessSend| fifo
+  fifo -->|序列化、分段异步发送| sock["Socket"]
+  sock -->|APM 回调| async["TcpNetworkChannel<br/>异步 ReceiveCallback"]
+  tick -->|ProcessReceive| syn["TcpWithSyncReceiveNetworkChannel<br/>检查 Available 后同步读"]
+  async --> decode["按包头／包体累积字节并解码"]
+  syn --> decode
+  decode -->|非空 Packet：Fire| q["每频道自己的 EventPool 队列"]
+  tick -->|派发阶段排空| q
+  q --> reg["该 ID 的 IPacketHandler.Handle"]
+  q --> fallback["无该 ID：已设置的默认处理器"]
+  q -->|两者都没有| throwUpdate["在派发栈抛错，不转 NetworkError"]
+  decode -.->|解码错误或诊断| direct["直接通知，不走普通包队列<br/>CustomError 通知正常返回且结果有效仍可继续"]
+  sock -.->|连接、关闭、Socket 错误通知| direct

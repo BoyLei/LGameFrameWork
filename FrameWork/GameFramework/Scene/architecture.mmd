@@ -1,0 +1,16 @@
+flowchart TD
+  start["LoadScene：校验同名场景状态"] --> pending["记入 loading<br/>委托 IResourceManager.LoadScene"]
+  pending -->|成功回调| loaded["移出 loading、加入 loaded"]
+  pending -->|失败回调| loadFail["移出 loading<br/>发失败通知，没有订阅者则抛错"]
+  pending -.->|进度和依赖通知| noChange["不改变三张状态表"]
+  loaded -->|请求卸载| unloading["记入 unloading<br/>此时 loaded 依然为真"]
+  unloading --> mapping{"资源层是否有 scene → asset 映射？"}
+  mapping -->|有| unspawn["先删映射，Unspawn，再尝试 ReleaseObject"]
+  unspawn -->|池操作正常返回| host["宿主 IResourceHelper.UnloadScene"]
+  host -->|成功回调| unloadOK["移出 unloading 和 loaded"]
+  host -->|失败回调| unloadFail["仅移出 unloading，仍为 loaded<br/>资源层不恢复映射"]
+  unloadFail -.->|立即重试| unloading
+  mapping -->|无| missing["同步抛错：找不到映射<br/>这次加入的 unloading 未撤回"]
+  missing -->|再请求| guard["SceneManager 拒绝：正在卸载"]
+  classDef warn fill:#fff3e0,stroke:#b87333,color:#603b16
+  class unloadFail,missing,guard warn

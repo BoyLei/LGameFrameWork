@@ -1,0 +1,26 @@
+digraph G {
+graph [rankdir=TB,bgcolor="#f8fafc",pad=.28,nodesep=.30,ranksep=.55,fontname="Noto Sans CJK SC",fontsize=19,labelloc=t,label="Entity  /  运行时路径"];
+node [shape=box,style="filled,rounded",fillcolor="#ffffff",color="#82b5b0",fontname="Noto Sans CJK SC",fontsize=11,margin=".14,.10"];
+edge [color="#526e85",fontcolor="#365669",fontname="Noto Sans CJK SC",fontsize=9,arrowsize=.7];
+"0" [label="ShowEntity：校验 ID 和组"];
+"1" [label="EntityGroup.SpawnEntityInstanceObject"];
+"2" [label="登记 entityId → serialId\nResource.LoadAsset"];
+"3" [label="成功：InstantiateEntity\n注册实例为已借出"];
+"4" [label="InternalShowEntity\nCreateEntity → OnInit → OnShow"];
+"5" [label="HideEntity：先隐藏子实体\nDetachEntity → OnHide → 移出组"];
+"6" [label="Update：OnRecycle\n组内 Unspawn；归还 EntityInfo"];
+"7" [label="HideEntity(加载中)：记下旧 serialId"];
+"8" [label="成功且标记在：ReleaseEntity(asset, null)\n失败且标记在：移除标记"];
+"9" [label="普通加载失败：移除 loading\n通知失败订阅者，否则抛错"];
+"0" -> "1" [label="先尝试"];
+"1" -> "2" [label="未命中"];
+"1" -> "4" [label="命中"];
+"2" -> "3" [label="正常回调"];
+"3" -> "4" [label="首次显示"];
+"4" -> "5" [label="业务隐藏"];
+"5" -> "6" [label="加入队列"];
+"2" -> "7" [label="业务取消"];
+"7" -> "8" [label="回调清理"];
+"8" -> "3" [style=dashed,label="依赖失败先消耗标记，若父任务之后成功"];
+"2" -> "9" [label="失败回调"];
+}

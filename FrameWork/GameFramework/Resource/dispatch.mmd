@@ -1,0 +1,36 @@
+flowchart TD
+  api["IResourceManager.LoadAsset / LoadScene"] --> facade["ResourceManager → ResourceLoader"]
+  facade --> check{"只预检主资产或场景：CheckAsset、类型"}
+  check -->|失败| sync["当前调用栈通知失败或抛错<br/>不经过代理 OnError"]
+  check -->|通过| expand["逐个检查子树；递归返回时立即入队子任务"]
+  expand -->|后续子树预检失败| partial["同步通知 DependencyError 或抛错<br/>父任务不入队，之前已入队子任务不回滚"]
+  expand -->|全部成功| schedule["入队主任务<br/>边玩边下模式中按需请求更新"]
+  schedule --> start["TaskPool → LoadResourceAgent.Start"]
+  start --> nonready{"资源 Ready 且资产不在 loading？"}
+  nonready -->|否| wait["HasToWait：任务留队，代理归还"]
+  nonready -->|是| lookup{"非场景且资产池可直接 Spawn？"}
+  lookup -->|是| readyAsset["OnAssetObjectReady<br/>Helper.Reset；场景时记录 scene → asset"]
+  lookup -->|否| deps{"依赖均可借出，且资源不在 loading？"}
+  deps -->|否| wait
+  deps -->|是；标记资产 loading| resPool{"资源池命中？"}
+  resPool -->|是| readyRes["OnResourceObjectReady → Task.LoadMain"]
+  resPool -->|否；标记资源 loading| readType{"LoadType"}
+  readType -->|文件路径| readFile["Helper.ReadFile 路径或文件系统条目"]
+  readType -->|内存路径| readBytes["Helper.ReadBytes 路径或文件系统条目"]
+  readFile -->|ReadFileComplete| register["创建并注册 ResourceObject，清资源 loading"]
+  readBytes -->|ReadBytesComplete| parse["按 LoadType 决定是否解密<br/>再 Helper.ParseBytes"]
+  parse -->|ParseBytesComplete| register
+  register --> readyRes
+  readyRes --> helper["Helper.LoadAsset：资源、名字、类型、isScene"]
+  helper -->|LoadComplete| complete["场景先试 Spawn；未命中时创建 AssetObject<br/>登记资产 → 资源、跨资源依赖；清资产 loading"]
+  complete --> readyAsset
+  readyAsset --> ok["任务 OnLoadAssetSuccess 虚调用<br/>资产和场景通知业务；依赖通知直接父任务"]
+  ok -->|正常返回| done["将当前任务标 Done"]
+  ok -->|抛异常| abort["未执行其后的清理／Done"]
+  helper -.->|Error；读入或解析同理| err["OnError：Helper.Reset → 当前任务的失败回调"]
+  err -.->|依赖任务| report["以 DependencyError 通知父任务<br/>父任务未因此标 Done"]
+  err -->|正常返回| clear["清资产和资源 loading<br/>不补归还已从池借出的资源或已加载的依赖"]
+  clear --> done
+  err -->|抛异常| abort
+  classDef warn fill:#fff3e0,stroke:#b87333,color:#603b16
+  class sync,partial,report,abort warn

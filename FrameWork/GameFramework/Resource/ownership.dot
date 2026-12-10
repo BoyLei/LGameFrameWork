@@ -1,0 +1,28 @@
+digraph atlas {
+graph [bgcolor="#f8fafc", fontname="Noto Sans CJK SC", fontcolor="#18394a", fontsize=19, label="资源｜两个多取池与两类依赖计数", labelloc=t, rankdir=TB, nodesep=0.33, ranksep=0.52, pad=0.26];
+node [shape=box,style="rounded,filled",color="#74a4a7",fillcolor="white",fontcolor="#163747",fontname="Noto Sans CJK SC",fontsize=12,margin="0.17,0.11"];
+edge [color="#526e85", fontcolor="#415b70",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=0.7];
+ld [label="ResourceLoader",fillcolor="#d5f2ee"];
+a [label="m_AssetPool : IObjectPool<AssetObject>\nUnloadAsset → Unspawn；超池容量可以同栈淘汰"];
+r [label="m_ResourcePool : IObjectPool<ResourceObject>"];
+ao [label="AssetObject : ObjectBase\nm_DependencyAssets / m_Resource"];
+ro [label="ResourceObject : ObjectBase\nm_DependencyResources"];
+ac [label="m_AssetDependencyCount\n依赖方包装仍活着时阻止正式淘汰"];
+rc [label="m_ResourceDependencyCount\n跨资源依赖去重，排除自引用"];
+map [label="m_AssetToResourceMap\n从依赖资产 target 找所属资源"];
+h [label="IResourceHelper.Release\n真正让宿主释放 target"];
+ld -> a [label="持有"];
+ld -> r [label="持有"];
+a -> ao [label="池化包装"];
+r -> ro [label="池化包装"];
+ao -> ac [label="Create 加；Release 减"];
+ao -> a [label="OnUnspawn 归还依赖资产"];
+ao -> r [label="正常 Release 才归还所属资源"];
+ro -> rc [label="AddDependencyResource 加；Release 减"];
+ld -> map [label="建立索引"];
+map -> ro [label="完成加载时记录资源依赖"];
+ao -> h [label="Release 调用"];
+ro -> h [label="Release 调用"];
+failed [label="取得资源借用后 Helper.LoadAsset 失败\nOnError 清 loading / Done，不补 Unspawn",fillcolor="#fff1df"];
+ro -> failed [label="未成功创建 AssetObject 的分支",style=dashed];
+}

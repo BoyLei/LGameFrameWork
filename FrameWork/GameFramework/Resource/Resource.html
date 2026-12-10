@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Resource · 资源</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#172b42;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}header{background:#10394b;color:#fff;padding:2.7rem max(1.2rem,calc((100vw - 1100px)/2));}header h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.18;margin:.4rem 0}header small{color:#9fddd2}header p{margin:.6rem 0 0;color:#e6f1f5}header a{color:#b6f5e9} main{max-width:1140px;margin:auto;padding:1rem 1.25rem 3.5rem}a{color:#126970;text-underline-offset:.18em}h2{margin-top:1.6rem}figure{margin:1rem 0 1.6rem;background:#fff;border:1px solid #d1e0e9;border-radius:12px;overflow:hidden}figure figcaption{padding:.55rem .85rem;border-bottom:1px solid #d1e0e9;background:#eaf3f5}figure a img{display:block;width:100%;max-height:570px;object-fit:contain;}img{max-width:100%;height:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.card{border:1px solid #d1e0e9;border-radius:10px;padding:.65rem .9rem;background:#fff}.card h3{margin:.1rem 0}.card p{margin:.2rem 0 .45rem;color:#486177}.links{display:flex;gap:.65rem;flex-wrap:wrap}.muted{color:#50667c}nav{display:flex;gap:1rem;flex-wrap:wrap}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d1e0e9;padding:.45rem .55rem;text-align:left;vertical-align:top}pre{padding:1rem;background:#eaf1f5;overflow:auto}code{font-family:Menlo,Consolas,monospace;overflow-wrap:anywhere}details{background:white;border:1px solid #d1e0e9;padding:.55rem .8rem;border-radius:8px}summary{cursor:pointer;font-weight:600} .scroll{overflow:auto}</style></head><body><header><small>GAMEFRAMEWORK / d0c010b / V3</small><h1>Resource · 资源</h1><nav><a href="../index.html">返回框架</a><a href="Resource.pdf">同名 PDF</a><a href="https://github.com/BoyLei/GameFramework/tree/d0c010b05167c58e92350449d04864a91ca13fd2">固定源码提交</a></nav><p>维护清单、加载、依赖和资源更新。PDF 每图一页；HTML 另含源码核对说明。</p></header><main><h2>图册目录</h2><section id="ultra-failure-ownership"><h3 id="失败路径的借用与等待">失败路径的借用与等待</h3>
+<p>若 Helper.LoadAsset
+返回错误，当前代理可能已经借出资源；失败回调正常返回后，OnError 清
+loading 并设
+Done，但没有做还借用或补还已加载依赖的操作。边玩边下的资源下载若耗尽重试，也不会通知资产或场景任务终止，未
+Ready 时它仍可留队。 <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceAgent.cs#L185-L201">资源池命中</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceAgent.cs#L280-L319">失败及资源注册</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceTaskBase.cs#L113-L163">依赖借用和任务清理</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceUpdater.cs#L978-L1012">下载重试耗尽</a></p>
+</section><section id="ultra-verified"><h3 id="依赖预检与入队交错">依赖预检与入队交错</h3>
+<p>子树检查结束就入队，不是全树预检通过才提交。若较后的子树检查失败，主任务不入队，但此前已登记的子任务不撤回。代理先检查
+Ready/资产 loading；非场景资产池命中可直接完成，不经过后续依赖可借与资源
+loading 检查。 <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.cs#L307-L354">主资产预检与入队</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.cs#L806-L840">递归依赖入队</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceAgent.cs#L143-L201">代理检查顺序</a></p>
+</section><ol><li><a href="#architecture">模块架构</a></li><li><a href="#classes">核心类图</a></li><li><a href="#classes-update">资源更新内部类图</a></li><li><a href="#dispatch">方法与接口调用</a> （修订）</li><li><a href="#dispatch-release">资源释放方法调度</a> （修订）</li><li><a href="#dispatch-update">资源更新方法调度</a></li><li><a href="#formats">资源清单与索引</a></li><li><a href="#loading">资源加载主链</a> （修订）</li><li><a href="#ownership">资源所有权与依赖计数</a></li><li><a href="#task-types">补充图 · task-types</a></li><li><a href="#updating">资源更新结构</a></li><li><a href="#dispatch-dependency-failure">依赖失败与父任务等待</a> （修订）</li></ol><figure id="architecture"><figcaption><b>模块架构</b>　<a href="architecture.svg">打开原图／缩放</a>　<a href="architecture.dot">可编辑 DOT</a></figcaption><a href="architecture.svg"><img loading="lazy" src="architecture.svg" alt="模块架构"></a></figure><figure id="classes"><figcaption><b>核心类图</b>　<a href="classes.svg">打开原图／缩放</a>　<a href="classes.dot">可编辑 DOT</a></figcaption><a href="classes.svg"><img loading="lazy" src="classes.svg" alt="核心类图"></a></figure><figure id="classes-update"><figcaption><b>资源更新内部类图</b>　<a href="classes-update.svg">打开原图／缩放</a>　<a href="classes-update.dot">可编辑 DOT</a></figcaption><a href="classes-update.svg"><img loading="lazy" src="classes-update.svg" alt="资源更新内部类图"></a></figure><figure id="dispatch"><figcaption><b>方法与接口调用</b>　<a href="dispatch.svg">打开原图／缩放</a>　<a href="dispatch.mmd">可编辑 Mermaid</a></figcaption><a href="dispatch.svg"><img loading="lazy" src="dispatch.svg" alt="方法与接口调用"></a></figure><figure id="dispatch-release"><figcaption><b>资源释放方法调度</b>　<a href="dispatch-release.svg">打开原图／缩放</a>　<a href="dispatch-release.mmd">可编辑 Mermaid</a></figcaption><a href="dispatch-release.svg"><img loading="lazy" src="dispatch-release.svg" alt="资源释放方法调度"></a></figure><figure id="dispatch-update"><figcaption><b>资源更新方法调度</b>　<a href="dispatch-update.svg">打开原图／缩放</a>　<a href="dispatch-update.dot">可编辑 DOT</a></figcaption><a href="dispatch-update.svg"><img loading="lazy" src="dispatch-update.svg" alt="资源更新方法调度"></a></figure><figure id="formats"><figcaption><b>资源清单与索引</b>　<a href="formats.svg">打开原图／缩放</a>　<a href="formats.dot">可编辑 DOT</a></figcaption><a href="formats.svg"><img loading="lazy" src="formats.svg" alt="资源清单与索引"></a></figure><figure id="loading"><figcaption><b>资源加载主链</b>　<a href="loading.svg">打开原图／缩放</a>　<a href="loading.mmd">可编辑 Mermaid</a></figcaption><a href="loading.svg"><img loading="lazy" src="loading.svg" alt="资源加载主链"></a></figure><figure id="ownership"><figcaption><b>资源所有权与依赖计数</b>　<a href="ownership.svg">打开原图／缩放</a>　<a href="ownership.dot">可编辑 DOT</a></figcaption><a href="ownership.svg"><img loading="lazy" src="ownership.svg" alt="资源所有权与依赖计数"></a></figure><figure id="task-types"><figcaption><b>补充图 · task-types</b>　<a href="task-types.svg">打开原图／缩放</a>　<a href="task-types.dot">可编辑 DOT</a></figcaption><a href="task-types.svg"><img loading="lazy" src="task-types.svg" alt="补充图 · task-types"></a></figure><figure id="updating"><figcaption><b>资源更新结构</b>　<a href="updating.svg">打开原图／缩放</a>　<a href="updating.dot">可编辑 DOT</a></figcaption><a href="updating.svg"><img loading="lazy" src="updating.svg" alt="资源更新结构"></a></figure><figure id="dispatch-dependency-failure"><figcaption><b>依赖失败与父任务等待</b>　<a href="dispatch-dependency-failure.svg">打开原图／缩放</a>　<a href="dispatch-dependency-failure.mmd">可编辑 Mermaid</a></figcaption><a href="dispatch-dependency-failure.svg"><img loading="lazy" src="dispatch-dependency-failure.svg" alt="依赖失败与父任务等待"></a></figure><section id="independent-recheck-dependency"><h2>依赖失败后的两条恢复路径</h2><p>父任务没被标 Done，并不保证只能靠原依赖完整加载继续。非场景资产在 Ready、目标资产未 loading 的前提下，资产池命中可直接成功，跑在依赖检查和底层资源 loading 检查之前。若是另一条独立加载使依赖可借，原父只通过 CanSpawn 门槛，不会因此获得回填的依赖 target；建包装时用的是本任务此前实际收到的列表。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceAgent.cs#L143-L201">代理检查顺序</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadDependencyAssetTask.cs#L46-L55">依赖通知谁</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceAgent.cs#L322-L347">建包装取列表</a></p>
+</section><h2>方法调度与源码证据</h2><h1 id="resource-方法调用证据">Resource 方法调用证据</h1>
+<p>箭头表示方法调用、宿主事件回调或明确标注的分支；不是线程切换。类图上的“继承”另行标注。</p>
+<ul>
+<li>门面按模式限制接口，版本更新、校验、检查是不同阶段，调用方不能把它们当作一个自动串联接口。
+<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.cs#L1088-L1330">ResourceManager.cs
+L1088–1330</a></li>
+<li>主任务与依赖任务分开；场景卸载先操作资产池，再调用宿主。 <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.cs#L306-L456">ResourceManager.ResourceLoader.cs
+L306–456</a></li>
+<li>ReadFile、ReadBytes、ParseBytes、LoadAsset
+是辅助器调用，完成由事件反向进入同一代理。依赖失败回调不表示取消整棵任务树。
+<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceAgent.cs#L143-L355">ResourceManager.ResourceLoader.LoadResourceAgent.cs
+L143–355</a></li>
+<li>下载成功事件仍可能因校验或容器写入失败转入失败路径；只有标记
+MarkReady 后代理才能通过就绪检查。 <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceUpdater.cs#L817-L1011">ResourceManager.ResourceUpdater.cs
+L817–1011</a></li>
+<li>归还资产的 OnUnspawn 与淘汰的 Release
+分别归还依赖资产、减少依赖保护并归还所属资源。 <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.AssetObject.cs#L99-L141">ResourceManager.ResourceLoader.AssetObject.cs
+L99–143</a></li>
+</ul>
+<h2 id="依赖失败不是父请求的终点">依赖失败不是父请求的终点</h2>
+<p><a href="dispatch-dependency-failure.svg">依赖失效／复用分图</a> · <a href="dispatch-dependency-failure.mmd">Mermaid
+源</a>。先分清两个问题：通知谁、给哪个任务标
+Done。运行中依赖失败可能一路通知到业务；若回调正常返回，Done
+只写给出错的依赖任务。父任务可继续留队。如果没有可直接复用的主资产且依赖仍未可用，代理返回
+HasToWait 并释放代理；以后若独立加载使依赖可
+Spawn，且其它条件满足，原父任务还能继续并报告结果。回调若抛错，当次执行不会走完后续清理。相关：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceAgent.cs#L143-L198">加载门槛</a>、<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceAgent.cs#L280-L287">代理错误清理</a>、<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L413-L440">TaskPool
+等待任务分派</a>。</p>
+<details><summary>补充说明与文件索引</summary><h1 id="resource源码架构图谱">Resource｜源码架构图谱</h1>
+<p>先区分两种“加载”：<strong>更新</strong>使资源文件在磁盘上
+Ready；<strong>加载资产</strong>从已就绪资源中取得宿主对象。Ready
+不表示资产已驻留内存。ResourceInfo
+记录存储区、加载类型、长度、哈希与就绪标记，AssetInfo 把业务名映射到所属
+ResourceName 和依赖资产。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceInfo.cs#L21-L165">ResourceManager.ResourceInfo
+L21–165</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.AssetInfo.cs#L17-L63">ResourceManager.AssetInfo
+L17–63</a></p>
+<h2 id="图纸">图纸</h2>
+<h3 id="资源从发布清单到业务回调">资源｜从发布清单到业务回调</h3>
+<p><a href="architecture.svg">放大 SVG</a> · <a href="architecture.dot">可编辑 DOT</a></p>
+<h3 id="资源门面与核心协作者细节见分图">资源｜门面与核心协作者（细节见分图）</h3>
+<p><a href="classes.svg">放大 SVG</a> · <a href="classes.dot">可编辑
+DOT</a></p>
+<h3 id="资源同一份资产的两次请求为何不重复读盘">资源｜同一份资产的两次请求为何不重复读盘</h3>
+<p><a href="loading.svg">放大 SVG</a> · <a href="loading.mmd">可编辑
+Mermaid</a></p>
+<h3 id="资源两个多取池与两类依赖计数">资源｜两个多取池与两类依赖计数</h3>
+<p><a href="ownership.svg">放大 SVG</a> · <a href="ownership.dot">可编辑
+DOT</a></p>
+<h3 id="资源可更新模式的就绪条件与重试路径">资源｜可更新模式的就绪条件与重试路径</h3>
+<p><a href="updating.svg">放大 SVG</a> · <a href="updating.dot">可编辑
+DOT</a></p>
+<h3 id="资源四类版本清单不等于四种存储区域">资源｜四类版本清单不等于四种存储区域</h3>
+<p><a href="formats.svg">放大 SVG</a> · <a href="formats.dot">可编辑
+DOT</a></p>
+<h3 id="资源加载任务继承树与代理契约">资源｜加载任务继承树与代理契约</h3>
+<p><a href="task-types.svg">放大 SVG</a> · <a href="task-types.dot">可编辑 DOT</a></p>
+<h2 id="启动与热更新">启动与热更新</h2>
+<ul>
+<li>SetResourceMode 只允许首次设置或重复同模式；Package 配置
+ResourceIniter 与包清单序列化器，解析后建表。两种可更新模式创建
+VersionListProcessor、ResourceChecker、ResourceUpdater。ResourceVerifier
+在显式 VerifyResources 时创建，是可选的本地内容校验，而 CheckResources
+是<strong>比对清单</strong>。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.cs#L905-L963">ResourceManager
+L905–963</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.cs#L1179-L1209">ResourceManager
+L1179–1209</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceIniter.cs#L67-L173">ResourceManager.ResourceIniter
+L67–173</a></li>
+<li>检查会请求读写目录中的目标清单，以及只读/读写区的本地清单。三条异步分支都回报后才分类；本地清单读失败允许当作没有记录，目标清单读失败则抛错。每个
+CheckInfo 判断位置、版本、变体与是否搬移/删除；可复用项
+Ready=true，需更新项 Ready=false，经事件加入候选。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceChecker.cs#L64-L87">ResourceManager.ResourceChecker
+L64–87</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceChecker.cs#L122-L226">ResourceManager.ResourceChecker
+L122–226</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceChecker.cs#L363-L368">ResourceManager.ResourceChecker
+L363–368</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceChecker.cs#L425-L435">ResourceManager.ResourceChecker
+L425–435</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceChecker.cs#L493-L503">ResourceManager.ResourceChecker
+L493–503</a></li>
+<li>ResourceUpdater
+的候选表不同于分组等待列表、边玩边下等待集合与离线包应用队列。前两种下载走
+IDownloadManager；后者从已有资源包中取数据。下载完成要检查数据并按需解压、写入文件系统；随后才移除候选、MarkReady、写入读写资源索引，按阈值或阶段末刷新清单。失败删失败文件，重试耗尽会清等待项但不标
+Ready。StopUpdateResources 是停止分组更新，不是取消单个资产加载。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceUpdater.cs#L25-L49">ResourceManager.ResourceUpdater
+L25–49</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceUpdater.cs#L402-L508">ResourceManager.ResourceUpdater
+L402–508</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceUpdater.cs#L817-L976">ResourceManager.ResourceUpdater
+L817–976</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceUpdater.cs#L978-L1013">ResourceManager.ResourceUpdater
+L978–1013</a></li>
+<li>初始化器、校验器、检查器按阶段结束后退订并销毁，非永久常驻；无更新候选时还会清理更新器。ResourceManager
+事件参数通过 ReferencePool
+取出并在同步通知后归还，监听者不应保存这些参数对象。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.cs#L2364-L2372">ResourceManager
+L2364–2372</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.cs#L2387-L2427">ResourceManager
+L2387–2427</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.cs#L2433-L2470">ResourceManager
+L2433–2470</a></li>
+</ul>
+<h2 id="加载复用与归还">加载、复用与归还</h2>
+<ol type="1">
+<li>ResourceLoader 先从 AssetInfo 取资源与依赖，对每个直接依赖递归建
+LoadDependencyAssetTask
+并先入队，最后入队主任务；依赖任务回调给直接父任务。普通模式未 Ready
+可立即失败；UpdatableWhilePlaying
+允许资产或场景任务先入队，按需请求更新后等待。LoadBinary 则对 NotReady
+直接失败；走文件系统时可能同步回调，不要假定所有回调都会跨帧。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.cs#L306-L361">ResourceManager.ResourceLoader
+L306–361</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.cs#L563-L616">ResourceManager.ResourceLoader
+L563–616</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.cs#L806-L884">ResourceManager.ResourceLoader
+L806–884</a></li>
+<li>设 A、B 同时请求同名资产：这是两个逻辑任务，不是共享一个可取消的
+Future。代理检查静态 loading 名集合；B 碰到 A 正在加载便返回
+HasToWait。A 完成后，非场景请求可从多取资产池直接
+Spawn；同资源不同资产还可以共享
+ResourceObject。条件检查顺序和等候位置见加载流程图。显式顺序依赖：未先设对象池管理器，不能添加加载代理。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.cs#L245-L273">ResourceManager.ResourceLoader
+L245–273</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceAgent.cs#L143-L240">ResourceManager.ResourceLoader.LoadResourceAgent
+L143–240</a></li>
+<li>LoadType 决定 ReadFile 或
+ReadBytes→可选解密→ParseBytes。宿主辅助器报告完成，框架注册
+ResourceObject，再调用 Helper.LoadAsset；最终注册
+AssetObject，建立资产→资源映射与跨资源依赖。场景跳过普通资产命中捷径，另存场景名到资产
+target 的映射，UnloadScene 走专门路径。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceAgent.cs#L203-L240">ResourceManager.ResourceLoader.LoadResourceAgent
+L203–240</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceAgent.cs#L261-L352">ResourceManager.ResourceLoader.LoadResourceAgent
+L261–352</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.cs#L430-L455">ResourceManager.ResourceLoader
+L430–455</a></li>
+<li>UnloadAsset 只对资产池 Unspawn；包装的 OnUnspawn
+将依赖资产归还。仍被其他包装依赖时，CustomCanReleaseFlag
+会阻止淘汰；真正 Release 时才减依赖计数、归还所属资源并调用宿主
+Release。ResourceObject
+排除自依赖与重复依赖，再以相同的“被依赖时不可淘汰”策略保护底层资源。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.cs#L361-L366">ResourceManager.ResourceLoader
+L361–366</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.AssetObject.cs#L31-L43">ResourceManager.ResourceLoader.AssetObject
+L31–43</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.AssetObject.cs#L99-L141">ResourceManager.ResourceLoader.AssetObject
+L99–141</a> <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.ResourceObject.cs#L70-L125">ResourceManager.ResourceLoader.ResourceObject
+L70–125</a></li>
+</ol>
+<h2 id="容易误判的边界">容易误判的边界</h2>
+<ul>
+<li>Agent.OnError 先
+Reset、再通知失败；<strong>回调正常返回</strong>后才清 loading
+标记并标当前代理的任务 Done。依赖任务通过 DependencyError
+通知父任务，不会为父任务标
+Done。父任务可能继续留队；没有可直接复用的主资产、依赖也未入池时会等待，若后来独立请求使依赖可用，原父任务仍可执行并通知结果。IResourceManager
+没有按消费者取消 LoadAsset 的句柄 API；递归展开也未用 visited
+集合打断环。这里不承诺依赖环、回调抛异常或外部销毁 Unity
+对象可自动恢复。 <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceAgent.cs#L280-L287">代理失败分支</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadDependencyAssetTask.cs#L46-L55">依赖上报</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/TaskPool/TaskPool.cs#L413-L440">任务归还与留队</a></li>
+<li>清单描述数据，不是内存资产。Package/Updatable 的
+Asset、Resource、FileSystem、ResourceGroup
+是各自嵌套的清单元素；不要同运行时的 ResourceGroup 或 FileSystem
+模块混淆。ReadOnlyVersionListSerializer 与
+ReadWriteVersionListSerializer 共享 LocalVersionList 数据模型。</li>
+<li>这里没有 Unity AssetBundle 的具体读取、Unity 场景激活或 Addressables
+句柄实现；这些属于外部辅助器。相关：<a href="../ObjectPool/ObjectPool.html">ObjectPool</a> · <a href="../FileSystem/FileSystem.html">FileSystem</a> · <a href="../Download/Download.html">Download</a> · <a href="../Scene/Scene.html">Scene</a>。</li>
+</ul>
+<h2 id="源码索引">源码索引</h2>
+<p>以下覆盖本模块所有 .cs
+文件；嵌套类型保留所属类型前缀，回调和事件参数按文件名索引。</p>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ApplyResourcesCompleteCallback.cs#L1-L16">ApplyResourcesCompleteCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/CheckResourcesCompleteCallback.cs#L1-L19">CheckResourcesCompleteCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/CheckVersionListResult.cs#L1-L25">CheckVersionListResult</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/Constant.cs#L1-L20">Constant</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/DecryptResourceCallback.cs#L1-L25">DecryptResourceCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/HasAssetResult.cs#L1-L45">HasAssetResult</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ILoadResourceAgentHelper.cs#L1-L94">ILoadResourceAgentHelper</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/IResourceGroup.cs#L1-L101">IResourceGroup</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/IResourceGroupCollection.cs#L1-L99">IResourceGroupCollection</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/IResourceHelper.cs#L1-L37">IResourceHelper</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/IResourceManager.cs#L1-L832">IResourceManager</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/InitResourcesCompleteCallback.cs#L1-L14">InitResourcesCompleteCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadAssetCallbacks.cs#L1-L145">LoadAssetCallbacks</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadAssetDependencyAssetCallback.cs#L1-L19">LoadAssetDependencyAssetCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadAssetFailureCallback.cs#L1-L18">LoadAssetFailureCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadAssetSuccessCallback.cs#L1-L18">LoadAssetSuccessCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadAssetUpdateCallback.cs#L1-L17">LoadAssetUpdateCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadBinaryCallbacks.cs#L1-L65">LoadBinaryCallbacks</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadBinaryFailureCallback.cs#L1-L18">LoadBinaryFailureCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadBinarySuccessCallback.cs#L1-L18">LoadBinarySuccessCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadBytesCallbacks.cs#L1-L65">LoadBytesCallbacks</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadBytesFailureCallback.cs#L1-L17">LoadBytesFailureCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadBytesSuccessCallback.cs#L1-L18">LoadBytesSuccessCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadResourceAgentHelperErrorEventArgs.cs#L1-L65">LoadResourceAgentHelperErrorEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadResourceAgentHelperLoadCompleteEventArgs.cs#L1-L52">LoadResourceAgentHelperLoadCompleteEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadResourceAgentHelperParseBytesCompleteEventArgs.cs#L1-L52">LoadResourceAgentHelperParseBytesCompleteEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadResourceAgentHelperReadBytesCompleteEventArgs.cs#L1-L54">LoadResourceAgentHelperReadBytesCompleteEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadResourceAgentHelperReadFileCompleteEventArgs.cs#L1-L52">LoadResourceAgentHelperReadFileCompleteEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadResourceAgentHelperUpdateEventArgs.cs#L1-L65">LoadResourceAgentHelperUpdateEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadResourceProgress.cs#L1-L40">LoadResourceProgress</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadResourceStatus.cs#L1-L45">LoadResourceStatus</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadSceneCallbacks.cs#L1-L145">LoadSceneCallbacks</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadSceneDependencyAssetCallback.cs#L1-L19">LoadSceneDependencyAssetCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadSceneFailureCallback.cs#L1-L18">LoadSceneFailureCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadSceneSuccessCallback.cs#L1-L17">LoadSceneSuccessCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LoadSceneUpdateCallback.cs#L1-L17">LoadSceneUpdateCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LocalVersionList.FileSystem.cs#L1-L62">LocalVersionList.FileSystem</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LocalVersionList.Resource.cs#L1-L118">LocalVersionList.Resource</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/LocalVersionList.cs#L1-L76">LocalVersionList</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/PackageVersionList.Asset.cs#L1-L62">PackageVersionList.Asset</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/PackageVersionList.FileSystem.cs#L1-L62">PackageVersionList.FileSystem</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/PackageVersionList.Resource.cs#L1-L132">PackageVersionList.Resource</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/PackageVersionList.ResourceGroup.cs#L1-L62">PackageVersionList.ResourceGroup</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/PackageVersionList.cs#L1-L150">PackageVersionList</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/PackageVersionListSerializer.cs#L1-L33">PackageVersionListSerializer</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ReadOnlyVersionListSerializer.cs#L1-L33">ReadOnlyVersionListSerializer</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ReadWriteVersionListSerializer.cs#L1-L33">ReadWriteVersionListSerializer</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceApplyFailureEventArgs.cs#L1-L78">ResourceApplyFailureEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceApplyStartEventArgs.cs#L1-L78">ResourceApplyStartEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceApplySuccessEventArgs.cs#L1-L104">ResourceApplySuccessEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.AssetInfo.cs#L1-L66">ResourceManager.AssetInfo</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.LoadType.cs#L1-L53">ResourceManager.LoadType</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ReadWriteResourceInfo.cs#L1-L71">ResourceManager.ReadWriteResourceInfo</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceChecker.CheckInfo.CheckStatus.cs#L1-L54">ResourceManager.ResourceChecker.CheckInfo.CheckStatus</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceChecker.CheckInfo.LocalVersionInfo.cs#L1-L90">ResourceManager.ResourceChecker.CheckInfo.LocalVersionInfo</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceChecker.CheckInfo.RemoteVersionInfo.cs#L1-L110">ResourceManager.ResourceChecker.CheckInfo.RemoteVersionInfo</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceChecker.CheckInfo.cs#L1-L294">ResourceManager.ResourceChecker.CheckInfo</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceChecker.cs#L1-L505">ResourceManager.ResourceChecker</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceGroup.cs#L1-L268">ResourceManager.ResourceGroup</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceGroupCollection.cs#L1-L253">ResourceManager.ResourceGroupCollection</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceInfo.cs#L1-L168">ResourceManager.ResourceInfo</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceIniter.cs#L1-L181">ResourceManager.ResourceIniter</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.AssetObject.cs#L1-L141">ResourceManager.ResourceLoader.AssetObject</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadAssetTask.cs#L1-L88">ResourceManager.ResourceLoader.LoadAssetTask</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadBinaryInfo.cs#L1-L81">ResourceManager.ResourceLoader.LoadBinaryInfo</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadDependencyAssetTask.cs#L1-L60">ResourceManager.ResourceLoader.LoadDependencyAssetTask</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceAgent.cs#L1-L361">ResourceManager.ResourceLoader.LoadResourceAgent</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadResourceTaskBase.cs#L1-L176">ResourceManager.ResourceLoader.LoadResourceTaskBase</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.LoadSceneTask.cs#L1-L86">ResourceManager.ResourceLoader.LoadSceneTask</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.ResourceObject.cs#L1-L125">ResourceManager.ResourceLoader.ResourceObject</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceLoader.cs#L1-L943">ResourceManager.ResourceLoader</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceName.cs#L1-L168">ResourceManager.ResourceName</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceNameComparer.cs#L1-L35">ResourceManager.ResourceNameComparer</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceUpdater.ApplyInfo.cs#L1-L169">ResourceManager.ResourceUpdater.ApplyInfo</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceUpdater.UpdateInfo.cs#L1-L186">ResourceManager.ResourceUpdater.UpdateInfo</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceUpdater.cs#L1-L1016">ResourceManager.ResourceUpdater</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceVerifier.VerifyInfo.cs#L1-L110">ResourceManager.ResourceVerifier.VerifyInfo</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.ResourceVerifier.cs#L1-L389">ResourceManager.ResourceVerifier</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.VersionListProcessor.cs#L1-L249">ResourceManager.VersionListProcessor</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.cs#L1-L2587">ResourceManager</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceMode.cs#L1-L35">ResourceMode</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourcePackVersionList.Resource.cs#L1-L160">ResourcePackVersionList.Resource</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourcePackVersionList.cs#L1-L115">ResourcePackVersionList</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourcePackVersionListSerializer.cs#L1-L33">ResourcePackVersionListSerializer</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceUpdateAllCompleteEventArgs.cs#L1-L38">ResourceUpdateAllCompleteEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceUpdateChangedEventArgs.cs#L1-L104">ResourceUpdateChangedEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceUpdateFailureEventArgs.cs#L1-L105">ResourceUpdateFailureEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceUpdateStartEventArgs.cs#L1-L117">ResourceUpdateStartEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceUpdateSuccessEventArgs.cs#L1-L104">ResourceUpdateSuccessEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceVerifyFailureEventArgs.cs#L1-L52">ResourceVerifyFailureEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceVerifyStartEventArgs.cs#L1-L65">ResourceVerifyStartEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceVerifySuccessEventArgs.cs#L1-L65">ResourceVerifySuccessEventArgs</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/UnloadSceneCallbacks.cs#L1-L65">UnloadSceneCallbacks</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/UnloadSceneFailureCallback.cs#L1-L16">UnloadSceneFailureCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/UnloadSceneSuccessCallback.cs#L1-L16">UnloadSceneSuccessCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/UpdatableVersionList.Asset.cs#L1-L62">UpdatableVersionList.Asset</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/UpdatableVersionList.FileSystem.cs#L1-L62">UpdatableVersionList.FileSystem</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/UpdatableVersionList.Resource.cs#L1-L160">UpdatableVersionList.Resource</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/UpdatableVersionList.ResourceGroup.cs#L1-L62">UpdatableVersionList.ResourceGroup</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/UpdatableVersionList.cs#L1-L150">UpdatableVersionList</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/UpdatableVersionListSerializer.cs#L1-L33">UpdatableVersionListSerializer</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/UpdateResourcesCompleteCallback.cs#L1-L16">UpdateResourcesCompleteCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/UpdateVersionListCallbacks.cs#L1-L65">UpdateVersionListCallbacks</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/UpdateVersionListFailureCallback.cs#L1-L16">UpdateVersionListFailureCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/UpdateVersionListSuccessCallback.cs#L1-L16">UpdateVersionListSuccessCallback</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/VerifyResourcesCompleteCallback.cs#L1-L15">VerifyResourcesCompleteCallback</a></li>
+</ul>
+</details></main></body></html>

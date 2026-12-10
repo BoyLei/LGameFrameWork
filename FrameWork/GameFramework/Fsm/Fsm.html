@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fsm · 有限状态机</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#172b42;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}header{background:#10394b;color:#fff;padding:2.7rem max(1.2rem,calc((100vw - 1100px)/2));}header h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.18;margin:.4rem 0}header small{color:#9fddd2}header p{margin:.6rem 0 0;color:#e6f1f5}header a{color:#b6f5e9} main{max-width:1140px;margin:auto;padding:1rem 1.25rem 3.5rem}a{color:#126970;text-underline-offset:.18em}h2{margin-top:1.6rem}figure{margin:1rem 0 1.6rem;background:#fff;border:1px solid #d1e0e9;border-radius:12px;overflow:hidden}figure figcaption{padding:.55rem .85rem;border-bottom:1px solid #d1e0e9;background:#eaf3f5}figure a img{display:block;width:100%;max-height:570px;object-fit:contain;}img{max-width:100%;height:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.card{border:1px solid #d1e0e9;border-radius:10px;padding:.65rem .9rem;background:#fff}.card h3{margin:.1rem 0}.card p{margin:.2rem 0 .45rem;color:#486177}.links{display:flex;gap:.65rem;flex-wrap:wrap}.muted{color:#50667c}nav{display:flex;gap:1rem;flex-wrap:wrap}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d1e0e9;padding:.45rem .55rem;text-align:left;vertical-align:top}pre{padding:1rem;background:#eaf1f5;overflow:auto}code{font-family:Menlo,Consolas,monospace;overflow-wrap:anywhere}details{background:white;border:1px solid #d1e0e9;padding:.55rem .8rem;border-radius:8px}summary{cursor:pointer;font-weight:600} .scroll{overflow:auto}</style></head><body><header><small>GAMEFRAMEWORK / d0c010b / V3</small><h1>Fsm · 有限状态机</h1><nav><a href="../index.html">返回框架</a><a href="Fsm.pdf">同名 PDF</a><a href="https://github.com/BoyLei/GameFramework/tree/d0c010b05167c58e92350449d04864a91ca13fd2">固定源码提交</a></nav><p>创建、驱动和切换状态机。PDF 每图一页；HTML 另含源码核对说明。</p></header><main><h2>图册目录</h2><ol><li><a href="#architecture">模块架构</a></li><li><a href="#classes">核心类图</a></li><li><a href="#dispatch">方法与接口调用</a> （修订）</li></ol><figure id="architecture"><figcaption><b>模块架构</b>　<a href="architecture.svg">打开原图／缩放</a>　<a href="architecture.dot">可编辑 DOT</a></figcaption><a href="architecture.svg"><img loading="lazy" src="architecture.svg" alt="模块架构"></a></figure><figure id="classes"><figcaption><b>核心类图</b>　<a href="classes.svg">打开原图／缩放</a>　<a href="classes.dot">可编辑 DOT</a></figcaption><a href="classes.svg"><img loading="lazy" src="classes.svg" alt="核心类图"></a></figure><figure id="dispatch"><figcaption><b>方法与接口调用</b>　<a href="dispatch.svg">打开原图／缩放</a>　<a href="dispatch.mmd">可编辑 Mermaid</a></figcaption><a href="dispatch.svg"><img loading="lazy" src="dispatch.svg" alt="方法与接口调用"></a></figure><h2>方法调度与源码证据</h2><h1 id="fsm接口绑定与调用分派">Fsm｜接口绑定与调用分派</h1>
+<p><a href="#dispatch">回看方法调度图</a></p>
+<ul>
+<li><p><strong>扩展点在状态对象，不在管理器。</strong> 游戏状态覆写
+OnInit/OnEnter/OnUpdate/OnLeave/OnDestroy，收到 IFsm<t>。ChangeState
+虽以接口收参，但内部是显式转型：传另一实现并不等价，非 null
+错误实现会在转型处失败。</t></p></li>
+<li><p><strong>异常落点。</strong> 重复键在 Create
+前报错，重复状态具体类型在逐项加载时才报错；OnInit
+出错不会执行管理器登记，此方法也没有本地事务回滚。不存在的目标在 OnLeave
+之前报错；OnLeave 若抛异常，尚未设置新状态；OnEnter
+若抛异常，当前态已经更新。</p></li>
+<li><p>按 Type 调用的 Start/ChangeState
+有空与可赋值验证，然后同样按<strong>具体注册
+Type</strong>查找，不会匹配任意派生实例。</p></li>
+<li><p><strong>销毁不要求先 Start。</strong>
+已登记但未启动的机器没有当前态，跳过
+OnLeave(true)，但仍执行所有已登记状态的 OnDestroy。已经启动时先对当前态
+OnLeave(true)，再逐项 OnDestroy。</p></li>
+</ul>
+<h2 id="源码位置">源码位置</h2>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkEntry.cs#L25-L43">Base/GameFrameworkEntry.cs
+L25–43</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/FsmManager.cs#L58-L79">Fsm/FsmManager.cs
+L58–79</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/FsmManager.cs#L241-L264">Fsm/FsmManager.cs
+L241–264</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/FsmManager.cs#L358-L408">Fsm/FsmManager.cs
+L358–408</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/Fsm.cs#L134-L167">Fsm/Fsm.cs
+L134–167</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/Fsm.cs#L216-L304">Fsm/Fsm.cs
+L216–304</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/Fsm.cs#L537-L585">Fsm/Fsm.cs
+L537–585</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/FsmState.cs#L73-L108">Fsm/FsmState.cs
+L73–108</a></li>
+</ul>
+<details><summary>补充说明与文件索引</summary><h1 id="fsm按所有者类型和名称管理状态机">Fsm｜按所有者类型和名称管理状态机</h1>
+<p>同一所有者类型可以有多台具名状态机，但不是每个 owner
+实例自动拥有一台；注册键是泛型参数 typeof(T)
+与名称的组合。每台机器在任一时刻至多有一个当前状态。</p>
+<h2 id="运行架构">运行架构</h2>
+<p><a href="architecture.dot">架构图 DOT</a> · <a href="architecture.svg">单独打开 SVG</a></p>
+<h2 id="类与接口">类与接口</h2>
+<p><a href="classes.dot">类图 DOT</a> · <a href="classes.svg">单独打开
+SVG</a>；边上的动词标明继承、实现、持有或调用。</p>
+<h3 id="从创建到回收">从创建到回收</h3>
+<ol type="1">
+<li>CreateFsm 先查重；Fsm<t>.Create 从 ReferencePool
+取对象，按输入顺序将状态加入字典，随即调用该状态的
+OnInit，最后管理器才登记整台机器。初始化较早的状态不能假定后面的状态已经可以查询。</t></li>
+<li>Start 只接受已登记类型且不可重复启动。它先设当前状态并清零时间，再
+OnEnter。每帧用 elapseSeconds 累加状态时间，两种时间都原样传给
+OnUpdate。</li>
+<li>ChangeState 是状态基类的 protected 方法，不在 IFsm<t>
+的公共契约中。先查目标，旧状态 OnLeave(false)，清时钟并换指针，新状态
+OnEnter，均同步执行。没有“相同状态直接跳过”，也没有转移队列；回调中发起切换应自行避免递归。</t></li>
+<li>销毁先 Shutdown 再移除注册键；机器回池执行 Clear：当前状态
+OnLeave(true)，对所有状态 OnDestroy，归还非空 Variable，再清理
+owner/当前状态。销毁后不要再保存机器句柄。</li>
+</ol>
+<p><strong>所有权边界。</strong>
+状态由调用者构造，机器调用生命周期而不把状态实例交还
+ReferencePool。SetData 覆盖、RemoveData
+删除都会归还旧值；不能把一个待回收 Variable
+当作多个键共同拥有的值，也不应拿同一实例覆盖自身。Update
+遍历的是机器引用快照，不是有固定排序的调度表；不能依赖两台 FSM
+的逐帧先后。泛型/Type、数组/List 及命名/无名形式是同一机制的重载。</p>
+<h2 id="核对源码">核对源码</h2>
+<ul>
+<li>创建与逐状态初始化：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/Fsm.cs#L134-L167">Fsm.cs
+L134–167</a></li>
+<li>注册键与重复注册：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/FsmManager.cs#L241-L264">FsmManager.cs
+L241–264</a></li>
+<li>快照与销毁跳过：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/FsmManager.cs#L58-L79">FsmManager.cs
+L58–79</a></li>
+<li>切换与时钟：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/Fsm.cs#L537-L585">Fsm.cs
+L537–585</a></li>
+<li>数据覆盖与删除：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/Fsm.cs#L485-L529">Fsm.cs
+L485–529</a></li>
+<li>销毁与归还：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/Fsm.cs#L216-L249">Fsm.cs
+L216–249</a></li>
+</ul>
+<p>本目录全部声明：<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/Fsm.cs#L17-L588">Fsm.cs
+L17–588</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/FsmBase.cs#L15-L113">FsmBase.cs
+L15–113</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/FsmManager.cs#L16-L411">FsmManager.cs
+L16–411</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/FsmState.cs#L16-L110">FsmState.cs
+L16–110</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/IFsm.cs#L17-L179">IFsm.cs
+L17–179</a> · <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/IFsmManager.cs#L16-L181">IFsmManager.cs
+L16–181</a>。</p>
+<p>关联阅读：<a href="../Procedure/Procedure.html">Procedure：如何复用这一台状态机</a>。</p>
+</details></main></body></html>

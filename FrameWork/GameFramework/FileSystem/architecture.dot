@@ -1,0 +1,28 @@
+digraph atlas {
+graph [bgcolor="#f8fafc", fontname="Noto Sans CJK SC", fontcolor="#18394a", fontsize=19, label="虚拟文件系统｜从逻辑文件名到物理块", labelloc=t, rankdir=TB, nodesep=0.33, ranksep=0.52, pad=0.26];
+node [shape=box,style="rounded,filled",color="#74a4a7",fillcolor="white",fontcolor="#163747",fontname="Noto Sans CJK SC",fontsize=12,margin="0.17,0.11"];
+edge [color="#526e85", fontcolor="#415b70",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=0.7];
+mgr [label="FileSystemManager\n正规化路径并检查是否已打开",fillcolor="#d5f2ee"];
+helper [label="IFileSystemHelper\n按 access 和 createNew 创建流"];
+open [label="FileSystem.Create / Load\n新建写表头；挂载校验并重建索引"];
+read [label="ReadFile / ReadFileSegment\n名字 → 块 → 簇偏移 + 片段偏移"];
+write [label="WriteFile\n权限、名称、数量与输入范围检查"];
+alloc [label="AllocBlock\n按 4 KiB 向上取整；选最小够用空块"];
+commit [label="ProcessWriteFile\n写数据后切换块索引；更新字符串槽"];
+free [label="DeleteFile / 覆盖旧块\n回收块，尝试合并相邻空闲区"];
+stream [label="FileSystemStream\n定位、读写、刷新容器流"];
+close [label="DestroyFileSystem\n关闭并移出注册表；可选删除物理文件"];
+mgr -> helper [label="请求流"];
+helper -> open [label="传入流"];
+open -> read [label="已挂载"];
+open -> write [label="已挂载"];
+limit [label="返回 false（不继续写入）"];
+write -> limit [label="新文件且已达文件数上限"];
+write -> alloc [label="已有文件或允许新增"];
+alloc -> limit [label="负块号"];
+alloc -> commit [label="块分配成功；可拆大块或扩容"];
+commit -> free [label="原文件存在"];
+commit -> stream [label="写元数据并 Flush"];
+read -> stream [label="定位读取"];
+open -> close [label="结束生命周期"];
+}

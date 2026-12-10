@@ -1,0 +1,22 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 24
+    rankSpacing: 28
+    wrappingWidth: 300
+    padding: 8
+---
+flowchart TD
+    Stop["ISoundManager.StopSound → SoundManager.StopSound"] --> Branch{"请求仍在加载？"}
+    Branch -->|"是"| Mark["做逻辑取消标记；资源晚到时按主图处理"]
+    Branch -->|"否"| StopGroup["按组查代理序号；命中 → SoundAgent.Stop → ISoundAgentHelper.Stop"]
+    Pause["ISoundManager.PauseSound → SoundManager.PauseSound"] --> PauseGroup["按组查代理序号；命中 → SoundAgent.Pause → ISoundAgentHelper.Pause"]
+    Resume["ISoundManager.ResumeSound → SoundManager.ResumeSound"] --> ResumeGroup["按组查代理序号；命中 → SoundAgent.Resume → ISoundAgentHelper.Resume"]
+    Set["SoundAgent.SetSoundAsset"] --> Reset["SoundAgent.Reset"]
+    Notify["ISoundAgentHelper.ResetSoundAgent 事件"] --> Handler["SoundAgent.OnResetSoundAgent"]
+    Handler --> Reset
+    Reset --> HasAsset{"m_SoundAsset 非空？"}
+    HasAsset -->|"是，包括可能仍持有的 helper 拒绝资产"| Release["ISoundHelper.ReleaseSoundAsset → 清空字段"]
+    HasAsset -->|"否"| Defaults["恢复播放参数和时间默认值"]
+    Release --> Defaults
+    Defaults --> ResetHelper["ISoundAgentHelper.Reset"]

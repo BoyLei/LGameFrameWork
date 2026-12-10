@@ -1,0 +1,19 @@
+digraph G {
+graph [bgcolor="#f8fafc",pad=.22,nodesep=.35,ranksep=.48,rankdir=TB];
+node [shape=box,style="rounded,filled",fontname="Noto Sans CJK SC",fontsize=11,color="#7295a1",fontcolor="#153743",margin=".15,.10"];
+edge [color="#526e85",fontcolor="#355467",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=.72];
+n0 [label="发布者\n事件参数 GameEventArgs",fillcolor="#d9f3ef"];
+n1 [label="Fire → Event.Create\n获取池化信封，持锁入队",fillcolor="white"];
+n2 [label="EventManager.Update（Priority 7）\n持锁循环出队直到队列为空",fillcolor="white"];
+n3 [label="FireNow\n不创建信封，不排队",fillcolor="white"];
+n4 [label="EventPool.HandleEvent\n按 e.Id 取处理器范围",fillcolor="white"];
+n5 [label="注册委托；否则可用默认处理器",fillcolor="white"];
+n6 [label="ReferencePool.Release(e)\n延迟路径随后归还 Event 信封",fillcolor="white"];
+n0 -> n1 [label="延迟"];
+n1 -> n2 [label="Queue<Event>"];
+n0 -> n3 [label="即时"];
+n2 -> n4 [label="FIFO"];
+n3 -> n4 [label="同步"];
+n4 -> n5 [label="执行"];
+n5 -> n6 [label="正常返回；无处理器也归还"];
+}

@@ -1,0 +1,16 @@
+digraph G {
+graph [bgcolor="#f8fafc",fontname="Noto Sans CJK SC",rankdir=TB,pad=".25",nodesep=".35",ranksep=".48",labelloc=t,label="DataTable · 运行架构"];
+node [shape=box,style="rounded,filled",color="#a7c7c8",fillcolor="white",fontname="Noto Sans CJK SC",fontsize=11,margin=".16,.10"];
+edge [color="#526e85",fontcolor="#35566d",fontname="Noto Sans CJK SC",fontsize=9,arrowsize=.7];
+n0 [label="DataTableManager\nCreateDataTable<T>(name)",fillcolor="#d9f3ee"];
+n1 [label="DataTable<T> : DataTableBase\n每个表实例配置一个 provider",fillcolor="#d9f3ee"];
+n2 [label="DataProvider<DataTableBase>\nReadData / ParseData"];
+n3 [label="IDataProviderHelper<DataTableBase>\n由接入层读取 / 拆行"];
+n4 [label="DataTable<T>.AddDataRow\nnew T → ParseDataRow"];
+n5 [label="Dictionary<int,T>\n按 Id 入表；维护最小 / 最大行"];
+n0 -> n1 [label="类型＋名字注册"];
+n1 -> n2 [label="委托读取"];
+n2 -> n3 [label="传 owner 和数据"];
+n3 -> n4 [label="按格式为每行调用"];
+n4 -> n5 [label="成功且 Id 唯一时写入"];
+}

@@ -1,0 +1,25 @@
+digraph atlas {
+graph [bgcolor="#f8fafc", fontname="Noto Sans CJK SC", fontcolor="#18394a", fontsize=19, label="资源｜四类版本清单不等于四种存储区域", labelloc=t, rankdir=TB, nodesep=0.33, ranksep=0.52, pad=0.26];
+node [shape=box,style="rounded,filled",color="#74a4a7",fillcolor="white",fontcolor="#163747",fontname="Noto Sans CJK SC",fontsize=12,margin="0.17,0.11"];
+edge [color="#526e85", fontcolor="#415b70",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=0.7];
+pkg [label="PackageVersionList\nAsset / Resource / FileSystem / ResourceGroup",fillcolor="#d5f2ee"];
+upd [label="UpdatableVersionList\nAsset / Resource / FileSystem / ResourceGroup"];
+loc [label="LocalVersionList\nResource / FileSystem"];
+pack [label="ResourcePackVersionList\nResource"];
+ps [label="PackageVersionListSerializer"];
+us [label="UpdatableVersionListSerializer"];
+rs [label="ReadOnlyVersionListSerializer"];
+ws [label="ReadWriteVersionListSerializer"];
+ks [label="ResourcePackVersionListSerializer"];
+gen [label="GameFrameworkSerializer<T>\n按 T 与版本注册序列化、反序列化处理"];
+ps -> pkg [label="泛型载荷"];
+us -> upd [label="泛型载荷"];
+rs -> loc [label="只读区清单载荷"];
+ws -> loc [label="读写区清单载荷"];
+ks -> pack [label="离线资源包索引载荷"];
+ps -> gen [label="继承",arrowhead=empty];
+us -> gen [label="继承",arrowhead=empty];
+rs -> gen [label="继承",arrowhead=empty];
+ws -> gen [label="继承",arrowhead=empty];
+ks -> gen [label="继承",arrowhead=empty];
+}

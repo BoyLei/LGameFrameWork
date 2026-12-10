@@ -1,0 +1,19 @@
+flowchart TD
+  req["父资产或场景任务已入队<br/>依赖任务此前单独提交"] --> fail["依赖任务运行时失败"]
+  fail --> cb["OnLoadAssetFailure 向直接父任务报 DependencyError<br/>若父任务也是依赖任务，可逐层传到业务"]
+  cb --> ret{"失败回调正常返回？"}
+  ret -->|否| exception["异常离开当前调用<br/>其后的清标记、Done 不执行"]
+  ret -->|是| done["出错的依赖任务 Done<br/>之后由 TaskPool 回收"]
+  done --> parent["父任务仍在等待队列<br/>通知失败未把它置 Done"]
+  parent --> ready{"父任务再获代理：资源 Ready 且目标资产不在 loading？"}
+  ready -->|尚不满足| wait["HasToWait：代理归还、任务留队<br/>不阻塞排在它后面的可执行任务"]
+  wait -->|后续调度；例如独立请求将依赖资产放进池| ready
+  ready -->|满足| reuse{"非场景任务且目标资产池命中？"}
+  reuse -->|是| direct["可直接成功，不再检查各依赖或资源 loading"]
+  reuse -->|否| deps{"依赖均 CanSpawn 且底层资源不在 loading？"}
+  deps -->|否| wait
+  deps -->|是| run["父任务仍可执行并再次通知结果<br/>若加载成功，原调用可能先收失败再收成功"]
+  download["边玩边下：资源下载耗尽重试"] --> noReady["候选未 Ready；从下载等待集合清除<br/>不自动通知 LoadAsset 或 LoadScene 失败"]
+  noReady --> wait
+  classDef warn fill:#fff3e0,stroke:#b87333,color:#603b16
+  class exception,parent,run warn

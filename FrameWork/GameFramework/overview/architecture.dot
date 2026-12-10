@@ -1,0 +1,73 @@
+digraph architecture {
+graph [label="01  框架总览｜19 个模块与显式依赖", labelloc=t, labeljust=l, bgcolor="#f8fafc", pad=0.35, rankdir=TB, nodesep=0.26, ranksep=0.52, fontname="Noto Sans CJK SC", fontsize=21];
+node [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#cbd5e1", fontname="Noto Sans CJK SC", fontsize=12, margin="0.18,0.11"];
+edge [color="#526e85", fontcolor="#334155", fontname="Noto Sans CJK SC", fontsize=9, arrowsize=0.7];
+Host [label="仓库外：UnityGameFramework / 宿主\n启动、帧驱动、注入具体 helper", URL="", fillcolor="#fef3c7"];
+Entry [label="GameFrameworkEntry\n模块入口 · 不负责自动注入", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkEntry.cs", fillcolor="#dbeafe"];
+Core [label="Base / Utility\n通用容器、事件队列、任务、引用池和工具", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/GameFrameworkModule.cs", fillcolor="#dbeafe"];
+Host -> Entry [label="GetModule / Update / Shutdown"];
+Entry -> Core [label="维护 GameFrameworkModule 链表；使用基础工具"];
+Helpers [label="接口适配边界（非额外预注册模块）\nIResourceHelper / ILoadResourceAgentHelper\nIUIFormHelper / IEntityHelper / INetworkChannelHelper", URL=""];
+Host -> Helpers [label="提供具体实现（本仓库只跟踪核心契约）", style=dashed];
+subgraph cluster_presentation { label="表现与对象生命周期"; color="#cbd5e1"; style=rounded; fontname="Noto Sans CJK SC";
+Scene [label="SceneManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Scene/SceneManager.cs"];
+Entity [label="EntityManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Entity/EntityManager.cs"];
+UI [label="UIManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/UI/UIManager.cs"];
+Sound [label="SoundManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Sound/SoundManager.cs"];
+}
+Entry -> Scene [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> Entity [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> UI [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> Sound [color="#94a3b8",style=dotted,arrowhead=none];
+subgraph cluster_content { label="资源与传输"; color="#cbd5e1"; style=rounded; fontname="Noto Sans CJK SC";
+Resource [label="ResourceManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Resource/ResourceManager.cs", fillcolor="#e0f2fe"];
+FileSystem [label="FileSystemManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/FileSystem/FileSystemManager.cs"];
+Download [label="DownloadManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Download/DownloadManager.cs"];
+WebRequest [label="WebRequestManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/WebRequest/WebRequestManager.cs"];
+}
+Entry -> Resource [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> FileSystem [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> Download [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> WebRequest [color="#94a3b8",style=dotted,arrowhead=none];
+subgraph cluster_data { label="业务数据"; color="#cbd5e1"; style=rounded; fontname="Noto Sans CJK SC";
+Config [label="ConfigManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Config/ConfigManager.cs"];
+DataTable [label="DataTableManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.cs"];
+Localization [label="LocalizationManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Localization/LocalizationManager.cs"];
+DataNode [label="DataNodeManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataNode/DataNodeManager.cs"];
+Setting [label="SettingManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Setting/SettingManager.cs"];
+}
+Entry -> Config [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> DataTable [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> Localization [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> DataNode [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> Setting [color="#94a3b8",style=dotted,arrowhead=none];
+subgraph cluster_control { label="状态与运行支持"; color="#cbd5e1"; style=rounded; fontname="Noto Sans CJK SC";
+Fsm [label="FsmManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Fsm/FsmManager.cs", fillcolor="#e0f2fe"];
+Procedure [label="ProcedureManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Procedure/ProcedureManager.cs"];
+Event [label="EventManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Event/EventManager.cs", fillcolor="#e0f2fe"];
+ObjectPool [label="ObjectPoolManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/ObjectPool/ObjectPoolManager.cs", fillcolor="#e0f2fe"];
+Debugger [label="DebuggerManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Debugger/DebuggerManager.cs"];
+Network [label="NetworkManager", URL="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Network/NetworkManager.cs"];
+}
+Entry -> Fsm [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> Procedure [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> Event [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> ObjectPool [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> Debugger [color="#94a3b8",style=dotted,arrowhead=none];
+Entry -> Network [color="#94a3b8",style=dotted,arrowhead=none];
+Resource -> ObjectPool [label="SetObjectPoolManager"];
+Resource -> FileSystem [label="SetFileSystemManager"];
+Resource -> Download [label="SetDownloadManager"];
+UI -> Resource [label="SetResourceManager"];
+Entity -> Resource [label="SetResourceManager"];
+Scene -> Resource [label="SetResourceManager"];
+Sound -> Resource [label="SetResourceManager"];
+UI -> ObjectPool [label="SetObjectPoolManager"];
+Entity -> ObjectPool [label="SetObjectPoolManager"];
+Procedure -> Fsm [label="Initialize(IFsmManager, …)"];
+Config -> Resource [label="经 DataProvider<T>"];
+DataTable -> Resource [label="经 DataProvider<T>"];
+Localization -> Resource [label="经 DataProvider<T>"];
+Resource -> Helpers [style=dashed]; UI -> Helpers [style=dashed]; Entity -> Helpers [style=dashed]; Network -> Helpers [style=dashed];Key [label="图例\n点线：入口能通过接口按需创建该模块\n实线：读取被注入的管理器；箭头指向依赖\n虚线：接口委托 / 宿主适配", URL=""];
+
+}

@@ -1,0 +1,33 @@
+sequenceDiagram
+  participant M as UIManager
+  participant G as UIGroup
+  participant F as IUIForm
+  participant S as 完成事件订阅者
+  participant Q as 回收队列
+  participant P as 实例池
+  M->>G: CloseUIForm 中调用 RemoveUIForm
+  opt 关闭目标未 Covered
+    G->>F: OnCover；此时尚未移出组
+  end
+  opt 关闭目标未 Paused
+    G->>F: OnPause；此时尚未移出组
+  end
+  G-->>M: 移出并归还 UIFormInfo 后返回
+  M->>F: OnClose
+  M->>G: Refresh
+  G->>F: 对仍在组内的窗口执行 OnDepthChanged
+  Note over G,F: 根据状态变化调用 Cover/Reveal、Pause/Resume
+  opt 已订阅关闭完成事件
+    M->>S: CloseUIFormComplete（返回后归还参数）
+  end
+  M->>Q: 正常返回路径：Enqueue（与是否订阅无关）
+  Note over M,P: 之后的 UIManager.Update：先清回收队列，再更新各组
+  M->>F: OnRecycle
+  M->>P: Unspawn(uiForm.Handle)
+  M->>G: Update
+  G->>F: 从顶遍历 OnUpdate，遇首个 Paused 整组停止
+  Note over M,G: InternalOpenUIForm 也调用 Refresh
+  M->>G: RefocusUIForm：先移到组内队首
+  M->>G: Refresh
+  M->>F: OnRefocus（Refresh 返回后）
+  Note over F,P: 池淘汰通过 UIFormInstanceObject.Release 转调 IUIFormHelper.ReleaseUIForm

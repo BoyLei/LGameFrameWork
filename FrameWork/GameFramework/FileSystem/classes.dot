@@ -1,0 +1,31 @@
+digraph atlas {
+graph [bgcolor="#f8fafc", fontname="Noto Sans CJK SC", fontcolor="#18394a", fontsize=19, label="虚拟文件系统｜注册表、磁盘结构与流接口", labelloc=t, rankdir=TB, nodesep=0.33, ranksep=0.52, pad=0.26];
+node [shape=box,style="rounded,filled",color="#74a4a7",fillcolor="white",fontcolor="#163747",fontname="Noto Sans CJK SC",fontsize=12,margin="0.17,0.11"];
+edge [color="#526e85", fontcolor="#415b70",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=0.7];
+mgr [label="FileSystemManager\nm_FileSystems / SetFileSystemHelper",fillcolor="#d5f2ee"];
+mi [label="IFileSystemManager"];
+gm [label="GameFrameworkModule"];
+helper [label="IFileSystemHelper\nCreateFileSystemStream"];
+fs [label="FileSystem\nm_FileDatas / m_BlockDatas / m_FreeBlockIndexes"];
+fi [label="IFileSystem\nReadFileSegment / WriteFile / DeleteFile"];
+head [label="HeaderData\n版本 / MaxFileCount / MaxBlockCount / BlockCount"];
+blk [label="BlockData\nStringIndex / ClusterIndex / Length"];
+str [label="StringData\nGetString / SetString / Clear"];
+info [label="FileInfo\nName / Offset / Length"];
+access [label="FileSystemAccess\nRead / Write / ReadWrite"];
+stream [label="FileSystemStream\nSeek / Read / Write / Flush / Close"];
+common [label="CommonFileSystemStream\n封装 System.IO.FileStream"];
+mgr -> mi [label="实现",style=dashed,arrowhead=empty];
+mgr -> gm [label="继承",arrowhead=empty];
+mgr -> helper [label="注入并调用"];
+mgr -> fs [label="按路径拥有"];
+fs -> fi [label="实现",style=dashed,arrowhead=empty];
+fs -> head [label="保存表头"];
+fs -> blk [label="块表元素"];
+fs -> str [label="名称表元素"];
+fs -> info [label="生成查询结果"];
+fs -> access [label="检查权限"];
+fs -> stream [label="持有流"];
+helper -> stream [label="返回抽象流"];
+common -> stream [label="继承",arrowhead=empty];
+}

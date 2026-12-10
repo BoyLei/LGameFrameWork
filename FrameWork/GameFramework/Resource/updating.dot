@@ -1,0 +1,28 @@
+digraph atlas {
+graph [bgcolor="#f8fafc", fontname="Noto Sans CJK SC", fontcolor="#18394a", fontsize=19, label="资源｜可更新模式的就绪条件与重试路径", labelloc=t, rankdir=TB, nodesep=0.33, ranksep=0.52, pad=0.26];
+node [shape=box,style="rounded,filled",color="#74a4a7",fillcolor="white",fontcolor="#163747",fontname="Noto Sans CJK SC",fontsize=12,margin="0.17,0.11"];
+edge [color="#526e85", fontcolor="#415b70",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=0.7];
+vp [label="VersionListProcessor\nCheckVersionList / UpdateVersionList",fillcolor="#d5f2ee"];
+vf [label="ResourceVerifier（可选）\n按帧校验读写区的实际内容"];
+ck [label="ResourceChecker\n等待 updatable / read-only / read-write 三份清单结果"];
+ci [label="CheckInfo.RefreshStatus\nLocalVersionInfo / RemoteVersionInfo"];
+ok [label="StorageInReadOnly / StorageInReadWrite\n就地可用，必要时迁移存储位置"];
+need [label="Update\nResourceInfo.Ready = false；增加候选"];
+skip [label="Unavailable / Disuse\n排除变体或废弃条目；按标记移除旧副本"];
+up [label="ResourceUpdater\nUpdateInfo 等待下载；ApplyInfo 等待应用资源包"];
+down [label="IDownloadManager\n进度 / 成功 / 失败事件"];
+fin [label="校验、按需解压，写普通文件或 IFileSystem\nMarkReady，按阈值或阶段末生成读写清单"];
+fail [label="OnDownloadFailure\n删失败文件，按 RetryCount 重试或移出等待"];
+vp -> ck [label="外部启动检查；非自动串联"];
+vf -> ck [label="如有校验，之后由调用方启动检查"];
+ck -> ci [label="各资源合并比对"];
+ci -> ok [label="可复用"];
+ci -> need [label="缺失或版本不符"];
+ci -> skip [label="不适用"];
+need -> up [label="ResourceNeedUpdate"];
+up -> down [label="分组或边玩边下"];
+up -> fin [label="本地资源包 ApplyResource"];
+down -> fin [label="下载成功后处理"];
+down -> fail [label="下载错误"];
+fin -> fail [label="下载后校验或写入失败"];
+}

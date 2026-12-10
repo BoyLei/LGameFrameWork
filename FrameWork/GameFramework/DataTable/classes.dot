@@ -1,0 +1,37 @@
+digraph G {
+graph [bgcolor="#f8fafc",fontname="Noto Sans CJK SC",rankdir=TB,pad=".25",nodesep=".35",ranksep=".48",labelloc=t,label="DataTable · 类型与关系"];
+node [shape=box,style="rounded,filled",color="#a7c7c8",fillcolor="white",fontname="Noto Sans CJK SC",fontsize=11,margin=".16,.10"];
+edge [color="#526e85",fontcolor="#35566d",fontname="Noto Sans CJK SC",fontsize=9,arrowsize=.7];
+n0 [label="DataTableManager\nm_DataTables / CreateDataTable",fillcolor="#d9f3ee"];
+n1 [label="DataTableManager.DataTable<T>\nm_DataSet / m_MinIdDataRow / m_MaxIdDataRow",fillcolor="#d9f3ee"];
+n2 [label="IDataTableManager"];
+n3 [label="GameFrameworkModule\nUpdate / Shutdown"];
+n4 [label="DataTableBase\nName / Type / Count / ReadData / ParseData"];
+n5 [label="IDataTable<T>\n索引器 / 条件筛选 / 排序"];
+n6 [label="T : class, IDataRow, new()\nId / ParseDataRow"];
+n7 [label="DataProvider<DataTableBase>"];
+n8 [label="IDataProviderHelper<DataTableBase>"];
+n9 [label="IResourceManager"];
+n10 [label="IDataTableHelper（空接口）"];
+n11 [label="TypeNamePair\n行类型＋可选表名"];
+n12 [label="IDataProvider<DataTableBase>"];
+n0 -> n2 [label="实现",style=dashed,arrowhead=empty];
+n0 -> n3 [label="继承",arrowhead=empty];
+n0 -> n1 [label="组合：0..*",dir=both,arrowtail=diamond,arrowhead=none];
+n0 -> n11 [label="依赖：字典键",style=dashed];
+n1 -> n4 [label="继承",arrowhead=empty];
+n1 -> n5 [label="实现",style=dashed,arrowhead=empty];
+n1 -> n6 [label="组合：按 Id 存 0..*",dir=both,arrowtail=diamond,arrowhead=none];
+n4 -> n7 [label="组合：每表一个",dir=both,arrowtail=diamond,arrowhead=none];
+n4 -> n12 [label="实现",style=dashed,arrowhead=empty];
+n7 -> n12 [label="实现",style=dashed,arrowhead=empty];
+n7 -> n8 [label="依赖：解析",style=dashed];
+n7 -> n9 [label="依赖：读资源",style=dashed];
+n0 -> n10 [label="关联：保存"];
+n13 [label="IEnumerable<T>"];
+n5 -> n13 [arrowhead=empty,label="继承"];
+n14 [label="IDataRow\nId : int / ParseDataRow(text 或字节切片)"];
+n6 -> n14 [style=dashed, label="类型约束"];
+n15 [label="IEquatable<TypeNamePair>"];
+n11 -> n15 [style=dashed,arrowhead=empty,label="实现"];
+}

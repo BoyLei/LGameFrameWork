@@ -1,0 +1,41 @@
+digraph cross_module_dispatch {
+graph [label="04   跨模块方法调度｜调用、回调和时钟边界", labelloc=t, labeljust=l, bgcolor="#f8fafc", pad=.3, fontname="Noto Sans CJK SC", fontsize=22];
+node [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#cbd5e1", fontname="Noto Sans CJK SC", fontsize=11];
+edge [color="#526e85", fontname="Noto Sans CJK SC", fontsize=9];
+frame [label="宿主 → GameFrameworkEntry.Update(logicΔ, realΔ)\n按模块 Priority 传递两种时间", fillcolor="#dbeafe"];
+subgraph cluster_load {
+label="加载与表现：两名调用者，共用资源协议；各自持有实例池和待加载表"; fontname="Noto Sans CJK SC"; color="#cbd5e1";
+ui [label="UIManager.OpenUIForm\n池未命中：创建 OpenUIFormInfo"];
+entity [label="EntityManager.ShowEntity\n池未命中：创建 ShowEntityInfo"];
+res [label="IResourceManager.LoadAsset(name, priority, callbacks, userData)\nResourceManager → ResourceLoader.LoadAsset"];
+agent [label="ResourceManager.Update → ResourceLoader.Update → TaskPool.Update\nLoadResourceAgent.Start → ILoadResourceAgentHelper\n非场景资产池未命中才检查依赖与资源 loading"];
+result [label="LoadAssetTask.OnLoadAssetSuccess / OnLoadAssetFailure\n向 LoadAssetCallbacks 转发原始 userData"];
+visible [label="UI/Entity: LoadAssetSuccessCallback\n仅检查取消标记；无标记即进入 Instantiate / Register\nInternalOpenUIForm / InternalShowEntity"];
+cancel [label="有取消标记：成功只释放；失败消耗标记并忽略\n依赖失败时父任务未结束，随后成功可能走打开／显示", fillcolor="#fee2e2"];
+fail [label="仍有效 → 失败回调清理加载记录\n触发 OpenUIFormFailure / ShowEntityFailure；无处理器则抛异常", fillcolor="#fee2e2"];
+recycle [label="已打开时 Close/Hide：调用 OnClose/OnHide\n之后 Manager.Update 执行 OnRecycle / Unspawn"];
+ui -> res; entity -> res; res -> agent [label="登记任务；预检查失败可直接回调"];
+agent -> result [label="代理结果：duration 为 UtcNow − StartTime"];
+res -> fail [label="预检查失败可能同步返回", style=dashed];
+result -> visible [label="成功且无标记"]; result -> cancel [label="回调命中取消标记"]; result -> fail [label="失败且无标记"]; cancel -> visible [label="依赖失败先消耗标记且父任务后来成功",style=dashed]; visible -> recycle [label="以后关闭／隐藏"];
+}
+subgraph cluster_fsm {
+label="Procedure 不重复驱动 Fsm"; fontname="Noto Sans CJK SC"; color="#cbd5e1";
+init [label="ProcedureManager.Initialize(IFsmManager, procedures)"];
+fsm [label="IFsmManager.CreateFsm(this, procedures)\nFsmManager.Update → 已登记 FSM.Update"];
+init -> fsm [label="创建／登记"];
+}
+subgraph cluster_events {
+label="两个独立事件池；普通包处理与网络错误不是同一派发通道"; fontname="Noto Sans CJK SC"; color="#cbd5e1";
+net [label="NetworkManager.Update → Channel.Update\nProcessSend / ProcessReceive"];
+io [label="异步 Tcp: ReceiveCallback\n同步接收型 Tcp: ProcessReceive / ReceiveSync"];
+codec [label="INetworkChannelHelper.DeserializePacketHeader / DeserializePacket"];
+pkt [label="channel.EventPool<Packet>.Fire → Update → 包处理器"];
+err [label="NetworkChannelError / CustomError\n当前调用上下文；不走包队列", fillcolor="#fee2e2"];
+ev [label="EventManager.Fire → EventPool<GameEventArgs>.Fire\nEventManager.Update → 队列处理并归还参数\nFireNow：当前栈直接分发"];
+net -> io [label="同步型从 Update；异步型独立 socket 回调", style=dashed];
+io -> codec; codec -> pkt [label="非空包"]; codec -> err [label="异常或自定义错误"];
+net -> pkt [label="Update 排空；心跳累计 realΔ"];
+}
+frame -> agent [label="Priority 3"]; frame -> recycle [label="Priority 0"]; frame -> fsm [label="Priority 1"]; frame -> ev [label="Priority 7"]; frame -> net [label="Priority 0"];
+}

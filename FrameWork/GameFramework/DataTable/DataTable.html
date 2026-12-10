@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DataTable · 数据表</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:#172b42;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}header{background:#10394b;color:#fff;padding:2.7rem max(1.2rem,calc((100vw - 1100px)/2));}header h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.18;margin:.4rem 0}header small{color:#9fddd2}header p{margin:.6rem 0 0;color:#e6f1f5}header a{color:#b6f5e9} main{max-width:1140px;margin:auto;padding:1rem 1.25rem 3.5rem}a{color:#126970;text-underline-offset:.18em}h2{margin-top:1.6rem}figure{margin:1rem 0 1.6rem;background:#fff;border:1px solid #d1e0e9;border-radius:12px;overflow:hidden}figure figcaption{padding:.55rem .85rem;border-bottom:1px solid #d1e0e9;background:#eaf3f5}figure a img{display:block;width:100%;max-height:570px;object-fit:contain;}img{max-width:100%;height:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.card{border:1px solid #d1e0e9;border-radius:10px;padding:.65rem .9rem;background:#fff}.card h3{margin:.1rem 0}.card p{margin:.2rem 0 .45rem;color:#486177}.links{display:flex;gap:.65rem;flex-wrap:wrap}.muted{color:#50667c}nav{display:flex;gap:1rem;flex-wrap:wrap}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d1e0e9;padding:.45rem .55rem;text-align:left;vertical-align:top}pre{padding:1rem;background:#eaf1f5;overflow:auto}code{font-family:Menlo,Consolas,monospace;overflow-wrap:anywhere}details{background:white;border:1px solid #d1e0e9;padding:.55rem .8rem;border-radius:8px}summary{cursor:pointer;font-weight:600} .scroll{overflow:auto}</style></head><body><header><small>GAMEFRAMEWORK / d0c010b / V3</small><h1>DataTable · 数据表</h1><nav><a href="../index.html">返回框架</a><a href="DataTable.pdf">同名 PDF</a><a href="https://github.com/BoyLei/GameFramework/tree/d0c010b05167c58e92350449d04864a91ca13fd2">固定源码提交</a></nav><p>组织表、数据行和装载流程。PDF 每图一页；HTML 另含源码核对说明。</p></header><main><h2>图册目录</h2><section id="ultra-verified"><h3 id="旧回调与用旧引用销毁是两件事">旧回调与用旧引用销毁是两件事</h3>
+<p>已经派发的读取回调仍绑定旧 provider，不会把行写进新表；但
+DestroyDataTable(oldTable)
+用行类型和名字查当前注册表，不比较对象身份。旧表销毁、同键重建之后，再传旧引用可能销毁新表。<a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.cs#L455-L477">销毁重载</a>
+· <a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.cs#L496-L505">按键查表与关闭</a></p>
+</section><ol><li><a href="#architecture">模块架构</a></li><li><a href="#classes">核心类图</a></li><li><a href="#dispatch">方法与接口调用</a> （修订）</li></ol><figure id="architecture"><figcaption><b>模块架构</b>　<a href="architecture.svg">打开原图／缩放</a>　<a href="architecture.dot">可编辑 DOT</a></figcaption><a href="architecture.svg"><img loading="lazy" src="architecture.svg" alt="模块架构"></a></figure><figure id="classes"><figcaption><b>核心类图</b>　<a href="classes.svg">打开原图／缩放</a>　<a href="classes.dot">可编辑 DOT</a></figcaption><a href="classes.svg"><img loading="lazy" src="classes.svg" alt="核心类图"></a></figure><figure id="dispatch"><figcaption><b>方法与接口调用</b>　<a href="dispatch.svg">打开原图／缩放</a>　<a href="dispatch.mmd">可编辑 Mermaid</a></figcaption><a href="dispatch.svg"><img loading="lazy" src="dispatch.svg" alt="方法与接口调用"></a></figure><h2>方法调度与源码证据</h2><h2 id="datatable方法分派判读">DataTable｜方法分派判读</h2>
+<p>调用方若持有
+<code>IDataTable&lt;T&gt;</code>，索引器进一步调用具体表的
+GetDataRow(id)；若持有 DataTableBase，AddDataRow 和 Shutdown
+都通过抽象方法落到私有嵌套类。运行时 Type 的创建入口会先查 IDataRow
+可赋值，再 MakeGenericType / Activator.CreateInstance；行类型仍受
+class、IDataRow、new() 的约束。资源错误沿 provider 的 ReadDataFailure /
+异常分支返回；直接 ParseData 不发读取事件。RemoveAllDataRows
+清空字典和极值，Shutdown 仅清字典。</p>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.cs#L322-L385">创建入口与运行时闭包</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.cs#L496-L507">销毁入口落点</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableBase.cs#L239-L302">基类抽象方法与
+provider 注入</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.DataTable.cs#L65-L144">索引器与按
+ID 查询</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.DataTable.cs#L373-L428">创建行、调用行解析器与错误处理</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.DataTable.cs#L470-L522">生命周期与插入</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L182-L247">ReadData
+四个资源条件及文件系统同步分支</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L264-L374">ParseData
+文本与二进制边界验证</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L402-L496">资源回调、错误事件与释放</a></li>
+</ul>
+<details><summary>补充说明与文件索引</summary><h1 id="datatable表注册整表读取和单行解析是三个层次">DataTable｜表注册、整表读取和单行解析是三个层次</h1>
+<p><a href="architecture.dot">架构图 DOT</a> · <a href="classes.dot">类图 DOT</a></p>
+<h2 id="注册读取查询">注册、读取、查询</h2>
+<ol type="1">
+<li>Manager 以 TypeNamePair(行类型, 表名)
+注册；同类型可以有不同名字。创建前必须注入资源管理器和
+IDataProviderHelper<datatablebase>；同键重复创建抛错。泛型重载直接 new
+表，运行时 Type 重载通过 MakeGenericType / Activator
+创建。IDataTableHelper 只是此版本保存的空接口，不负责解析。</datatablebase></li>
+<li>表基类负责整表 ReadData / ParseData；整表 helper
+得到的是该表，不是全局 manager。针对每行，AddDataRow 新建
+T，交给具体行类型 ParseDataRow(text 或 byte 切片)。返回 false
+不入表；若解析成功却重复
+Id，会抛框架异常而非覆盖。表本身未提供按整批自动回滚的事务。</li>
+<li>按 Id 在字典中查询；Predicate 重载遍历匹配。筛选 /
+排序可返回数组，或填入调用方 List。最小及最大 Id
+行在插入时更新；删除任一极值会重扫余下的行，非极值无需重扫。</li>
+<li>DestroyDataTable 先 Shutdown 再移出注册表。注意 Shutdown
+仅清字典，不等同于
+RemoveAllDataRows（后者还置空两个极值引用）；销毁后不应继续把旧表引用当作有效表使用。</li>
+</ol>
+<h3 id="从资源读还是直接解析">从资源读，还是直接解析？</h3>
+<p><code>ReadData(assetName)</code> 调用资源管理器的
+<code>HasAsset</code>：普通资源走 <code>LoadAsset</code>
+回调、磁盘二进制走 <code>LoadBinary</code>
+回调、文件系统二进制则<strong>同步</strong>读入静态缓存并立即交给
+helper。缓存按闭合泛型类型共享，不应把这段工作区作为长期持有的数据。已有文本或
+byte 切片时，<code>ParseData</code> 直接调用解析
+helper，不需要先走资源加载。文件格式和拆分策略属于接入层，不是管理器自带的协议。</p>
+<p>资源读取有成功、失败、进度、依赖四类事件，不表示每个分支都会发出全部事件。标准事件参数在回调后归还引用池，不宜跨回调持有；普通资源成功回调在
+<code>finally</code> 里交给 helper 释放资源对象。</p>
+<p>此处静态缓冲区属于
+DataProvider<datatablebase>，所以不同行类型的表也共享它。</datatablebase></p>
+<h2 id="类型与依赖">类型与依赖</h2>
+<p>空心三角指向基类或接口；实心菱形位于持有端。标注“依赖”的虚线表示调用或注入，不表示所有权。</p>
+<h2 id="对照源码">对照源码</h2>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.cs#L322-L387">表注册及两套创建入口</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.cs#L496-L508">注销操作</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableBase.cs#L16-L39">基类及
+provider 构造</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/IDataRow.cs#L13-L40">行解析契约</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.DataTable.cs#L173-L333">行筛选与排序</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.DataTable.cs#L373-L475">解析、删除、极值更新</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.DataTable.cs#L498-L524">Shutdown
+与重复 Id 判定</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L182-L247">共享读取分支与同步二进制缓存</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L402-L496">资源回调、事件回收与
+ReleaseDataAsset</a></li>
+</ul>
+<p>关联模块：<a href="../Config/Config.html">Config</a>、<a href="../Resource/Resource.html">Resource</a>。</p>
+</details><section id="revision-v3"><h2>本版修图依据</h2><h1 id="数据表在途读取可能回到已移除的旧表">数据表：在途读取可能回到已移除的旧表</h1>
+<ul>
+<li>销毁只关闭旧表（其实现只清表字典）并移出注册表，不取消旧 provider
+的异步读取。资源对象／磁盘裸二进制的读取回调仍使用绑定的旧表；同名新表有不同
+provider，不会接管旧请求。是否写行由 helper
+决定。容器内裸二进制的同步分支不经过这一晚到回调。</li>
+<li>这是源码可见的可能路径，不保证单个运行环境中一定出现；没有修改库行为。</li>
+</ul>
+<h2 id="对照源码">对照源码</h2>
+<ul>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableBase.cs#L29-L37">DataTableBase：以当前表作为
+owner 建 provider</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.cs#L496-L505">DataTableManager：先关闭，再从注册表删除</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/DataTable/DataTableManager.DataTable.cs#L495-L501">DataTable：Shutdown
+只清字典</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L194-L216">DataProvider：资源路由</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L402-L432">DataProvider：普通资源向固定
+owner 交付</a></li>
+<li><a href="https://github.com/BoyLei/GameFramework/blob/d0c010b05167c58e92350449d04864a91ca13fd2/GameFramework/Base/DataProvider/DataProvider.cs#L470-L496">DataProvider：裸二进制向固定
+owner 交付</a></li>
+</ul>
+</section></main></body></html>

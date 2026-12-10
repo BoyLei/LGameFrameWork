@@ -1,0 +1,25 @@
+flowchart TD
+  subgraph Setup["装配与启动"]
+    Caller["IProcedureManager.Initialize(IFsmManager, ProcedureBase[])"] --> Init["保存 IFsmManager"]
+    Init --> Create["IFsmManager.CreateFsm：注册无名 FSM，逐个调用 OnInit"]
+    Create --> Hold["保留 IFsm&lt;IProcedureManager&gt;，它是 ProcedureOwner"]
+    Start["IProcedureManager.StartProcedure"] --> Check{"已 Initialize？"}
+    Check -- "否" --> Missing["抛异常"]
+    Check -- "是" --> Enter["IFsm.Start：设当前态并调用 OnEnter"]
+    Hold -. "显式启动" .-> Start
+  end
+  subgraph Loop["每帧的两条调用路径"]
+    GameUpdate["GameFrameworkEntry.Update"] --> FsmUpdate["FsmManager.Update，优先级 1"]
+    GameUpdate --> Empty["ProcedureManager.Update，优先级 -2：空"]
+    FsmUpdate --> OnUpdate["仅有当前态才调用该流程 OnUpdate"]
+    OnUpdate -. "业务可选" .-> Change["ChangeState：旧 OnLeave(false) → 设新态 → 新 OnEnter"]
+  end
+  subgraph Shutdown["关停：Procedure 先于 FsmManager 自身关闭"]
+    GameShutdown["GameFrameworkEntry.Shutdown"] --> ProcedureShutdown["ProcedureManager.Shutdown"]
+    ProcedureShutdown --> Drop["有机器时调用 IFsmManager.DestroyFsm"]
+    Drop --> Current{"已开始，有当前流程？"}
+    Current -- "是" --> Leave["当前流程 OnLeave(true)"]
+    Leave --> All["所有已登记流程 OnDestroy"]
+    Current -- "否，已装配未开始" --> All
+    All --> Refs["销毁正常返回后清空保存的两个引用"]
+  end

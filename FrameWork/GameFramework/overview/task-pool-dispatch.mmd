@@ -1,0 +1,26 @@
+flowchart TD
+  Add["AddTask：进入等待表，优先级降序，同级按入队顺序"] -. "进入等待表" .-> Pending
+  Update["宿主模块调用 TaskPool.Update（不是线程池）"] --> Paused{"Paused？"}
+  Paused -- "是" --> Skip["直接返回"]
+  Paused -- "否" --> Work["先遍历工作中代理"]
+  Work --> Done{"该任务进入此轮检查时已 Done？"}
+  Done -- "是" --> Recycle["Reset 代理、推回空闲栈、移出工作表、归还任务"]
+  Done -- "否" --> Tick["调用代理 Update；本轮不重新检查 Done"]
+  Recycle --> WorkNext["处理其余工作代理"]
+  Tick --> WorkNext
+  WorkNext --> Pending["再遍历等待表；没有空闲代理时停止"]
+  Pending --> Assign["取空闲代理，先加入工作表，再调用 Start(task)<br/>等待节点仍在，直到 Start 返回"]
+  Assign -. "Start 直接抛出而未自行捕获" .-> Abort["外层无 rollback；等待表和工作代理尚未按结果清理"]
+  Assign --> Status{"StartTaskStatus"}
+  Status -- "CanResume" --> Running["任务移出等待表；代理留在工作表"]
+  Status -- "HasToWait" --> Wait["Reset 并归还代理；任务保持在原等待位置"]
+  Status -- "Done / UnknownError" --> Release["Reset 并归还代理；移除等待项，归还任务"]
+  Running --> Next["继续尝试后续项（只要还有空闲代理）"]
+  Wait --> Next
+  Release --> Next
+  Cancel["RemoveTask / RemoveTasks"] --> CancelSource{"RemoveTask 先查等待表；按 tag 的 RemoveTasks 查两表"}
+  CancelSource -- "等待表" --> CancelWait["移出并归还任务"]
+  Assign -. "同步订阅重入 Remove 时可能处理同一任务" .-> Cancel
+  CancelSource -- "工作表" --> CancelWork["Reset 并归还代理，移出工作项，归还任务"]
+  Shut["Shutdown"] --> Clear["RemoveAllTasks：先归还任务（运行项同时归还代理），再各自清表"]
+  Clear --> AgentShutdown["逐一调用空闲代理 Shutdown"]

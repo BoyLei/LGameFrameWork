@@ -1,0 +1,17 @@
+digraph G {
+graph [bgcolor="#f8fafc",fontname="Noto Sans CJK SC",rankdir=TB,pad=".25",nodesep=".35",ranksep=".48",labelloc=t,label="Config · 运行架构"];
+node [shape=box,style="rounded,filled",color="#a7c7c8",fillcolor="white",fontname="Noto Sans CJK SC",fontsize=11,margin=".16,.10"];
+edge [color="#526e85",fontcolor="#35566d",fontname="Noto Sans CJK SC",fontsize=9,arrowsize=.7];
+n0 [label="IConfigManager",fillcolor="#d9f3ee"];
+n1 [label="DataProvider\nReadData / ParseData",fillcolor="#d9f3ee"];
+n2 [label="IResourceManager\n资源 / 二进制"];
+n3 [label="IDataProviderHelper\nReadData / ParseData"];
+n4 [label="ConfigManager.AddConfig\n构造 ConfigData"];
+n5 [label="GetBool / Int / Float / String"];
+n0 -> n1 [label="资源名或内存数据"];
+n1 -> n2 [label="ReadData：查询并加载"];
+n2 -> n3 [label="经 provider 交付结果"];
+n1 -> n3 [label="ParseData：跳过资源加载"];
+n3 -> n4 [label="接入层按格式写入"];
+n4 -> n5 [label="业务按键查询"];
+}

@@ -1,0 +1,17 @@
+digraph G {
+graph [bgcolor="#f8fafc",pad=.22,nodesep=.35,ranksep=.48,rankdir=TB];
+node [shape=box,style="rounded,filled",fontname="Noto Sans CJK SC",fontsize=11,color="#7295a1",fontcolor="#153743",margin=".15,.10"];
+edge [color="#526e85",fontcolor="#355467",fontname="Noto Sans CJK SC",fontsize=10,arrowsize=.72];
+n0 [label="业务注册：路径 + IDebuggerWindow",fillcolor="#d9f3ef"];
+n1 [label="DebuggerWindowRoot.RegisterDebuggerWindow\n按 / 拆路径；缺组则创建",fillcolor="white"];
+n2 [label="业务窗口.Initialize(args)",fillcolor="white"];
+n3 [label="SelectDebuggerWindow(path)\n沿途修改各组 SelectedIndex",fillcolor="white"];
+n4 [label="Update：ActiveWindow 为 true 才进入根组",fillcolor="white"];
+n5 [label="DebuggerWindowGroup.OnUpdate\n只转给 SelectedWindow",fillcolor="white"];
+n6 [label="Unregister → 指定窗口 Shutdown\n全局 Shutdown → 递归所有子项",fillcolor="white"];
+n0 -> n1 [label="先加入树"];
+n1 -> n2 [label="成功后初始化"];
+n3 -> n5 [label="决定子节点"];
+n4 -> n5 [label="每帧"];
+n1 -> n6 [label="注销或关闭"];
+}

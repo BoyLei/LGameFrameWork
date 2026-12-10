@@ -1,0 +1,16 @@
+flowchart TD
+  open["OpenUIForm：分配 serialId"] --> spawn{"共享实例池按 assetName 尝试 Spawn"}
+  spawn -->|命中| onOpen["InternalOpenUIForm：Create → OnInit → 入组<br/>OnOpen → 组 Refresh"]
+  spawn -->|未命中| load["登记 serialId → assetName<br/>Resource.LoadAsset"]
+  load -->|成功且取消标记不在| instantiate["InstantiateUIForm<br/>注册已借出实例"]
+  instantiate --> onOpen
+  load -->|等待中 Close| cancel["移除 loading，标记该请求序号"]
+  cancel -->|成功且标记仍在| late["ReleaseUIForm(asset, null)，不实例化"]
+  cancel -->|失败且标记仍在| lateErr["移除取消标记，不发普通失败事件"]
+  lateErr -.->|依赖失败未终结父任务，若以后成功| instantiate
+  load -->|失败且取消标记不在| normalErr["清 loading；通知失败或抛错"]
+
+  onOpen -->|关闭已打开窗口| close["UIGroup.RemoveUIForm<br/>若未遮盖则 OnCover，若未暂停则 OnPause<br/>然后从组移除"]
+  close --> onClose["UIManager 顺序操作<br/>OnClose → 组 Refresh → 可选完成通知"]
+  onClose -->|正常返回| queue["加入回收队列"]
+  queue --> update["UIManager.Update：OnRecycle → Unspawn(Handle)"]

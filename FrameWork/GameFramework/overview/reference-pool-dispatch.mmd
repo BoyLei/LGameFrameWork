@@ -1,0 +1,15 @@
+flowchart TD
+  subgraph Take["获取：复用实现 IReference 的托管对象，不是资产引用计数"]
+    Acquire["Acquire(T)：按 T 选桶；Acquire(Type)：按显式 Type 选桶"] --> Free{"桶内有可用对象？（队列锁）"}
+    Free -- "有" --> Dequeue["从 FIFO 队列取出"]
+    Free -- "无" --> Instantiate["new T 或 Activator.CreateInstance"]
+  end
+  subgraph Put["归还：调用者负责且只归还一次"]
+    Release["Release(reference)：按引用实际类型找桶"] --> Clear["先调用 reference.Clear，尚未入队"]
+    Clear --> Strict{"严格检查已开启且队列 Contains？"}
+    Strict -- "是" --> Error["抛已归还异常；但 Clear 已运行"]
+    Strict -- "否" --> Enqueue["在队列锁内入队"]
+    Enqueue -. "严格检查默认关闭" .-> Misuse["重复归还可使同一实例被取出两次"]
+  end
+  ClearAll["ClearAll"] --> Empty["清各桶的可用队列，再清类型表"]
+  Empty -. "不追踪借用身份" .-> Borrowed["不会找回或重置已借出的实例"]

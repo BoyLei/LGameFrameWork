@@ -1,0 +1,30 @@
+digraph G {
+graph [bgcolor="#f8fafc",rankdir=TB,pad=.22,nodesep=.32,ranksep=.55,fontname="Noto Sans CJK SC"];
+node [shape=box,style="rounded,filled",color="#7897a2",fillcolor="white",fontname="Noto Sans CJK SC",fontsize=11,margin=".15,.09"];
+edge [color="#526e85",fontcolor="#415a70",fontname="Noto Sans CJK SC",fontsize=10];
+m [label="DownloadManager\nAddDownload / RemoveDownload",fillcolor="#d8f2ed"];
+i [label="«interface» IDownloadManager",fillcolor="#ffffff"];
+b [label="GameFrameworkModule\nUpdate / Shutdown",fillcolor="#ffffff"];
+p [label="TaskPool<DownloadTask>\nAddAgent / AddTask / Update",fillcolor="#d8f2ed"];
+a [label="DownloadAgent\nStart / Reset / Update",fillcolor="#ffffff"];
+ia [label="ITaskAgent<DownloadTask>",fillcolor="#ffffff"];
+h [label="«interface» IDownloadAgentHelper\nDownload / Reset",fillcolor="#d8f2ed"];
+t [label="DownloadTask\nCreate / Clear",fillcolor="#ffffff"];
+tb [label="TaskBase\nSerialId / Priority / Done",fillcolor="#ffffff"];
+st [label="DownloadTaskStatus\nTodo / Doing / Done / Error",fillcolor="#d8f2ed"];
+cnt [label="DownloadCounter\nRecordDeltaLength / Update",fillcolor="#ffffff"];
+counter [label="DownloadCounterNode\nAddDeltaLength / Clear",fillcolor="#ffffff"];
+file [label="FileStream\nWrite / Flush / Close",fillcolor="#d8f2ed"];
+m -> i [label="实现",style=dashed,arrowhead=empty];
+m -> b [label="继承",arrowhead=empty];
+m -> p [label="持有 1",dir=both,arrowtail=diamond,arrowhead=none];
+p -> a [label="调度 0..*",arrowhead=vee];
+a -> ia [label="实现",style=dashed,arrowhead=empty];
+a -> h [label="依赖 1",arrowhead=vee];
+a -> t [label="执行 0..1",arrowhead=vee];
+t -> tb [label="继承",arrowhead=empty];
+t -> st [label="状态",arrowhead=vee];
+m -> cnt [label="持有 1",dir=both,arrowtail=diamond,arrowhead=none];
+cnt -> counter [label="按时间段记录",arrowhead=vee];
+a -> file [label="持有 0..1",dir=both,arrowtail=diamond,arrowhead=none];
+}
