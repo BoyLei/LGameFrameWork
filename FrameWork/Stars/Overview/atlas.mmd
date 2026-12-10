@@ -8,7 +8,11 @@ F --> G["12 Lua 业务 · 背包 / 任务等"]
 G --> H["06 C# UIManager / LuaUIWindow"]
 H --> I["06 Lua View 表与按钮行为"]
 H --> D
-C --> J["09 GameManager / AOI / 实体"]
+C -->|"匹配普通订阅键或通用回包"| N["03／12 回调分发：C# 处理器／Lua 闭包"]
+N -->|"已登记的 Lua 回调"| G
+C -->|"差量消息"| X["12 FixMessageManager／MDMgr 业务状态"]
+G -->|"例如背包经 BusinessManager 查询"| X
+C -->|"例如 RPC 实体消息"| J["09 GameManager / AOI / 实体"]
 J --> K["07 SkillDispatcher / SkillController / 阶段"]
 K --> L["13 动画 / FX / 声音 / 相机"]
 J --> W["11 GameMap / StarScenesManager"]

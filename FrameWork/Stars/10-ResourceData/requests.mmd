@@ -17,6 +17,9 @@ Z -->|是| I["LoadAssetAsync TextAsset"]
 I -->|成功且非空| J["按 key 放 s_CfgResourceJsonAssetCache"]
 I -->|失败或空结果| Null
 J -->|写入后| OK["回调传入本次实取的 TextAsset"]
-K["Lua require / MapData 读取"] --> L["LoadTxtAssetSync 只查缓存"]
-L --> J
+K["Lua require / MapData 读取"] --> L["LoadTxtAssetSync：路径转小写"]
+L --> P{"从 s_CfgResourceJsonAssetCache 查询"}
+J -. 缓存内容供读取 .-> P
+P -->|命中| RR["返回已有 TextAsset"]
+P -->|未命中| MM["返回 null；不发起资源请求"]
 M["ReleaseAllLuaConfig"] --> N["只去除 Common/Config 匹配项"]

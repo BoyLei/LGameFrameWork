@@ -8,4 +8,4 @@ flowchart LR
  F -->|BuyItem 组装 ShopBuyReq| Q["gameSocket.SendRPCMsg → Lobby"]
  H["NetworkManager"] -->|ShopBuyRetID| E
  I["EctypeEntranceModule"] -->|OnCustomLevelEctype| J["EctypeSettleModule：关闭旧结算"]
- K["PvpModule"] -->|OnAnalogReceptionChatMsg| L["ChatModule"]
+ PvP["PvpModule"] -->|OnAnalogReceptionChatMsg| Chat["ChatModule"]

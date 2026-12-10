@@ -6,6 +6,6 @@ A -->|仅 bagWindowView 为空：取 ScriptTable| E["Lua BagWindow.InitItems"]
 E -->|onClick.AddListener| F["Unity 按钮事件"]
 A -->|窗口表有效且 IsOpen| G["C# BusinessManager"]
 G --> H["C# ItemMDMgr"]
-H -->|列表返回 Lua BagModule| Q["Lua BagModule"]
+H -->|经 BusinessManager 返回列表| Q["Lua BagModule"]
 Q -->|调用 RefeshBag| I["Lua BagWindow.RefeshBag"]
 J["Unity Prefab / LuaFilePath"] -. "序列化绑定未提供" .-> C

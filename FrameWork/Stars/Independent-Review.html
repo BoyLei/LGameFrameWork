@@ -27,4 +27,74 @@
 <li><strong>边界与清单</strong>：补全 Lua 分派的跳过、转 C#、缓存消息和预监听分支，区分代码已证实的小写查找与不可见的 catalog。候选表新增 AST 能识别的回包登记、字符串/动态模块参数、宿主同名生命周期和可选 require。</li>
 </ul>
 <p>本轮是静态复核，不是运行覆盖。修改后的图、HTML 和 PDF 以源码引用对齐；真实 prefab/catalog、玩家运行和 xLua 生成包装仍需原工程验证。</p>
+<h2 id="终检先模块再总图">终检：先模块，再总图</h2>
+<p>先逐一核对 14 个阅读域的关键控制流、所有权、分支与图形表达，再用下列证据对照总图。这里的终检不是逐方法或运行环境的覆盖证明。</p>
+<table>
+<thead>
+<tr class="header">
+<th>阅读域</th>
+<th>最终核对的关键边界</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>01 启动</td>
+<td>入口把 update 设为 false；预载标签走 Union，满足汇总条件才进入后续；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/GameUpdate.cs#L733-L823">预载及门槛</a></td>
+</tr>
+<tr class="even">
+<td>02 模块内核</td>
+<td>同名 C# 类型优先，先登记实例再绑定/创建并回放；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarFramework/Module/Framework/ModuleManager.cs#L143-L182">创建与回放</a></td>
+</tr>
+<tr class="odd">
+<td>03 在用网络</td>
+<td>TCP 心跳留在 SocketBase，验证回复与其余消息可走 Manager；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarFramework/Network/Socket/SocketBase.cs#L295-L325">Socket 分支</a></td>
+</tr>
+<tr class="even">
+<td>04 网络 V2</td>
+<td>立即消息和事件泵分流、接收代次判断，是并列路径而非当前替换；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarFramework/NetworkRefactorV2/Runtime/NetworkRuntime.cs#L259-L280">代次与收包</a></td>
+</tr>
+<tr class="odd">
+<td>05 xLua</td>
+<td>文本命中才执行 Global，再等待两帧调用 Main；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/Service/LuaManager/LuaManager.cs#L155-L165">Global 启动</a></td>
+</tr>
+<tr class="even">
+<td>06 UI</td>
+<td>异步开窗传 parent=null，已有特定状态且无回调可提前返回；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarFramework/UI/Framework/UIManager.cs#L1687-L1719">开窗条件</a></td>
+</tr>
+<tr class="odd">
+<td>07 战斗</td>
+<td>技能控制器在前，技能单元控制器在后；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/Game/Skill/SkillDispatcher.cs#L86-L89">活动链顺序</a></td>
+</tr>
+<tr class="even">
+<td>08 战斗重构</td>
+<td>PendingServer 可推进本地时间；只在 Running 满足门槛时自然结束；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/BattleRefactor/Core/Skill/SkillPhaseRunner.cs#L91-L150">阶段终止条件</a></td>
+</tr>
+<tr class="odd">
+<td>09 实体</td>
+<td>视图异步分支校验已释放，池命中和展示创建是不同路径；实体延迟归还；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/Game/Entity/Factory/ViewFactory.cs#L334-L372">视图构建</a></td>
+</tr>
+<tr class="even">
+<td>10 资源数据</td>
+<td>独立文本预载负责填缓存；同步查询未命中返回 null，不发起加载；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/Service/ResourceManager/ResourceManagerExtend.cs#L1162-L1175">查询与写入区分</a></td>
+</tr>
+<tr class="odd">
+<td>11 世界场景</td>
+<td>同场景 Default 直接发完成信号；需实际加载的路径发起 LoadScene；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarFramework/UI/Framework/UIManager.cs#L1605-L1658">同场景与实际加载</a></td>
+</tr>
+<tr class="even">
+<td>12 业务</td>
+<td>普通消息、通用回包与模块消息分开；伙伴装备页签和 PvP 聊天两条边分别显示；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarFramework/Network/NetworkManager.cs#L582-L632">协议分支</a></td>
+</tr>
+<tr class="odd">
+<td>13 表现</td>
+<td>LocalFx 的地图/服务器变化覆盖方法直接返回；场景变化才走该清理函数；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Assets/Scripts/StarGame/Service/LocalFxManager/LocalFxManager.cs#L64-L78">特效清理入口</a></td>
+</tr>
+<tr class="even">
+<td>14 工具与包</td>
+<td>选中包按 manifest 认定；目录里的替代包、工具与模板不等于运行依赖；<a href="https://github.com/BoyLei/Stars/blob/766727b6a6fa3bf7d4b0fd86695895fe16dc7963/Packages/manifest.json#L20-L50">生效包声明</a></td>
+</tr>
+</tbody>
+</table>
+<p>业务图发现重复使用 Mermaid 节点 ID，渲染后把两条独立的调用链混成一条；重命名节点并确认 SVG/PDF 同时显示两对端点。资源图重新区分缓存写入与只读查询。总图根据模块证据补出 NetworkManager 的普通/通用回包到 Lua、差量协议到业务状态两条旁路，明确背包路径只是选取的一条跨语言样例。</p>
+<p>实际 prefab 挂载、Addressables catalog、服务器回包及 xLua 动态绑定仍未运行验证。</p>
 </main></body></html>
