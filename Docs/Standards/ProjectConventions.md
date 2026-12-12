@@ -57,7 +57,7 @@ Tools/                        仓库检查、构建辅助脚本
 - 同一功能内按需要区分逻辑与表现，不要求每个功能都复制相同的多层目录。
 - 不把游戏角色、技能规则、关卡配置等业务塞进框架。
 - 当前维持一个游戏 Runtime 程序集；依赖或编译隔离出现实际需要时再拆分，禁止循环引用。
-- `Game/Editor` 目前使用 Unity 默认 Editor 边界；增加独立 asmdef 时显式设置 Editor 平台并验证引用。
+- `Game/Editor` 的编译边界以当前 checkout 中的 asmdef 为准。存在 `LGame.Game.Editor.asmdef` 时，`LGame.Game.Editor` 限定为 Editor 平台，变更时核对引用。
 - 保留模板场景及 TutorialInfo，清理应另列任务并先检查引用。
 
 ### Unity 入口与项目级唯一服务
@@ -118,4 +118,4 @@ Tools/                        仓库检查、构建辅助脚本
 | 性能 | 首发平台、最低设备、帧率、内存、包体和战斗规模预算 |
 | 工具 | .editorconfig 已落地；分析器、CI 与 Unity 批量测试待确定 |
 
-已落地 C# 规范、.editorconfig 和资源目录/分包规范 v0.1。尚未新增 Game.Editor 程序集或配置真实分组；资源根目录已调整，示例 Prefab 已归入框架 Samples。场景内部资源及其他模块细则随开发补齐。
+已落地 C# 规范、.editorconfig 和资源目录/分包规范 v0.1。资源根目录已调整，示例 Prefab 已归入框架 Samples。场景内部资源及其他模块细则随开发补齐。

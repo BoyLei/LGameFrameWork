@@ -20,7 +20,7 @@
 按 R1 → R2 → M1/M2 → M3/M4 → D1 的顺序实施最小改动。先核基线；R1、M1/M2 和最终接线判断由你负责设计、收口和验收，R2、M3 和明确的测试样例可委派。不要让两个执行者同时改 MovementController 或 PathFollower。每组改完核新行为及回归边界，进行最窄对应验证；四个运动问题均交付后再跑一次已有 S01–S19 和新增场景。保留代码中当前资源、会话和逻辑/表现的归属。不接网络、AOI、正式 M4 业务或 AppMain，单实体集成等另行批准。最后按任务卡逐条给证据、列未验证事项，不提交。
 ```
 
-## R1 · 资源关闭链（建议 6.2 级主模型）
+## R1 · 资源关闭链（主线程负责关键生命周期设计）
 
 ```text
 只处理资源服务终止时残留的 Pooled 账本记录。读 Assets/LGameFramework/AddressableResources-Source/DESIGN.md §4–6，限定源码在同目录 Runtime 下的 GameObjectPool.Get、ResourceManager.TrySpawn/Release、ResourceManager.Operations.ReleaseOwnedPools/BeginDestroy、ResourceRuntime 对应状态查询。回溯调用后，仅允许调整 ResourceManager 相关终止阶段代码和同测试程序集中的定向 PlayMode；若确有必要改其他层，先说明现有边界为何无法解决，不先改。
