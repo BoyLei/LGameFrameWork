@@ -1,0 +1,5 @@
+#!/bin/sh
+# Project3D staged-only pooled-state check. See Docs/Entities/recycle-lint.md.
+set -eu
+root=$(git rev-parse --show-toplevel)
+exec python3 "$root/Tools/recycle_lint.py" --staged

@@ -1,0 +1,84 @@
+{
+  "enabled": true,
+  "rules": {
+    "onRelease": {
+      "enabled": true,
+      "autoFix": true,
+      "exemptions": {
+        "LGame.Game.Views.ViewObject": {
+          "reason": "跨多次借用单调递增，用于区分旧回调；不能清零。",
+          "skipMembers": ["lifecycleVersion"]
+        },
+        "LGame.Game.Views.PrefabView.PrefabResourceUsage": {
+          "reason": "onSpawned 是构造时缓存的委托；activeCalls 是跨回调的在途计数，帧尾校验为零，不能强制清零。",
+          "skipMembers": ["onSpawned", "activeCalls"]
+        }
+      },
+      "cleanupChecks": {
+        "LGameFramework.Core.IRecycle": [
+          {
+            "members": ["IsInUse"],
+            "owner": "LGameFramework.Core.RecycleFactory",
+            "method": "Recycle",
+            "receiver": "item"
+          }
+        ],
+        "LGame.Game.Entities.Entity": [
+          {
+            "members": ["EntityId", "Position"],
+            "method": "IFactoryObject.ReleaseInFactory"
+          },
+          {
+            "members": ["IsEnded"],
+            "method": "IFactoryObject.ReleaseInFactory",
+            "expectTrue": true,
+            "beforeCall": "OnRelease"
+          }
+        ],
+        "LGame.Game.Views.ViewObject": [
+          {
+            "members": ["Owner"],
+            "method": "IFactoryObject.ReleaseInFactory"
+          },
+          {
+            "members": ["IsEnded"],
+            "method": "IFactoryObject.ReleaseInFactory",
+            "expectTrue": true,
+            "beforeCall": "OnRelease"
+          }
+        ],
+        "LGame.Game.Views.PrefabView.PrefabResourceUsage": [
+          {
+            "members": ["onReady", "onFailed", "handle"],
+            "method": "Release",
+            "beforeCall": "TryRecycle"
+          },
+          {
+            "members": ["isReleased"],
+            "method": "Release",
+            "beforeCall": "TryRecycle",
+            "expectTrue": true
+          },
+          {
+            "members": ["view", "resources", "viewFactory", "lifecycleVersion", "bindingPosition", "canRecycle"],
+            "method": "TryRecycle",
+            "beforeCall": "RecycleResource",
+            "beforeOwner": "LGame.Game.Views.ViewFactory"
+          },
+          {
+            "members": ["instance", "boundComponent", "hasInstance"],
+            "method": "EndInstance",
+            "beforeCall": "Recycle",
+            "beforeOwner": "AddressableResources.ResourceManager"
+          }
+        ],
+        "AddressableResources.PrefabRecord": [
+          {
+            "members": ["instances", "Address", "Handle", "IdleSince"],
+            "method": "IRecycle.OnRecycle"
+          }
+        ]
+      }
+    }
+  }
+}
