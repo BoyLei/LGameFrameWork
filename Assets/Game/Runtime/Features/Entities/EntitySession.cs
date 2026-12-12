@@ -13,22 +13,30 @@ namespace LGame.Game.Entities
     /// 由业务持有，在关闭资源服务前调用 Close。仅在 Unity 主线程使用。
     /// 会话不生成 ID：服务器 ID 由协议下发后传入，客户端本地 ID 由业务宿主使用
     /// 共享的 <see cref="ClientEntityIdAllocator"/> 分配后传入。
-    /// 会话只维护实体 ID 与主模型 View 的关系；通用 ViewFactory 可独立管理无实体表现。
+    /// 会话只维护实体 ID 与实体表现集合的关系；换装细节由 <see cref="EntityView"/> 负责。
     /// </remarks>
     public class EntitySession
     {
         private readonly ResourceManager resources;
         private readonly EntityFactory entities;
         private readonly ViewFactory views;
-        private readonly Dictionary<long, EntityModelView> mainViews = new Dictionary<long, EntityModelView>();
+        private readonly EntityViewAddressResolver addressResolver;
+        private readonly Dictionary<long, EntityView> entityViewsById = new Dictionary<long, EntityView>();
         private bool isClosed;
 
         /// <summary>使用宿主已初始化的共享资源和托管回收服务。</summary>
-        public EntitySession(ResourceManager resources, RecycleFactory recycleFactory)
+        /// <param name="resources">宿主已初始化的资源服务。</param>
+        /// <param name="recycleFactory">宿主已初始化的托管回收工厂。</param>
+        /// <param name="addressResolver">表现地址解析器；为 null 时不校验地址。</param>
+        public EntitySession(
+            ResourceManager resources,
+            RecycleFactory recycleFactory,
+            EntityViewAddressResolver addressResolver = null)
         {
             this.resources = resources ?? throw new ArgumentNullException(nameof(resources));
+            this.addressResolver = addressResolver;
             entities = new EntityFactory(recycleFactory);
-            views = new ViewFactory(recycleFactory, Debug.LogException);
+            views = new ViewFactory(recycleFactory);
         }
 
         /// <summary>按调用方给定的最终 ID 创建具体类型的活动实体，表现由业务按需请求。</summary>
@@ -51,7 +59,7 @@ namespace LGame.Game.Entities
                 }
                 catch (Exception exception)
                 {
-                    Debug.LogException(exception);
+                    ExceptionService.Instance.Report(exception);
                 }
 
                 throw new InvalidOperationException("The entity session is closed.");
@@ -72,11 +80,13 @@ namespace LGame.Game.Entities
             return entities.TryGet(entityId, out entity);
         }
 
-        /// <summary>为活动实体请求主模型表现。位置使用请求时的实体位置。</summary>
+        /// <summary>为活动实体创建主模型表现。位置使用请求时的实体位置。</summary>
         /// <param name="entityId">当前活动的实体 ID。</param>
         /// <param name="address">主模型 Prefab 的稳定地址。</param>
         /// <exception cref="ArgumentException">地址为空。</exception>
-        /// <exception cref="InvalidOperationException">会话已关闭、实体不活动或该 ID 已有表现请求。</exception>
+        /// <exception cref="InvalidOperationException">
+        /// 实体不活动（含会话已关闭）、该 ID 已有表现请求，或地址和保底地址都不可用。
+        /// </exception>
         public void RequestView(long entityId, string address)
         {
             EnsureOpen();
@@ -90,39 +100,85 @@ namespace LGame.Game.Entities
                 throw new ArgumentException("Address is required.", nameof(address));
             }
 
-            if (mainViews.ContainsKey(entityId))
+            if (entityViewsById.TryGetValue(entityId, out EntityView entityView))
             {
-                throw new InvalidOperationException("The entity already has a view request or bound view.");
+                if (entityView.HasView)
+                {
+                    throw new InvalidOperationException("The entity already has a view request or bound view.");
+                }
+            }
+            else
+            {
+                entityView = new EntityView(entityId, entity.GetType(), resources, views, addressResolver);
+                entityViewsById.Add(entityId, entityView);
             }
 
-            EntityModelView view = views.Create<EntityModelView>();
-            mainViews.Add(entityId, view);
             try
             {
-                view.SetResources(resources);
-                view.SetFailureHandler(HandleMainViewFailed);
-                view.Load(new EntityViewBinding(entityId, address, entity.Position));
+                entityView.Create(address, entity.Position);
             }
             catch
             {
-                RemoveMainView(entityId, view);
-                views.Release(view);
+                if (!entityView.HasView)
+                {
+                    entityViewsById.Remove(entityId);
+                    entityView.Close();
+                }
+
                 throw;
             }
         }
 
+        /// <summary>用新地址替换指定实体的主模型；新实例绑定成功后旧实例才归还。</summary>
+        /// <param name="entityId">当前活动且已有主模型的实体 ID。</param>
+        /// <param name="address">新主模型的稳定地址。</param>
+        /// <exception cref="ArgumentException">地址为空。</exception>
+        /// <exception cref="InvalidOperationException">
+        /// 实体不活动（含会话已关闭）、没有已绑定的主模型，或地址和保底地址都不可用。
+        /// </exception>
+        public void ReplaceView(long entityId, string address)
+        {
+            EnsureOpen();
+            if (!entities.TryGet(entityId, out Entity entity))
+            {
+                throw new InvalidOperationException("The entity is no longer active.");
+            }
+
+            if (string.IsNullOrWhiteSpace(address))
+            {
+                throw new ArgumentException("Address is required.", nameof(address));
+            }
+
+            if (!entityViewsById.TryGetValue(entityId, out EntityView entityView) || entityView.CurrentView == null)
+            {
+                throw new InvalidOperationException("The entity has no main view to replace.");
+            }
+
+            entityView.Replace(address, entity.Position);
+        }
+
+        /// <summary>查询指定实体当前已绑定的主模型表现。</summary>
+        /// <param name="entityId">实体 ID。</param>
+        /// <param name="view">当前已绑定的表现；没有时为 null。</param>
+        public bool TryGetView(long entityId, out PrefabView view)
+        {
+            view = entityViewsById.TryGetValue(entityId, out EntityView entityView) ? entityView.CurrentView : null;
+            return view != null;
+        }
+
         /// <summary>结束指定实体的主模型表现，保留逻辑实体，之后可对同一 ID 再次请求。</summary>
-        /// <returns>找到并结束主模型表现时返回 true。</returns>
+        /// <returns>结束任意当前或待替换表现时返回 true。</returns>
         public bool ReleaseView(long entityId)
         {
-            if (!mainViews.TryGetValue(entityId, out EntityModelView view))
+            if (!entityViewsById.TryGetValue(entityId, out EntityView entityView))
             {
                 return false;
             }
 
-            mainViews.Remove(entityId);
-            views.Release(view);
-            return true;
+            bool hadView = entityView.HasView;
+            entityViewsById.Remove(entityId);
+            entityView.Close();
+            return hadView;
         }
 
         /// <summary>退役实体并结束其表现；调用方应先停止使用逻辑对象。</summary>
@@ -160,34 +216,29 @@ namespace LGame.Game.Entities
                     }
                     catch (Exception exception)
                     {
-                        Debug.LogException(exception);
+                        ExceptionService.Instance.Report(exception);
                     }
                 }
             }
             finally
             {
                 ArrayPool<long>.Shared.Return(snapshot);
-                views.Close();
+                try
+                {
+                    views.Close();
+                }
+                catch (Exception exception)
+                {
+                    ExceptionService.Instance.Report(exception);
+                }
+
+                entityViewsById.Clear();
             }
         }
 
         private void EndMainView(long entityId)
         {
             ReleaseView(entityId);
-        }
-
-        private void HandleMainViewFailed(EntityModelView view)
-        {
-            RemoveMainView(view.EntityId, view);
-            views.Release(view);
-        }
-
-        private void RemoveMainView(long entityId, EntityModelView view)
-        {
-            if (mainViews.TryGetValue(entityId, out EntityModelView current) && ReferenceEquals(current, view))
-            {
-                mainViews.Remove(entityId);
-            }
         }
 
         private void EnsureOpen()

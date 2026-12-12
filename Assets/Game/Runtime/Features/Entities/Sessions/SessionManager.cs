@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using AddressableResources;
 using LGameFramework.Core;
-using UnityEngine;
 
 namespace LGame.Game.Entities
 {
@@ -19,6 +18,7 @@ namespace LGame.Game.Entities
     {
         private readonly ResourceManager resources;
         private readonly RecycleFactory recycleFactory;
+        private readonly EntityViewAddressResolver addressResolver;
         private readonly Dictionary<long, AoiSession> aoiSessions = new Dictionary<long, AoiSession>();
         private readonly Dictionary<string, SceneContentSession> sceneContentSessions =
             new Dictionary<string, SceneContentSession>();
@@ -28,11 +28,16 @@ namespace LGame.Game.Entities
         /// <summary>创建会话管理器，并建立常驻的玩家会话。</summary>
         /// <param name="resources">宿主已初始化的共享资源服务；管理器不负责关闭。</param>
         /// <param name="recycleFactory">宿主已初始化的共享回收工厂；管理器不负责关闭。</param>
-        public SessionManager(ResourceManager resources, RecycleFactory recycleFactory)
+        /// <param name="addressResolver">表现地址解析器；为 null 时不校验地址。</param>
+        public SessionManager(
+            ResourceManager resources,
+            RecycleFactory recycleFactory,
+            EntityViewAddressResolver addressResolver = null)
         {
             this.resources = resources ?? throw new ArgumentNullException(nameof(resources));
             this.recycleFactory = recycleFactory ?? throw new ArgumentNullException(nameof(recycleFactory));
-            Player = new PlayerSession(resources, recycleFactory);
+            this.addressResolver = addressResolver;
+            Player = new PlayerSession(resources, recycleFactory, addressResolver);
         }
 
         /// <summary>常驻的玩家会话；从创建管理器到关闭管理器期间一直存在。</summary>
@@ -50,7 +55,7 @@ namespace LGame.Game.Entities
                 throw new InvalidOperationException("The AOI session already exists for the instance.");
             }
 
-            var session = new AoiSession(instanceId, resources, recycleFactory);
+            var session = new AoiSession(instanceId, resources, recycleFactory, addressResolver);
             aoiSessions.Add(instanceId, session);
             return session;
         }
@@ -95,7 +100,7 @@ namespace LGame.Game.Entities
                 throw new InvalidOperationException("The scene content session already exists for the key.");
             }
 
-            var session = new SceneContentSession(sceneKey, resources, recycleFactory);
+            var session = new SceneContentSession(sceneKey, resources, recycleFactory, addressResolver);
             sceneContentSessions.Add(sceneKey, session);
             return session;
         }
@@ -186,7 +191,7 @@ namespace LGame.Game.Entities
                 }
                 catch (Exception exception)
                 {
-                    Debug.LogException(exception);
+                    ExceptionService.Instance.Report(exception);
                 }
             }
         }
@@ -208,7 +213,7 @@ namespace LGame.Game.Entities
                 }
                 catch (Exception exception)
                 {
-                    Debug.LogException(exception);
+                    ExceptionService.Instance.Report(exception);
                 }
             }
         }

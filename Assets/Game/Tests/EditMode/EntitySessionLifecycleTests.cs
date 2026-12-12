@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using AddressableResources;
 using LGame.Game.Entities;
@@ -13,16 +12,15 @@ namespace LGame.Game.Tests
     /// <summary>验证会话层实体创建、退役和批量关闭；表现装配由 PlayMode 集成用例覆盖。</summary>
     public sealed class EntitySessionLifecycleTests
     {
-        private readonly List<Exception> reported = new List<Exception>();
         private RecycleFactory recycleFactory;
         private EntitySession session;
 
         [SetUp]
         public void SetUp()
         {
-            reported.Clear();
             SessionEntity.Reset();
-            recycleFactory = RecycleFactory.Init(reported.Add);
+            ExceptionService.Init();
+            recycleFactory = RecycleFactory.Init();
             session = new EntitySession(new ResourceManager(), recycleFactory);
         }
 
@@ -31,6 +29,7 @@ namespace LGame.Game.Tests
         {
             session?.Close();
             recycleFactory.Release();
+            ExceptionService.Instance.Release();
             SessionEntity.Reset();
         }
 
@@ -70,6 +69,31 @@ namespace LGame.Game.Tests
             Assert.That(session.TryGet(2101, out SessionEntity found), Is.True);
             Assert.That(found, Is.SameAs(entity));
             Assert.That(entity.EntityId, Is.Not.Zero);
+        }
+
+        [Test]
+        public void MissingViewAddressThrowsBeforeCreatingViewAndKeepsEntity()
+        {
+            var catalog = new EntityViewAddressCatalog(true, Array.Empty<string>());
+            var resolving = new EntitySession(
+                new ResourceManager(), recycleFactory, new EntityViewAddressResolver(catalog));
+            try
+            {
+                SessionEntity entity = resolving.Create<SessionEntity>(2201, Vector3.one);
+
+                Assert.Throws<InvalidOperationException>(() => resolving.RequestView(2201, "missing/view"));
+                Assert.That(resolving.TryGet(2201, out Entity active), Is.True);
+                Assert.That(active, Is.SameAs(entity));
+                Assert.That(entity.EndCount, Is.Zero);
+                Assert.That(resolving.TryGetView(2201, out _), Is.False);
+                Assert.DoesNotThrow(() => resolving.Create<SessionEntity>(2202, Vector3.zero));
+                Assert.That(resolving.Retire(2201), Is.True);
+                Assert.That(entity.EndCount, Is.EqualTo(1));
+            }
+            finally
+            {
+                resolving.Close();
+            }
         }
 
         [Test]
@@ -135,7 +159,16 @@ namespace LGame.Game.Tests
             SessionEntity first = session.Create<SessionEntity>(5001, Vector3.zero);
             SessionEntity reentrant = session.Create<SessionEntity>(5002, Vector3.one);
             SessionEntity last = session.Create<SessionEntity>(5003, Vector3.one * 2f);
-            reentrant.EndAction = () => session.Create<SessionEntity>(5004, Vector3.zero);
+            reentrant.EndAction = () =>
+            {
+                Assert.That(
+                    Assert.Throws<InvalidOperationException>(() => session.RequestView(5003, "test-view")).Message,
+                    Does.Contain("The entity session is closed"));
+                Assert.That(
+                    Assert.Throws<InvalidOperationException>(() => session.ReplaceView(5003, "test-view")).Message,
+                    Does.Contain("The entity session is closed"));
+                session.Create<SessionEntity>(5004, Vector3.zero);
+            };
             LogAssert.Expect(LogType.Exception, new Regex("The entity session is closed"));
 
             session.Close();
@@ -180,7 +213,7 @@ namespace LGame.Game.Tests
                 }
             }
 
-            protected override void OnEnd()
+            protected internal override void OnRelease()
             {
                 EndCount++;
                 Action action = EndAction;

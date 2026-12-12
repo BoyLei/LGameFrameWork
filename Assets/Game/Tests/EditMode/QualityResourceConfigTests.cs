@@ -1,10 +1,12 @@
 using System;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using AddressableResources;
 using LGame.Game.Settings;
 using LGameFramework.Core;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
 namespace LGame.Game.Tests
@@ -88,6 +90,130 @@ namespace LGame.Game.Tests
         }
 
         [Test]
+        public void BorrowStateChangesAtCreateAndSubmissionNotAtFrameEnd()
+        {
+            var factory = new RecycleFactory();
+            var neverBorrowed = new SuccessfulRecycle();
+            Assert.That(neverBorrowed.IsInUse, Is.False);
+            Assert.Throws<InvalidOperationException>(() => factory.Recycle(neverBorrowed));
+
+            SuccessfulRecycle item = factory.Create<SuccessfulRecycle>();
+            IRecycle loan = item;
+            Assert.That(loan.IsInUse, Is.True);
+            factory.Recycle(loan);
+            Assert.That(loan.IsInUse, Is.False);
+            Assert.That(item.Completed, Is.False);
+            Assert.Throws<InvalidOperationException>(() => factory.Recycle(loan));
+            factory.ProcessPendingRecycles();
+            Assert.That(loan.IsInUse, Is.False);
+            Assert.That(item.Completed, Is.True);
+
+            SuccessfulRecycle reused = factory.Create<SuccessfulRecycle>();
+            Assert.That(reused, Is.SameAs(item));
+            Assert.That(reused.IsInUse, Is.True);
+            factory.Recycle(reused);
+            factory.Release();
+        }
+
+        [Test]
+        public void BorrowStateIsReadOnlyAcrossThePublicApi()
+        {
+            Assert.That(typeof(IRecycle).GetProperty(nameof(IRecycle.IsInUse)).CanWrite, Is.False);
+            Assert.That(typeof(IRecycle).GetMethod("SetInUse"), Is.Null);
+            Type record = typeof(ResourceManager).Assembly.GetType("AddressableResources.PrefabRecord", true);
+            Type usage = typeof(Views.PrefabView).GetNestedType("PrefabResourceUsage", BindingFlags.NonPublic);
+            foreach (Type type in new[] { typeof(Entities.Entity), typeof(Views.ViewObject), record, usage })
+            {
+                Assert.That(type.GetProperty(nameof(IRecycle.IsInUse)).GetSetMethod(), Is.Null, type.Name);
+                Assert.That(type.GetMethod("SetInUse"), Is.Null, type.Name);
+            }
+        }
+
+        [Test]
+        public void PrefabRecordCanBeReborrowedOnlyAfterFrameEnd()
+        {
+            var factory = new RecycleFactory();
+            Type record = typeof(ResourceManager).Assembly.GetType("AddressableResources.PrefabRecord", true);
+            MethodInfo create = typeof(RecycleFactory).GetMethod(nameof(RecycleFactory.Create)).MakeGenericMethod(record);
+            var first = (IRecycle)create.Invoke(factory, null);
+            Assert.That(first.IsInUse, Is.True);
+            factory.Recycle(first);
+            Assert.That(first.IsInUse, Is.False);
+            var second = (IRecycle)create.Invoke(factory, null);
+            Assert.That(second, Is.Not.SameAs(first));
+            factory.ProcessPendingRecycles();
+            Assert.That(first.IsInUse, Is.False);
+            var reused = (IRecycle)create.Invoke(factory, null);
+            Assert.That(reused, Is.SameAs(first));
+            Assert.That(reused.IsInUse, Is.True);
+            factory.Recycle(second);
+            factory.Recycle(reused);
+            factory.Release();
+        }
+
+        [Test]
+        public void ApplicationReportsFrameAndShutdownErrorsBeforeClosingExceptionService()
+        {
+            var host = new GameObject("Exception service integration host");
+            AppMain app = null;
+            try
+            {
+                Assert.That(AppMain.TryInit(host.transform, out app), Is.True);
+                RecycleFactory factory = RecycleFactory.Instance;
+                factory.Recycle(factory.Create<FailedRecycle>());
+                var next = factory.Create<SuccessfulRecycle>();
+                factory.Recycle(next);
+                LogAssert.Expect(LogType.Exception, new Regex("test failed recycle"));
+                app.ProcessEndOfFrame();
+                Assert.That(next.Completed, Is.True);
+
+                factory.Recycle(factory.Create<FailedRecycle>());
+                LogAssert.Expect(LogType.Exception, new Regex("test failed recycle"));
+                Object.DestroyImmediate(host);
+                app.Release();
+                ExceptionService.Instance.Report(new Exception("service must already be closed"));
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                if (host != null)
+                {
+                    Object.DestroyImmediate(host);
+                }
+
+                app?.Release();
+            }
+        }
+
+        /// <summary>模拟帧末回收失败，以验证异常出口和队列继续处理。</summary>
+        public sealed class FailedRecycle : IRecycle
+        {
+            public bool IsInUse { get; private set; }
+
+            void IRecycle.SetInUse(bool value) => IsInUse = value;
+
+            public void OnRecycle()
+            {
+                throw new InvalidOperationException("test failed recycle");
+            }
+        }
+
+        /// <summary>记录同一帧的后续对象是否被处理。</summary>
+        public sealed class SuccessfulRecycle : IRecycle
+        {
+            public bool IsInUse { get; private set; }
+
+            void IRecycle.SetInUse(bool value) => IsInUse = value;
+
+            public bool Completed { get; private set; }
+
+            public void OnRecycle()
+            {
+                Completed = true;
+            }
+        }
+
+        [Test]
         public void RejectsDuplicatePoolAddressesBeforeCreatingRoots()
         {
             var host = new GameObject("Invalid pool configuration test host");
@@ -99,7 +225,8 @@ namespace LGame.Game.Tests
                 var configuration = new ResourceConfiguration(30f, 0f, 60f, 16, 64, 8, 16, pool, pool);
 
                 pools = PoolManager.Init(configuration.DestroyBudget);
-                factory = RecycleFactory.Init(Debug.LogException);
+                ExceptionService.Init();
+                factory = RecycleFactory.Init();
                 var unrelatedPool = new ObjectPool<object>("tests/unrelated");
                 pools.RegisterPool(unrelatedPool);
 
@@ -113,6 +240,7 @@ namespace LGame.Game.Tests
                 Object.DestroyImmediate(host);
                 pools?.Release();
                 factory?.Release();
+                ExceptionService.Instance.Release();
             }
         }
 

@@ -22,8 +22,9 @@ namespace LGame.Game.Tests
             TrackedView.Reset();
             ThrowingCreateView.Reset();
             SelfReleasingView.Reset();
-            recycleFactory = RecycleFactory.Init(reported.Add);
-            viewFactory = new ViewFactory(recycleFactory, reported.Add);
+            ExceptionService.Init(reported.Add);
+            recycleFactory = RecycleFactory.Init();
+            viewFactory = new ViewFactory(recycleFactory);
         }
 
         [TearDown]
@@ -31,6 +32,7 @@ namespace LGame.Game.Tests
         {
             viewFactory?.Close();
             recycleFactory.Release();
+            ExceptionService.Instance.Release();
             TrackedView.Reset();
             ThrowingCreateView.Reset();
             SelfReleasingView.Reset();
@@ -47,7 +49,7 @@ namespace LGame.Game.Tests
             Assert.That(viewFactory.Release(other), Is.True);
             Assert.That(ActiveViewCount(viewFactory), Is.Zero);
 
-            recycleFactory.ProcessPendingRecycles(reported.Add);
+            recycleFactory.ProcessPendingRecycles();
 
             TrackedView reusedFirst = viewFactory.Create<TrackedView>();
             SecondView reusedOther = viewFactory.Create<SecondView>();
@@ -85,15 +87,18 @@ namespace LGame.Game.Tests
             TrackedView view = viewFactory.Create<TrackedView>();
             var failing = new TestResource { Fail = true };
             var normal = new TestResource();
-            view.Track(failing);
             view.Track(normal);
+            view.Track(failing);
 
-            Assert.That(viewFactory.Release(view), Is.True);
+            var error = Assert.Throws<InvalidOperationException>(() => viewFactory.Release(view));
 
+            Assert.That(error.Message, Is.EqualTo("test credential failure"));
             Assert.That(failing.ReleaseCount, Is.EqualTo(1));
             Assert.That(normal.ReleaseCount, Is.EqualTo(1));
-            Assert.That(reported, Has.Count.EqualTo(1));
+            Assert.That(reported, Is.Empty);
             Assert.That(ActiveViewCount(viewFactory), Is.Zero);
+            recycleFactory.ProcessPendingRecycles();
+            Assert.That(viewFactory.Create<TrackedView>(), Is.SameAs(view));
         }
 
         [Test]
@@ -104,18 +109,99 @@ namespace LGame.Game.Tests
             dirty.Track(resource);
             dirty.FailEnd = true;
 
-            Assert.That(viewFactory.Release(dirty), Is.True);
+            var error = Assert.Throws<InvalidOperationException>(() => viewFactory.Release(dirty));
 
+            Assert.That(error.Message, Is.EqualTo("test view cleanup failure"));
             Assert.That(dirty.Ended, Is.EqualTo(1));
+            Assert.That(dirty.HasOwner, Is.False);
             Assert.That(resource.ReleaseCount, Is.EqualTo(1));
-            Assert.That(reported, Has.Count.EqualTo(1));
+            Assert.That(reported, Is.Empty);
             Assert.That(ActiveViewCount(viewFactory), Is.Zero);
 
-            recycleFactory.ProcessPendingRecycles(reported.Add);
+            recycleFactory.ProcessPendingRecycles();
 
             TrackedView created = viewFactory.Create<TrackedView>();
             Assert.That(created, Is.Not.SameAs(dirty));
             Assert.That(created.IsEnded, Is.False);
+        }
+
+        [Test]
+        public void ViewFailureWinsOverCredentialFailureAndAllCredentialsEnd()
+        {
+            TrackedView view = viewFactory.Create<TrackedView>();
+            var last = new TestResource();
+            var failing = new TestResource { Fail = true };
+            var first = new TestResource();
+            view.Track(last);
+            view.Track(failing);
+            view.Track(first);
+            view.FailEnd = true;
+            TrackedView.EndAction = target =>
+            {
+                Assert.That(target.IsEnded, Is.True);
+                Assert.That(target.HasOwner, Is.True);
+                Assert.That(viewFactory.Release(target), Is.False);
+            };
+
+            var error = Assert.Throws<InvalidOperationException>(() => viewFactory.Release(view));
+
+            Assert.That(error.Message, Is.EqualTo("test view cleanup failure"));
+            Assert.That(view.HasOwner, Is.False);
+            Assert.That(first.ReleaseCount, Is.EqualTo(1));
+            Assert.That(failing.ReleaseCount, Is.EqualTo(1));
+            Assert.That(last.ReleaseCount, Is.EqualTo(1));
+            Assert.That(reported, Has.Count.EqualTo(1));
+            Assert.That(reported[0].Message, Is.EqualTo("test credential failure"));
+        }
+
+        [Test]
+        public void CreateFailureWinsOverRollbackFailure()
+        {
+            var resource = new TestResource { Fail = true };
+            ThrowingCreateView.TrackedResource = resource;
+
+            var error = Assert.Throws<InvalidOperationException>(() => viewFactory.Create<ThrowingCreateView>());
+
+            Assert.That(error.Message, Is.EqualTo("test create failure"));
+            Assert.That(resource.ReleaseCount, Is.EqualTo(1));
+            Assert.That(ThrowingCreateView.Ended, Is.EqualTo(1));
+            Assert.That(ActiveViewCount(viewFactory), Is.Zero);
+            Assert.That(reported, Has.Count.EqualTo(1));
+            Assert.That(reported[0].Message, Is.EqualTo("test credential failure"));
+        }
+
+        [Test]
+        public void RecycleSubmissionFailureIsNotSwallowed()
+        {
+            TrackedView view = viewFactory.Create<TrackedView>();
+            var resource = new TestResource();
+            view.Track(resource);
+            // 模拟错误的提前提交；工厂再次提交时必须暴露重复归还错误。
+            recycleFactory.Recycle(view);
+
+            var error = Assert.Throws<InvalidOperationException>(() => viewFactory.Release(view));
+
+            Assert.That(error.Message, Does.Contain("not in use"));
+            Assert.That(resource.ReleaseCount, Is.EqualTo(1));
+            Assert.That(view.HasOwner, Is.False);
+            Assert.That(ActiveViewCount(viewFactory), Is.Zero);
+            Assert.That(reported, Is.Empty);
+        }
+
+        [Test]
+        public void CallbackBoundaryReportsReleaseFailureWithoutFailingNewView()
+        {
+            TrackedView previous = viewFactory.Create<TrackedView>();
+            TrackedView replacement = viewFactory.Create<TrackedView>();
+            previous.FailEnd = true;
+
+            Assert.DoesNotThrow(() => viewFactory.ReleaseAndReport(previous));
+
+            Assert.That(reported, Has.Count.EqualTo(1));
+            Assert.That(reported[0].Message, Is.EqualTo("test view cleanup failure"));
+            Assert.That(previous.HasOwner, Is.False);
+            Assert.That(replacement.IsEnded, Is.False);
+            Assert.That(ActiveViewCount(viewFactory), Is.EqualTo(1));
         }
 
         [Test]
@@ -128,11 +214,25 @@ namespace LGame.Game.Tests
             Assert.That(view.Track(beforeFrameEnd), Is.False);
             Assert.That(beforeFrameEnd.ReleaseCount, Is.EqualTo(1));
 
-            recycleFactory.ProcessPendingRecycles(reported.Add);
+            recycleFactory.ProcessPendingRecycles();
 
             var afterFrameEnd = new TestResource();
             Assert.That(view.Track(afterFrameEnd), Is.False);
             Assert.That(afterFrameEnd.ReleaseCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void LateCredentialReleaseFailureIsLoggedAfterOwnerIsCleared()
+        {
+            TrackedView view = viewFactory.Create<TrackedView>();
+            Assert.That(viewFactory.Release(view), Is.True);
+            Assert.That(view.HasOwner, Is.False);
+
+            var late = new TestResource { Fail = true };
+            Assert.That(view.Track(late), Is.False);
+            Assert.That(late.ReleaseCount, Is.EqualTo(1));
+            Assert.That(reported, Has.Count.EqualTo(1));
+            Assert.That(reported[0].Message, Is.EqualTo("test credential failure"));
         }
 
         [Test]
@@ -163,7 +263,7 @@ namespace LGame.Game.Tests
             Assert.That(resource.ReleaseCount, Is.EqualTo(1));
             Assert.That(ActiveViewCount(viewFactory), Is.Zero);
 
-            recycleFactory.ProcessPendingRecycles(reported.Add);
+            recycleFactory.ProcessPendingRecycles();
 
             ThrowingCreateView.TrackedResource = null;
             ThrowingCreateView.ShouldThrow = false;
@@ -183,7 +283,7 @@ namespace LGame.Game.Tests
 
             Assert.That(ActiveViewCount(viewFactory), Is.Zero);
 
-            recycleFactory.ProcessPendingRecycles(reported.Add);
+            recycleFactory.ProcessPendingRecycles();
 
             SelfReleasingView.ShouldRelease = false;
             SelfReleasingView view = viewFactory.Create<SelfReleasingView>();
@@ -197,13 +297,16 @@ namespace LGame.Game.Tests
         {
             TrackedView first = viewFactory.Create<TrackedView>();
             long oldVersion = first.LifecycleVersion;
+            Assert.That(first.IsInUse, Is.True);
 
             viewFactory.Release(first);
-            recycleFactory.ProcessPendingRecycles(reported.Add);
+            Assert.That(first.IsInUse, Is.False);
+            recycleFactory.ProcessPendingRecycles();
 
             TrackedView second = viewFactory.Create<TrackedView>();
 
             Assert.That(second, Is.SameAs(first));
+            Assert.That(second.IsInUse, Is.True);
             Assert.That(second.LifecycleVersion, Is.GreaterThan(oldVersion));
             Assert.That(second.IsCurrentFor(oldVersion), Is.False);
             Assert.That(second.IsCurrentFor(second.LifecycleVersion), Is.True);
@@ -215,10 +318,11 @@ namespace LGame.Game.Tests
             TrackedView first = viewFactory.Create<TrackedView>();
             long oldVersion = first.LifecycleVersion;
             viewFactory.Release(first);
-            recycleFactory.ProcessPendingRecycles(reported.Add);
+            recycleFactory.ProcessPendingRecycles();
 
             TrackedView second = viewFactory.Create<TrackedView>();
             Assert.That(second, Is.SameAs(first));
+            Assert.That(second.IsInUse, Is.True);
             Assert.That(second.LifecycleVersion, Is.GreaterThan(oldVersion));
 
             var oldResource = new TestResource();
@@ -241,16 +345,110 @@ namespace LGame.Game.Tests
             failing.FailEnd = true;
             TrackedView last = viewFactory.Create<TrackedView>();
 
-            viewFactory.Close();
+            var error = Assert.Throws<InvalidOperationException>(() => viewFactory.Close());
 
+            Assert.That(error.Message, Is.EqualTo("test view cleanup failure"));
             Assert.That(first.IsEnded, Is.True);
             Assert.That(failing.IsEnded, Is.True);
             Assert.That(last.IsEnded, Is.True);
             Assert.That(ActiveViewCount(viewFactory), Is.Zero);
-            Assert.That(reported, Has.Count.EqualTo(1));
+            Assert.That(reported, Is.Empty);
 
             Assert.DoesNotThrow(() => viewFactory.Close());
             Assert.Throws<InvalidOperationException>(() => viewFactory.Create<TrackedView>());
+        }
+
+        [Test]
+        public void ViewFactoryDoesNotExposeTheSharedPool()
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic |
+                BindingFlags.DeclaredOnly;
+            foreach (Type type in new[] { typeof(ViewFactory), typeof(FactoryBase<ViewObject>) })
+            {
+                foreach (PropertyInfo property in type.GetProperties(flags))
+                {
+                    if (property.PropertyType == typeof(RecycleFactory))
+                    {
+                        Assert.That(property.GetGetMethod(true).IsFamily, Is.True);
+                    }
+                }
+
+                foreach (FieldInfo field in type.GetFields(flags))
+                {
+                    if (field.FieldType == typeof(RecycleFactory))
+                    {
+                        Assert.That(field.IsPrivate, Is.True);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void PrefabCredentialRemainsInUseUntilTheLastCallExits()
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            Type type = typeof(PrefabView).GetNestedType("PrefabResourceUsage", BindingFlags.NonPublic);
+            MethodInfo borrow = typeof(ViewFactory).GetMethod("BorrowResource", flags).MakeGenericMethod(type);
+            var usage = (IRecycle)borrow.Invoke(viewFactory, null);
+            var view = viewFactory.Create<PrefabView>();
+            type.GetMethod("BeginLoad", flags).Invoke(usage,
+                new object[] { view, null, viewFactory, view.LifecycleVersion, null, null, null });
+            Assert.That(usage.IsInUse, Is.True);
+            ((IViewResource)usage).Release();
+            Assert.That(usage.IsInUse, Is.True);
+            type.GetMethod("EndUse", flags).Invoke(usage, null);
+            Assert.That(usage.IsInUse, Is.False);
+            recycleFactory.ProcessPendingRecycles();
+            Assert.That(reported, Is.Empty);
+            Assert.That(usage.IsInUse, Is.False);
+        }
+
+        [Test]
+        public void CredentialsUseTheInjectedPoolEvenWhenReleasedAfterClose()
+        {
+            var localPool = new RecycleFactory();
+            var localViews = new ViewFactory(localPool);
+            try
+            {
+                var seed = localPool.Create<PooledResource>();
+                localPool.Recycle(seed);
+                localPool.ProcessPendingRecycles();
+                PooledResource resource = localViews.BorrowResource<PooledResource>();
+                Assert.That(resource, Is.SameAs(seed));
+                Assert.That(resource.IsInUse, Is.True);
+                localViews.Close();
+                Assert.Throws<InvalidOperationException>(() => localViews.BorrowResource<PooledResource>());
+                localViews.RecycleResource(resource);
+                Assert.That(resource.IsInUse, Is.False);
+                recycleFactory.ProcessPendingRecycles();
+                Assert.That(resource.RecycleCount, Is.EqualTo(1));
+                localPool.ProcessPendingRecycles();
+                Assert.That(resource.RecycleCount, Is.EqualTo(2));
+                Assert.That(localPool.Create<PooledResource>(), Is.SameAs(resource));
+            }
+            finally
+            {
+                localPool.Release();
+            }
+        }
+
+        /// <summary>观察凭证由哪个回收工厂执行帧末处理。</summary>
+        public sealed class PooledResource : IViewResource, IRecycle
+        {
+            public bool IsInUse { get; private set; }
+
+            void IRecycle.SetInUse(bool value) => IsInUse = value;
+
+            public int RecycleCount { get; private set; }
+
+            public void Release()
+            {
+            }
+
+            public void OnRecycle()
+            {
+                RecycleCount++;
+            }
         }
 
         [Test]
@@ -329,6 +527,8 @@ namespace LGame.Game.Tests
 
             public bool FailEnd { get; set; }
 
+            public bool HasOwner => Owner != null;
+
             public static void Reset()
             {
                 CreateAction = null;
@@ -361,7 +561,7 @@ namespace LGame.Game.Tests
                 }
             }
 
-            protected override void OnEnd()
+            protected internal override void OnRelease()
             {
                 Ended++;
                 Events.Add("end");
@@ -414,7 +614,7 @@ namespace LGame.Game.Tests
                 }
             }
 
-            protected override void OnEnd()
+            protected internal override void OnRelease()
             {
                 Ended++;
             }

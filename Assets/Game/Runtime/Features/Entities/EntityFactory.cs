@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.ExceptionServices;
 using LGameFramework.Core;
 using UnityEngine;
 
@@ -13,15 +12,14 @@ namespace LGame.Game.Entities
     /// 一个业务入口持有一个工厂，仅限 Unity 主线程使用。工厂只管理逻辑实体，不依赖表现层；
     /// 不生成 ID，调用方按来源传入最终 ID，活动期间业务不得修改实体的运行时 ID。
     /// </remarks>
-    public sealed class EntityFactory
+    public sealed class EntityFactory : FactoryBase<Entity>
     {
-        private readonly RecycleFactory recycleFactory;
         private readonly Dictionary<long, Entity> activeEntities = new Dictionary<long, Entity>();
 
         /// <summary>绑定提供托管对象借还的回收工厂。</summary>
         public EntityFactory(RecycleFactory recycleFactory)
+            : base(recycleFactory)
         {
-            this.recycleFactory = recycleFactory ?? throw new ArgumentNullException(nameof(recycleFactory));
         }
 
         /// <summary>当前仍在活动索引中的实体数量。</summary>
@@ -51,29 +49,18 @@ namespace LGame.Game.Entities
                 throw new InvalidOperationException("The entity ID is already active in this factory.");
             }
 
-            TEntity entity = recycleFactory.Create<TEntity>();
+            TEntity entity = Borrow<TEntity>();
             try
             {
                 entity.Initialize(entityId, position);
-            }
-            catch (Exception exception)
-            {
-                DiscardBorrowedEntity(entity);
-                ExceptionDispatchInfo.Capture(exception).Throw();
-                throw;
-            }
-
-            try
-            {
                 activeEntities.Add(entityId, entity);
+                return entity;
             }
             catch
             {
-                DiscardBorrowedEntity(entity);
+                RollbackCreate(entity, entityId, null);
                 throw;
             }
-
-            return entity;
         }
 
         /// <summary>按运行时 ID 查找当前活动的实体。</summary>
@@ -101,7 +88,7 @@ namespace LGame.Game.Entities
 
         /// <summary>将实体移出活动索引并结束其业务，不通知关联表现；仅限没有 View 的独立实体使用。</summary>
         /// <remarks>
-        /// 退役立即执行 <see cref="Entity.End"/> 停止业务。子类清理失败时对象视为脏对象，
+        /// 退役通过 <see cref="IFactoryObject.ReleaseInFactory"/> 立即停止业务。子类清理失败时对象视为脏对象，
         /// 不归还库存。关联表现由实体会话的带回调重载负责结束，不能混用本重载。
         /// </remarks>
         /// <param name="entity">当前活动索引中的实体。</param>
@@ -128,43 +115,7 @@ namespace LGame.Game.Entities
             long entityId = entity.EntityId;
             activeEntities.Remove(entityId);
 
-            Exception firstError = null;
-            bool isEntityClean = true;
-            try
-            {
-                entity.End();
-            }
-            catch (Exception exception)
-            {
-                isEntityClean = false;
-                firstError = exception;
-            }
-
-            try
-            {
-                onRemoved?.Invoke(entityId);
-            }
-            catch (Exception exception)
-            {
-                firstError = RecordAdditionalError(firstError, exception);
-            }
-
-            if (isEntityClean)
-            {
-                try
-                {
-                    recycleFactory.Recycle(entity);
-                }
-                catch (Exception exception)
-                {
-                    firstError = RecordAdditionalError(firstError, exception);
-                }
-            }
-
-            if (firstError != null)
-            {
-                ExceptionDispatchInfo.Capture(firstError).Throw();
-            }
+            ReleaseObject(entity, entityId, onRemoved);
         }
 
         /// <summary>把活动实体的 ID 复制到调用方租借的数组，返回实际写入数量。</summary>
@@ -189,40 +140,6 @@ namespace LGame.Game.Entities
             }
 
             return count;
-        }
-
-        /// <summary>结束并归还借出后未能成功启用的对象；清理失败时丢弃，避免脏对象复借。</summary>
-        private void DiscardBorrowedEntity(Entity entity)
-        {
-            try
-            {
-                entity.End();
-            }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
-                return;
-            }
-
-            try
-            {
-                recycleFactory.Recycle(entity);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
-            }
-        }
-
-        private static Exception RecordAdditionalError(Exception firstError, Exception exception)
-        {
-            if (firstError == null)
-            {
-                return exception;
-            }
-
-            Debug.LogException(exception);
-            return firstError;
         }
     }
 }

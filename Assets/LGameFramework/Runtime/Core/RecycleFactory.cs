@@ -10,19 +10,10 @@ namespace LGameFramework.Core
         private readonly Dictionary<Type, ObjectPool<IRecycle>> availableByType = new Dictionary<Type, ObjectPool<IRecycle>>();
         private readonly Queue<IRecycle> pendingRecycles = new Queue<IRecycle>();
 
-        private Action<Exception> reportRecycleException;
-
-        /// <summary>由宿主初始化项目共用的回收工厂，并提供回收异常的报告入口。</summary>
-        public static RecycleFactory Init(Action<Exception> reportException)
+        /// <summary>由宿主取得本次运行共用的回收工厂。</summary>
+        public static RecycleFactory Init()
         {
-            if (reportException == null)
-            {
-                throw new ArgumentNullException(nameof(reportException));
-            }
-
-            RecycleFactory service = Instance;
-            service.reportRecycleException = reportException;
-            return service;
+            return Instance;
         }
 
         /// <summary>处理当前待回收的对象并清空托管对象库存。</summary>
@@ -30,13 +21,12 @@ namespace LGameFramework.Core
         {
             try
             {
-                ProcessPendingRecycles(reportRecycleException);
+                ProcessPendingRecycles();
             }
             finally
             {
                 pendingRecycles.Clear();
                 availableByType.Clear();
-                reportRecycleException = null;
             }
         }
 
@@ -45,7 +35,7 @@ namespace LGameFramework.Core
         {
             ObjectPool<IRecycle> available = GetAvailablePool(typeof(T));
             T item = (T)available.Get() ?? new T();
-            item.IsInUse = true;
+            item.SetInUse(true);
             return item;
         }
 
@@ -65,26 +55,24 @@ namespace LGameFramework.Core
                 throw new InvalidOperationException("The object is not in use.");
             }
 
-            item.IsInUse = false;
+            item.SetInUse(false);
             pendingRecycles.Enqueue(item);
         }
 
         /// <summary>主动回收本轮待处理对象，回收失败时报告异常并继续处理剩余对象。</summary>
         /// <remarks>宿主在 Unity 主线程每帧末调用；对象通过被动的 <see cref="IRecycle.OnRecycle"/> 完成清理。回收期间提交的对象留到下一轮。</remarks>
-        /// <param name="reportException">非空的回收异常报告回调。</param>
-        public void ProcessPendingRecycles(Action<Exception> reportException)
+        public void ProcessPendingRecycles()
         {
             int count = pendingRecycles.Count;
             for (int index = 0; index < count; index++)
             {
-                RecycleItem(pendingRecycles.Dequeue(), reportException);
+                RecycleItem(pendingRecycles.Dequeue());
             }
         }
 
         /// <summary>工厂主动回收单个对象：调用对象的被动清理回调，成功后按实际类型入池；失败报告后丢弃。</summary>
         /// <param name="item">已从待回收队列取出的对象。</param>
-        /// <param name="reportException">非空的回收异常报告回调。</param>
-        private void RecycleItem(IRecycle item, Action<Exception> reportException)
+        private void RecycleItem(IRecycle item)
         {
             try
             {
@@ -92,7 +80,7 @@ namespace LGameFramework.Core
             }
             catch (Exception exception)
             {
-                reportException(exception);
+                ExceptionService.Instance.Report(exception);
                 return;
             }
 

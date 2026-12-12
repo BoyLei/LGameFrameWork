@@ -86,7 +86,9 @@ namespace AddressableResources
             return state.Id;
         }
 
-        bool IRecycle.IsInUse { get; set; }
+        public bool IsInUse { get; private set; }
+
+        void IRecycle.SetInUse(bool value) => IsInUse = value;
 
         void IRecycle.OnRecycle()
         {

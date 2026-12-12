@@ -60,8 +60,8 @@ namespace LGame.Game.Tests
             assetFolder = "Assets/" + folderName;
 
             AddressableAssetSettings settings = AddressableAssetSettings.Create(assetFolder, "TestSettings", true, true);
-            viewPrefab = CreatePrefab(settings, "EntityView", ViewAddress, true);
-            CreatePrefab(settings, "NoEntityView", InvalidViewAddress, false);
+            viewPrefab = CreatePrefab(settings, "ViewComponent", ViewAddress, true);
+            CreatePrefab(settings, "NoViewComponent", InvalidViewAddress, false);
             AssetDatabase.SaveAssets();
             string guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(settings));
             PlayerPrefs.SetString(Addressables.kAddressablesRuntimeDataPath, "GUID:" + guid);
@@ -99,7 +99,8 @@ namespace LGame.Game.Tests
             Addressables.AddResourceLocator(textAssetLocator);
 
             host = new GameObject("Entity session test host");
-            recycling = RecycleFactory.Init(Debug.LogException);
+            ExceptionService.Init();
+            recycling = RecycleFactory.Init();
             pools = PoolManager.Init(8);
             resources = ResourceManager.Init(host.transform, new ResourceConfiguration(60f, 60f, 60f, 4, 8, 8, 8));
             clientIds = new ClientEntityIdAllocator();
@@ -129,6 +130,7 @@ namespace LGame.Game.Tests
             resources?.Release();
             pools?.Release();
             recycling?.Release();
+            ExceptionService.Instance.Release();
             if (pendingLocator != null)
             {
                 Addressables.RemoveResourceLocator(pendingLocator);
@@ -206,18 +208,18 @@ namespace LGame.Game.Tests
 
             session.RequestView(id, ViewAddress);
             yield return WaitFor(() => FindView(id) != null, "实体 View 未完成绑定");
-            EntityView view = FindView(id);
-            Assert.That(view.transform.position, Is.EqualTo(position));
+            ViewComponent boundComponent = FindView(id);
+            Assert.That(boundComponent.transform.position, Is.EqualTo(position));
 
             Assert.That(session.Retire(id), Is.True);
             Assert.That(session.TryGet(id, out _), Is.False);
-            Assert.That(view.IsBound, Is.False);
-            Assert.That(view.EntityId, Is.Zero);
-            Assert.That(view.gameObject.activeSelf, Is.False);
+            Assert.That(session.TryGetView(id, out _), Is.False);
+            Assert.That(boundComponent.IsBound, Is.False);
+            Assert.That(boundComponent.gameObject.activeSelf, Is.False);
             Assert.That(resources.TrySpawn(ViewAddress, out SpawnedInstance borrowed), Is.True);
             try
             {
-                Assert.That(borrowed.GameObject, Is.SameAs(view.gameObject));
+                Assert.That(borrowed.GameObject, Is.SameAs(boundComponent.gameObject));
             }
             finally
             {
@@ -257,7 +259,7 @@ namespace LGame.Game.Tests
             yield return WaitFor(() => pendingProvider.HasPending, "未进入可控制的加载状态");
 
             Assert.That(session.Retire(oldId), Is.True);
-            recycling.ProcessPendingRecycles(Debug.LogException);
+            recycling.ProcessPendingRecycles();
             Entity reused = session.Create<SessionTestEntity>(2002, Vector3.one);
             Assert.That(reused, Is.SameAs(oldEntity));
             Assert.That(reused.EntityId, Is.Not.EqualTo(oldId));
@@ -275,7 +277,7 @@ namespace LGame.Game.Tests
         {
             const long id = 3001;
             session.Create<SessionTestEntity>(id, Vector3.zero);
-            LogAssert.Expect(LogType.Exception, new Regex("The spawned prefab has no EntityView component"));
+            LogAssert.Expect(LogType.Exception, new Regex("The spawned prefab has no ViewComponent"));
             session.RequestView(id, InvalidViewAddress);
 
             SpawnedInstance returned = default;
@@ -299,7 +301,7 @@ namespace LGame.Game.Tests
             session.RequestView(pendingId, PendingAddress);
             yield return WaitFor(
                 () => FindView(boundId) != null && pendingProvider.HasPending, "未同时准备好绑定和在途 View");
-            EntityView view = FindView(boundId);
+            ViewComponent boundComponent = FindView(boundId);
 
             session.Close();
             pendingProvider.Deliver(viewPrefab);
@@ -308,8 +310,8 @@ namespace LGame.Game.Tests
 
             Assert.That(session.TryGet(boundId, out _), Is.False);
             Assert.That(session.TryGet(pendingId, out _), Is.False);
-            Assert.That(view.IsBound, Is.False);
-            Assert.That(view.gameObject.activeSelf, Is.False);
+            Assert.That(boundComponent.IsBound, Is.False);
+            Assert.That(boundComponent.gameObject.activeSelf, Is.False);
             Assert.That(FindView(pendingId), Is.Null);
             Assert.That(resources.TrySpawn(PendingAddress, out _), Is.False);
             Assert.Throws<InvalidOperationException>(() => session.Create<SessionTestEntity>(4003, Vector3.zero));
@@ -575,11 +577,11 @@ namespace LGame.Game.Tests
             session.RequestView(boundId, ViewAddress);
             yield return WaitFor(() => FindView(boundId) != null, "View 未完成绑定");
             Assert.That(ActiveViewCount(session), Is.EqualTo(1));
-            EntityView view = FindView(boundId);
+            ViewComponent boundComponent = FindView(boundId);
 
             Assert.That(session.Retire(boundId), Is.True);
             Assert.That(ActiveViewCount(session), Is.Zero);
-            Assert.That(view.IsBound, Is.False);
+            Assert.That(boundComponent.IsBound, Is.False);
             Assert.That(resources.TrySpawn(ViewAddress, out SpawnedInstance boundInstance), Is.True);
             try
             {
@@ -594,39 +596,79 @@ namespace LGame.Game.Tests
         [UnityTest]
         public IEnumerator ReloadingBoundModelUnbindsBeforeReusingPrefab()
         {
-            standaloneViews = new ViewFactory(recycling, Debug.LogException);
-            EntityModelView view = standaloneViews.Create<EntityModelView>();
+            standaloneViews = new ViewFactory(recycling);
+            PrefabView view = standaloneViews.Create<PrefabView>();
             view.SetResources(resources);
-            const long id = 8301;
 
-            view.Load(new EntityViewBinding(id, ViewAddress, new Vector3(1f, 0f, 0f)));
-            yield return WaitFor(() => FindView(id) != null, "首次模型未完成绑定");
+            view.LoadBound(ViewAddress, new Vector3(1f, 0f, 0f));
+            yield return WaitFor(() => GetViewComponent(view) != null, "首次模型未完成绑定");
 
-            view.Load(new EntityViewBinding(id, ViewAddress, new Vector3(2f, 0f, 0f)));
+            view.LoadBound(ViewAddress, new Vector3(2f, 0f, 0f));
             yield return WaitFor(
-                () => FindView(id) != null &&
-                      FindView(id).transform.position == new Vector3(2f, 0f, 0f),
+                () => GetViewComponent(view) != null &&
+                      GetViewComponent(view).transform.position == new Vector3(2f, 0f, 0f),
                 "重载后旧实例未解绑或新绑定未完成");
 
-            Assert.That(FindView(id).IsBound, Is.True);
+            Assert.That(GetViewComponent(view).IsBound, Is.True);
             Assert.That(standaloneViews.Release(view), Is.True);
-            Assert.That(FindView(id), Is.Null);
+            Assert.That(GetViewComponent(view), Is.Null);
         }
 
         [UnityTest]
-        public IEnumerator NoEntityPrefabViewLoadsWithoutEntityViewComponent()
+        public IEnumerator StandalonePrefabViewLoadsWithoutEntityOrViewComponent()
         {
-            standaloneViews = new ViewFactory(recycling, Debug.LogException);
-            TrackingPrefabView view = standaloneViews.Create<TrackingPrefabView>();
+            standaloneViews = new ViewFactory(recycling);
+            PrefabView view = standaloneViews.Create<PrefabView>();
             view.SetResources(resources);
 
-            view.Load(InvalidViewAddress);
-            yield return WaitFor(() => view.HasActiveInstance, "无 EntityView 组件的普通 Prefab 未完成加载");
+            GameObject readyInstance = null;
+            view.Load(InvalidViewAddress, (_, instance) => readyInstance = instance);
+            yield return WaitFor(() => readyInstance != null, "无 ViewComponent 组件的普通 Prefab 未完成加载");
             Assert.That(view.CurrentAddress, Is.EqualTo(InvalidViewAddress));
+            Assert.That(view.IsBound, Is.False);
+            Assert.That(readyInstance.GetComponent<ViewComponent>(), Is.Null);
             Assert.That(ActiveViewCount(standaloneViews), Is.EqualTo(1));
 
             Assert.That(standaloneViews.Release(view), Is.True);
-            Assert.That(view.HasActiveInstance, Is.False);
+            Assert.That(readyInstance.activeSelf, Is.False);
+            Assert.That(ActiveViewCount(standaloneViews), Is.Zero);
+            Assert.That(resources.TrySpawn(InvalidViewAddress, out SpawnedInstance returned), Is.True);
+            try
+            {
+                Assert.That(returned.GameObject, Is.SameAs(readyInstance));
+            }
+            finally
+            {
+                resources.Recycle(returned);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator StandalonePrefabViewCanReleaseFromItsReadyCallback()
+        {
+            standaloneViews = new ViewFactory(recycling);
+            PrefabView view = standaloneViews.Create<PrefabView>();
+            view.SetResources(resources);
+            bool released = false;
+            PrefabView replacement = null;
+            object endedUsage = null;
+            object replacementUsage = null;
+
+            view.Load(InvalidViewAddress, (readyView, _) =>
+            {
+                endedUsage = GetCurrentUsage(readyView);
+                released = standaloneViews.Release(readyView);
+                recycling.ProcessPendingRecycles();
+                replacement = standaloneViews.Create<PrefabView>();
+                replacement.SetResources(resources);
+                replacement.LoadBound(PendingAddress, Vector3.zero);
+                replacementUsage = GetCurrentUsage(replacement);
+            });
+            yield return WaitFor(() => replacementUsage != null, "就绪回调中未完成归还和下一次加载");
+
+            Assert.That(released, Is.True);
+            Assert.That(replacementUsage, Is.Not.SameAs(endedUsage));
+            Assert.That(standaloneViews.Release(replacement), Is.True);
             Assert.That(ActiveViewCount(standaloneViews), Is.Zero);
             Assert.That(resources.TrySpawn(InvalidViewAddress, out SpawnedInstance returned), Is.True);
             resources.Recycle(returned);
@@ -640,7 +682,7 @@ namespace LGame.Game.Tests
             session.RequestView(id, ViewAddress);
             yield return WaitFor(() => FindView(id) != null, "首次表现未完成绑定");
 
-            EntityView first = FindView(id);
+            ViewComponent first = FindView(id);
             Assert.That(session.ReleaseView(id), Is.True);
             Assert.That(first.IsBound, Is.False);
             Assert.That(session.TryGet(id, out _), Is.True);
@@ -653,52 +695,131 @@ namespace LGame.Game.Tests
         }
 
         [UnityTest]
-        public IEnumerator ReloadingViewDoesNotBindOldResultToNewRequest()
+        public IEnumerator ReusedPrefabUsageIgnoresTheCancelledLoad()
         {
-            standaloneViews = new ViewFactory(recycling, Debug.LogException);
-            EntityModelView view = standaloneViews.Create<EntityModelView>();
+            standaloneViews = new ViewFactory(recycling);
+            PrefabView view = standaloneViews.Create<PrefabView>();
             view.SetResources(resources);
-            const long id = 8201;
-            view.Load(new EntityViewBinding(id, PendingAddress, new Vector3(1f, 0f, 0f)));
+            int oldNotifications = 0;
+            view.LoadBound(PendingAddress, new Vector3(1f, 0f, 0f), (_, __) => oldNotifications++, _ => oldNotifications++);
             yield return WaitFor(() => pendingProvider.HasPending, "未进入可控制的旧加载状态");
+            object firstUsage = GetCurrentUsage(view);
 
-            view.Load(new EntityViewBinding(id, ViewAddress, new Vector3(2f, 0f, 0f)));
-            yield return WaitFor(() => FindView(id) != null, "新地址表现未完成绑定");
-            Assert.That(FindView(id).transform.position, Is.EqualTo(new Vector3(2f, 0f, 0f)));
+            view.LoadBound(ViewAddress, new Vector3(2f, 0f, 0f));
+            Assert.That(GetCurrentUsage(view), Is.Not.SameAs(firstUsage));
+            recycling.ProcessPendingRecycles();
+
+            var replacementPosition = new Vector3(3f, 0f, 0f);
+            int readyNotifications = 0;
+            view.LoadBound(ReuseAddress, replacementPosition, (_, __) => readyNotifications++);
+            Assert.That(GetCurrentUsage(view), Is.SameAs(firstUsage));
+            yield return WaitFor(() => reuseProvider.HasPending, "复借的凭证未进入可控制的新加载状态");
 
             pendingProvider.Deliver(viewPrefab);
             yield return null;
             yield return null;
 
-            Assert.That(FindView(id), Is.Not.Null);
-            Assert.That(FindView(id).transform.position, Is.EqualTo(new Vector3(2f, 0f, 0f)));
+            Assert.That(oldNotifications, Is.Zero);
+            Assert.That(readyNotifications, Is.Zero);
+            Assert.That(view.IsBound, Is.False);
+            Assert.That(view.CurrentAddress, Is.EqualTo(ReuseAddress));
             Assert.That(resources.TrySpawn(PendingAddress, out _), Is.False);
 
+            reuseProvider.Deliver(viewPrefab);
+            yield return WaitFor(() => view.IsBound, "复借的凭证未完成新请求绑定");
+            Assert.That(readyNotifications, Is.EqualTo(1));
+            Assert.That(GetViewComponent(view).transform.position, Is.EqualTo(replacementPosition));
+
             Assert.That(standaloneViews.Release(view), Is.True);
+            Assert.That(GetViewComponent(view), Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator InitialViewIsUnavailableUntilBound()
+        {
+            const long id = 8400;
+            session.Create<SessionTestEntity>(id, Vector3.zero);
+            session.RequestView(id, PendingAddress);
+            yield return WaitFor(() => pendingProvider.HasPending, "初始表现未进入可控加载");
+
+            Assert.That(session.TryGetView(id, out PrefabView view), Is.False);
+            Assert.That(view, Is.Null);
+            Assert.Throws<InvalidOperationException>(() => session.ReplaceView(id, ViewAddress));
+
+            pendingProvider.Deliver(viewPrefab);
+            yield return WaitFor(() => session.TryGetView(id, out _), "绑定后的表现未能查询");
+            Assert.DoesNotThrow(() => session.ReplaceView(id, ViewAddress));
+        }
+
+        [UnityTest]
+        public IEnumerator ReplaceKeepsOldViewUntilNewViewBinds()
+        {
+            const long id = 8401;
+            session.Create<SessionTestEntity>(id, Vector3.zero);
+            session.RequestView(id, ViewAddress);
+            yield return WaitFor(() => FindView(id) != null, "初始 View 未完成绑定");
+            ViewComponent oldView = FindView(id);
+
+            session.ReplaceView(id, PendingAddress);
+            yield return WaitFor(() => pendingProvider.HasPending, "替换请求未进入可控加载");
+            Assert.That(FindView(id), Is.SameAs(oldView));
+            Assert.That(oldView.IsBound, Is.True);
+
+            pendingProvider.Deliver(viewPrefab);
+            yield return WaitFor(() => FindView(id) != null && !oldView.IsBound, "替换后的 View 未完成绑定");
+            Assert.That(FindView(id), Is.Not.SameAs(oldView));
+            Assert.That(FindView(id).IsBound, Is.True);
+            Assert.That(session.TryGet(id, out _), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator ReplaceFailureKeepsOldView()
+        {
+            const long id = 8402;
+            session.Create<SessionTestEntity>(id, Vector3.zero);
+            session.RequestView(id, ViewAddress);
+            yield return WaitFor(() => FindView(id) != null, "初始 View 未完成绑定");
+            ViewComponent oldView = FindView(id);
+
+            LogAssert.Expect(LogType.Exception, new Regex("The spawned prefab has no ViewComponent"));
+            session.ReplaceView(id, InvalidViewAddress);
+            SpawnedInstance returned = default;
+            yield return WaitFor(
+                () => resources.TrySpawn(InvalidViewAddress, out returned), "失败替换的实例未被归还");
+            resources.Recycle(returned);
+
+            Assert.That(FindView(id), Is.SameAs(oldView));
+            Assert.That(oldView.IsBound, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator RetireDuringReplaceReleasesBothViews()
+        {
+            const long id = 8403;
+            session.Create<SessionTestEntity>(id, Vector3.zero);
+            session.RequestView(id, ViewAddress);
+            yield return WaitFor(() => FindView(id) != null, "初始 View 未完成绑定");
+
+            session.ReplaceView(id, PendingAddress);
+            yield return WaitFor(() => pendingProvider.HasPending, "替换请求未进入可控加载");
+
+            Assert.That(session.Retire(id), Is.True);
+            Assert.That(ActiveViewCount(session), Is.Zero);
+
+            pendingProvider.Deliver(viewPrefab);
+            yield return null;
+            yield return null;
+
+            Assert.That(session.TryGet(id, out _), Is.False);
             Assert.That(FindView(id), Is.Null);
+            Assert.That(resources.TrySpawn(PendingAddress, out _), Is.False);
         }
 
         /// <summary>PlayMode 用例使用的具体实体测试类型。</summary>
         public sealed class SessionTestEntity : Entity
         {
-            protected override void OnEnd()
+            protected override void OnRelease()
             {
-            }
-        }
-
-        /// <summary>记录实例交付和归还状态的 PrefabView 测试类型。</summary>
-        public sealed class TrackingPrefabView : PrefabView
-        {
-            public bool HasActiveInstance { get; private set; }
-
-            protected override void OnInstanceReady(GameObject instance)
-            {
-                HasActiveInstance = true;
-            }
-
-            protected override void OnInstanceReleasing(GameObject instance)
-            {
-                HasActiveInstance = false;
             }
         }
 
@@ -709,7 +830,7 @@ namespace LGame.Game.Tests
             {
                 if (hasView)
                 {
-                    source.AddComponent<EntityView>();
+                    source.AddComponent<ViewComponent>();
                 }
 
                 string path = assetFolder + "/" + name + ".prefab";
@@ -725,17 +846,34 @@ namespace LGame.Game.Tests
             }
         }
 
-        private static EntityView FindView(long entityId)
+        private ViewComponent FindView(long entityId)
         {
-            foreach (EntityView view in UObject.FindObjectsOfType<EntityView>())
+            if (!session.TryGetView(entityId, out PrefabView view))
             {
-                if (view.IsBound && view.EntityId == entityId)
-                {
-                    return view;
-                }
+                return null;
             }
 
-            return null;
+            return GetViewComponent(view);
+        }
+
+        private static ViewComponent GetViewComponent(PrefabView view)
+        {
+            object usage = GetCurrentUsage(view);
+            if (usage == null)
+            {
+                return null;
+            }
+
+            FieldInfo componentField = usage.GetType().GetField("boundComponent", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(componentField, Is.Not.Null);
+            return (ViewComponent)componentField.GetValue(usage);
+        }
+
+        private static object GetCurrentUsage(PrefabView view)
+        {
+            FieldInfo usageField = typeof(PrefabView).GetField("currentUsage", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(usageField, Is.Not.Null);
+            return usageField.GetValue(view);
         }
 
         private static object GetRequest(RequestHandle handle)

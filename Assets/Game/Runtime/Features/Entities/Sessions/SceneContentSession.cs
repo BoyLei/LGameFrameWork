@@ -18,9 +18,14 @@ namespace LGame.Game.Entities
         /// <param name="sceneKey">场景或区块的稳定 key，不能为空。</param>
         /// <param name="resources">宿主已初始化的共享资源服务。</param>
         /// <param name="recycleFactory">宿主已初始化的共享回收工厂。</param>
+        /// <param name="addressResolver">表现地址解析器；为 null 时不校验地址。</param>
         /// <exception cref="ArgumentException">场景 key 为空。</exception>
-        public SceneContentSession(string sceneKey, ResourceManager resources, RecycleFactory recycleFactory)
-            : base(resources, recycleFactory)
+        public SceneContentSession(
+            string sceneKey,
+            ResourceManager resources,
+            RecycleFactory recycleFactory,
+            EntityViewAddressResolver addressResolver = null)
+            : base(resources, recycleFactory, addressResolver)
         {
             if (string.IsNullOrWhiteSpace(sceneKey))
             {

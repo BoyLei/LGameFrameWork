@@ -18,9 +18,14 @@ namespace LGame.Game.Entities
         /// <param name="instanceId">服务器实例或 AOI 作用域 ID，不能为 0。</param>
         /// <param name="resources">宿主已初始化的共享资源服务。</param>
         /// <param name="recycleFactory">宿主已初始化的共享回收工厂。</param>
+        /// <param name="addressResolver">表现地址解析器；为 null 时不校验地址。</param>
         /// <exception cref="ArgumentOutOfRangeException">实例 ID 为 0。</exception>
-        public AoiSession(long instanceId, ResourceManager resources, RecycleFactory recycleFactory)
-            : base(resources, recycleFactory)
+        public AoiSession(
+            long instanceId,
+            ResourceManager resources,
+            RecycleFactory recycleFactory,
+            EntityViewAddressResolver addressResolver = null)
+            : base(resources, recycleFactory, addressResolver)
         {
             if (instanceId == 0)
             {

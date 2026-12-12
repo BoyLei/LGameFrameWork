@@ -1,8 +1,10 @@
 using System;
+using System.Text.RegularExpressions;
 using LGame.Game.Entities;
 using LGameFramework.Core;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace LGame.Game.Tests
 {
@@ -19,7 +21,8 @@ namespace LGame.Game.Tests
             CountingEntity.FailEnd = false;
             CountingEntity.Observer = null;
             CountingEntity.LastCreated = null;
-            recycleFactory = RecycleFactory.Init(Debug.LogException);
+            ExceptionService.Init();
+            recycleFactory = RecycleFactory.Init();
             entityFactory = new EntityFactory(recycleFactory);
         }
 
@@ -31,6 +34,7 @@ namespace LGame.Game.Tests
             CountingEntity.Observer = null;
             CountingEntity.LastCreated = null;
             recycleFactory.Release();
+            ExceptionService.Instance.Release();
         }
 
         [Test]
@@ -104,7 +108,7 @@ namespace LGame.Game.Tests
             Assert.Throws<InvalidOperationException>(() => entityFactory.Retire(entity));
             Assert.That(entity.EndCount, Is.EqualTo(1));
 
-            recycleFactory.ProcessPendingRecycles(Debug.LogException);
+            recycleFactory.ProcessPendingRecycles();
             Assert.That(entity.EndCount, Is.EqualTo(1));
         }
 
@@ -151,7 +155,7 @@ namespace LGame.Game.Tests
             long retiredId = first.EntityId;
             entityFactory.Retire(first);
 
-            recycleFactory.ProcessPendingRecycles(Debug.LogException);
+            recycleFactory.ProcessPendingRecycles();
 
             CountingEntity reused = entityFactory.Create<CountingEntity>(-2, new Vector3(-1f, -2f, -3f));
 
@@ -181,7 +185,7 @@ namespace LGame.Game.Tests
             entityFactory.Retire(server);
             entityFactory.Retire(client);
             entityFactory.Retire(deep);
-            recycleFactory.ProcessPendingRecycles(Debug.LogException);
+            recycleFactory.ProcessPendingRecycles();
 
             ServerEntity reusedServer = entityFactory.Create<ServerEntity>(6004, Vector3.zero);
             ClientEntity reusedClient = entityFactory.Create<ClientEntity>(6005, Vector3.zero);
@@ -208,7 +212,7 @@ namespace LGame.Game.Tests
             Assert.That(CountingEntity.LastCreated.EndCount, Is.EqualTo(1));
             Assert.That(CountingEntity.LastCreated.EntityId, Is.Zero);
 
-            recycleFactory.ProcessPendingRecycles(Debug.LogException);
+            recycleFactory.ProcessPendingRecycles();
 
             CountingEntity.FailCreate = false;
             CountingEntity created = entityFactory.Create<CountingEntity>(7002, Vector3.one);
@@ -246,7 +250,7 @@ namespace LGame.Game.Tests
             Assert.That(dirty.EndCount, Is.EqualTo(1));
             Assert.That(dirty.Position, Is.EqualTo(Vector3.zero));
 
-            recycleFactory.ProcessPendingRecycles(Debug.LogException);
+            recycleFactory.ProcessPendingRecycles();
 
             CountingEntity.FailEnd = false;
             CountingEntity created = entityFactory.Create<CountingEntity>(8002, Vector3.one);
@@ -254,6 +258,43 @@ namespace LGame.Game.Tests
             Assert.That(created, Is.Not.SameAs(dirty));
             Assert.That(created.IsInUse, Is.True);
             Assert.That(created.EntityId, Is.Not.Zero);
+        }
+
+        [Test]
+        public void EntityCleanupFailureStillReleasesViewAndKeepsFirstError()
+        {
+            CountingEntity entity = entityFactory.Create<CountingEntity>(8101, Vector3.one);
+            CountingEntity.FailEnd = true;
+            long removedId = 0;
+            LogAssert.Expect(LogType.Exception, new Regex("test related failure"));
+
+            var error = Assert.Throws<InvalidOperationException>(() => entityFactory.Retire(entity, id =>
+            {
+                removedId = id;
+                throw new InvalidOperationException("test related failure");
+            }));
+
+            Assert.That(error.Message, Is.EqualTo("test cleanup failure"));
+            Assert.That(removedId, Is.EqualTo(8101));
+            Assert.That(entity.EntityId, Is.Zero);
+            Assert.That(entity.Position, Is.EqualTo(Vector3.zero));
+            Assert.That(entity.EndCount, Is.EqualTo(1));
+            Assert.That(entityFactory.ActiveCount, Is.Zero);
+        }
+
+        [Test]
+        public void RelatedFailureRethrowsOriginalAndDoesNotDiscardCleanEntity()
+        {
+            CountingEntity entity = entityFactory.Create<CountingEntity>(8102, Vector3.one);
+            var failure = new InvalidOperationException("test related failure");
+
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                entityFactory.Retire(entity, id => throw failure));
+
+            Assert.That(error, Is.SameAs(failure));
+            Assert.That(entityFactory.TryGet(8102, out _), Is.False);
+            recycleFactory.ProcessPendingRecycles();
+            Assert.That(entityFactory.Create<CountingEntity>(8103, Vector3.zero), Is.SameAs(entity));
         }
 
         [Test]
@@ -321,7 +362,7 @@ namespace LGame.Game.Tests
                 }
             }
 
-            protected override void OnEnd()
+            protected internal override void OnRelease()
             {
                 EndObservedId = EntityId;
                 EndObservedPosition = Position;
@@ -357,10 +398,10 @@ namespace LGame.Game.Tests
                 DerivedCreateCount++;
             }
 
-            protected override void OnEnd()
+            protected internal override void OnRelease()
             {
                 DerivedEndCount++;
-                base.OnEnd();
+                base.OnRelease();
             }
         }
     }
