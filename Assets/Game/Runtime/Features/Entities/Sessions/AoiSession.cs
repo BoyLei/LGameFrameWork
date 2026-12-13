@@ -7,7 +7,7 @@ namespace LGame.Game.Entities
     /// <summary>按服务器实例/AOI 作用域管理服务器下发实体及其表现的会话。</summary>
     /// <remarks>
     /// 实体由 AOI enter/leave 消息创建和退役，不随 Unity 场景加载卸载。
-    /// 场景卸载但实体仍存活时，只释放并重建 View，不调用 Retire。
+    /// 场景卸载但实体仍存活时，只释放并重建 View，不调用 TryRelease。
     /// </remarks>
     public sealed class AoiSession : EntitySession
     {

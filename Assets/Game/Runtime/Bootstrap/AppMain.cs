@@ -7,7 +7,7 @@ using LGameFramework.Core;
 using UnityEngine;
 
 /// <summary>
-/// 装配项目级服务，调度当帧和帧末工作，并负责关闭所持有的服务。
+/// 装配项目级服务，调度当帧工作，并负责关闭所持有的服务。
 /// </summary>
 public sealed class AppMain : ServiceModule<AppMain>
 {
@@ -27,7 +27,7 @@ public sealed class AppMain : ServiceModule<AppMain>
         try
         {
             ResourceConfiguration configuration = ResConfig.Get(GameQualitySettings.GetQualityLevel());
-            recycleFactory = RecycleFactory.Init();
+            recycleFactory = RecycleFactory.Init(host);
             pools = PoolManager.Init(configuration.DestroyBudget);
             Resources = ResourceManager.Init(host, configuration);
             Sessions = new SessionManager(Resources, recycleFactory);
@@ -130,10 +130,5 @@ public sealed class AppMain : ServiceModule<AppMain>
     {
         pools.Tick();
         Resources.Tick();
-    }
-
-    internal void ProcessEndOfFrame()
-    {
-        recycleFactory.ProcessPendingRecycles();
     }
 }

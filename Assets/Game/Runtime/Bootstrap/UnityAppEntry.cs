@@ -31,14 +31,6 @@ namespace LGame.Game.Bootstrap
             }
         }
 
-        private void LateUpdate()
-        {
-            if (DrivesApplication)
-            {
-                AppMain.Instance.ProcessEndOfFrame();
-            }
-        }
-
         private void OnApplicationQuit()
         {
             if (DrivesApplication)

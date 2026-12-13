@@ -55,7 +55,7 @@ namespace LGame.Game.Entities
             {
                 try
                 {
-                    entities.Retire(entity);
+                    entities.Release(entity);
                 }
                 catch (Exception exception)
                 {
@@ -181,17 +181,43 @@ namespace LGame.Game.Entities
             return hadView;
         }
 
-        /// <summary>退役实体并结束其表现；调用方应先停止使用逻辑对象。</summary>
-        /// <returns>找到并退役活动实体时返回 true。</returns>
-        public bool Retire(long entityId)
+        /// <summary>释放活动实体，再关闭已摘下的旧表现。两者都失败时重抛实体异常，单独上报表现异常。</summary>
+        /// <returns>实体不活动时返回 false；清理失败抛出异常。</returns>
+        public bool TryRelease(long entityId)
         {
-            if (!entities.TryGet(entityId, out Entity entity))
+            if (!entities.TryGet(entityId, out Entity entity) || entity.EntityId != entityId)
             {
                 return false;
             }
 
-            entities.Retire(entity, EndMainView);
-            return true;
+            // 清理期间同 ID 可能被重新使用，只关闭退出前摘下的旧表现。
+            entityViewsById.Remove(entityId, out EntityView previous);
+            bool released;
+            try
+            {
+                released = entities.Release(entity);
+            }
+            catch
+            {
+                CloseViewAndReport(previous);
+                throw;
+            }
+
+            previous?.Close();
+            return released;
+        }
+
+        // 实体释放已失败，旧表现的关闭错误只上报，不覆盖实体异常。
+        private static void CloseViewAndReport(EntityView previous)
+        {
+            try
+            {
+                previous?.Close();
+            }
+            catch (Exception cleanupError)
+            {
+                ExceptionService.Instance.Report(cleanupError);
+            }
         }
 
         /// <summary>停止创建与表现请求，退役所有活动实体并结束残留表现。可以重复调用。</summary>
@@ -212,7 +238,7 @@ namespace LGame.Game.Entities
                 {
                     try
                     {
-                        Retire(snapshot[index]);
+                        TryRelease(snapshot[index]);
                     }
                     catch (Exception exception)
                     {
@@ -234,11 +260,6 @@ namespace LGame.Game.Entities
 
                 entityViewsById.Clear();
             }
-        }
-
-        private void EndMainView(long entityId)
-        {
-            ReleaseView(entityId);
         }
 
         private void EnsureOpen()

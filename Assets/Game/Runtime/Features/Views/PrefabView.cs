@@ -160,7 +160,7 @@ namespace LGame.Game.Views
         }
 
         /// <summary>持有一次 Prefab 请求、装配回调和实例，负责取消和归还。</summary>
-        private sealed class PrefabResourceUsage : IViewResource, IRecycle
+        private sealed class PrefabResourceUsage : Recyclable, IViewResource
         {
             private readonly Action<Result<SpawnedInstance>> onSpawned;
             private PrefabView view;
@@ -183,10 +183,6 @@ namespace LGame.Game.Views
             {
                 onSpawned = OnSpawned;
             }
-
-            public bool IsInUse { get; private set; }
-
-            void IRecycle.SetInUse(bool value) => IsInUse = value;
 
             /// <summary>初始化本次借出，保持凭证有效直到加载入口退出。</summary>
             internal void BeginLoad(
@@ -364,7 +360,7 @@ namespace LGame.Game.Views
             }
 
             /// <summary>帧尾入池前校验请求已经结束，当前没有加载入口或回调使用凭证。</summary>
-            void IRecycle.OnRecycle()
+            protected override void OnRecycle()
             {
                 if (!isReleased || activeCalls != 0)
                 {

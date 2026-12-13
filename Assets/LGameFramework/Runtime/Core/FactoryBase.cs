@@ -1,10 +1,9 @@
 using System;
-using System.Runtime.ExceptionServices;
 
 namespace LGameFramework.Core
 {
-    /// <summary>统一托管业务对象的借出、立即清理和回收提交。活动记录和关联对象由具体工厂管理。</summary>
-    public abstract class FactoryBase<TObject> where TObject : class, IFactoryObject
+    /// <summary>负责借出、结束对象业务和回收分流。活动登记与归属校验由具体工厂负责。</summary>
+    public abstract class FactoryBase<TObject> where TObject : FactoryObject
     {
         protected RecycleFactory Pool { get; }
 
@@ -13,79 +12,39 @@ namespace LGameFramework.Core
             Pool = recycleFactory ?? throw new ArgumentNullException(nameof(recycleFactory));
         }
 
-        /// <summary>按具体类型借出本工厂管理的对象，业务初始化和登记由子类完成。</summary>
-        protected T Borrow<T>() where T : class, TObject, new()
+        /// <summary>只借出实例。子工厂完成业务初始化和登记后才能交付给调用方。</summary>
+        protected T Borrow<T>() where T : TObject, new()
         {
-            return Pool.Create<T>();
+            T item = Pool.Borrow<T>();
+            item.IsEnded = false;
+            return item;
         }
 
-        /// <summary>
-        /// 摘除索引后调用。自身清理失败仍执行关联清理；只有自身清理成功才提交回收。
-        /// 关联清理使用摘索引时保留的状态，不再访问已结束的对象。全部尝试后重抛首个异常。
-        /// </summary>
-        protected void ReleaseObject<TState>(TObject item, TState state, Action<TState> releaseRelated)
+        /// <summary>对象自身清理成功就提交回收；失败则隔离并抛出原异常。提交错误不属于清理失败。</summary>
+        protected void ReleaseAndRecycle(TObject item)
         {
-            Exception firstError = null;
+            ReleaseObject(item);
+            Submit(item);
+        }
+
+        /// <summary>对象自身已清理成功，且具体工厂已处理完关联凭证时提交回收。</summary>
+        protected void Submit(TObject item)
+        {
+            Pool.Submit(item);
+        }
+
+        /// <summary>结束自身，失败时隔离并重抛。View 需要在此后先释放凭证，再提交回收。</summary>
+        protected void ReleaseObject(TObject item)
+        {
+            item.IsEnded = true;
             try
             {
                 item.ReleaseInFactory();
             }
-            catch (Exception exception)
+            catch
             {
-                firstError = exception;
-            }
-
-            bool canRecycle = firstError == null;
-            try
-            {
-                releaseRelated?.Invoke(state);
-            }
-            catch (Exception exception)
-            {
-                RecordError(ref firstError, exception);
-            }
-
-            if (canRecycle)
-            {
-                try
-                {
-                    Pool.Recycle(item);
-                }
-                catch (Exception exception)
-                {
-                    RecordError(ref firstError, exception);
-                }
-            }
-
-            if (firstError != null)
-            {
-                ExceptionDispatchInfo.Capture(firstError).Throw();
-            }
-        }
-
-        /// <summary>创建异常由调用方原样抛出；回滚产生的异常只能作为次级错误报告。</summary>
-        protected void RollbackCreate<TState>(TObject item, TState state, Action<TState> releaseRelated)
-        {
-            try
-            {
-                ReleaseObject(item, state, releaseRelated);
-            }
-            catch (Exception exception)
-            {
-                ExceptionService.Instance.Report(exception);
-            }
-        }
-
-        /// <summary>保留首个错误，后续错误只报告，不覆盖原始异常。</summary>
-        protected void RecordError(ref Exception firstError, Exception exception)
-        {
-            if (firstError == null)
-            {
-                firstError = exception;
-            }
-            else
-            {
-                ExceptionService.Instance.Report(exception);
+                Pool.Quarantine(item);
+                throw;
             }
         }
     }

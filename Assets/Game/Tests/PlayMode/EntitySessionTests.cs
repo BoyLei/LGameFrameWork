@@ -22,7 +22,7 @@ using UObject = UnityEngine.Object;
 namespace LGame.Game.Tests
 {
     /// <summary>用临时 Prefab 和可控制时序的加载器验证实体业务退出与真实实例归还。</summary>
-    public sealed class EntitySessionTests
+    public sealed partial class EntitySessionTests
     {
         private const string ViewAddress = "entity-session-tests/view";
         private const string PendingAddress = "entity-session-tests/pending";
@@ -211,7 +211,7 @@ namespace LGame.Game.Tests
             ViewComponent boundComponent = FindView(id);
             Assert.That(boundComponent.transform.position, Is.EqualTo(position));
 
-            Assert.That(session.Retire(id), Is.True);
+            Assert.That(session.TryRelease(id), Is.True);
             Assert.That(session.TryGet(id, out _), Is.False);
             Assert.That(session.TryGetView(id, out _), Is.False);
             Assert.That(boundComponent.IsBound, Is.False);
@@ -258,7 +258,7 @@ namespace LGame.Game.Tests
             session.RequestView(oldId, PendingAddress);
             yield return WaitFor(() => pendingProvider.HasPending, "未进入可控制的加载状态");
 
-            Assert.That(session.Retire(oldId), Is.True);
+            Assert.That(session.TryRelease(oldId), Is.True);
             recycling.ProcessPendingRecycles();
             Entity reused = session.Create<SessionTestEntity>(2002, Vector3.one);
             Assert.That(reused, Is.SameAs(oldEntity));
@@ -561,7 +561,7 @@ namespace LGame.Game.Tests
             yield return WaitFor(() => pendingProvider.HasPending, "未进入在途 View");
             Assert.That(ActiveViewCount(session), Is.EqualTo(1));
 
-            Assert.That(session.Retire(pendingId), Is.True);
+            Assert.That(session.TryRelease(pendingId), Is.True);
             Assert.That(ActiveViewCount(session), Is.Zero);
 
             pendingProvider.Deliver(viewPrefab);
@@ -579,7 +579,7 @@ namespace LGame.Game.Tests
             Assert.That(ActiveViewCount(session), Is.EqualTo(1));
             ViewComponent boundComponent = FindView(boundId);
 
-            Assert.That(session.Retire(boundId), Is.True);
+            Assert.That(session.TryRelease(boundId), Is.True);
             Assert.That(ActiveViewCount(session), Is.Zero);
             Assert.That(boundComponent.IsBound, Is.False);
             Assert.That(resources.TrySpawn(ViewAddress, out SpawnedInstance boundInstance), Is.True);
@@ -803,7 +803,7 @@ namespace LGame.Game.Tests
             session.ReplaceView(id, PendingAddress);
             yield return WaitFor(() => pendingProvider.HasPending, "替换请求未进入可控加载");
 
-            Assert.That(session.Retire(id), Is.True);
+            Assert.That(session.TryRelease(id), Is.True);
             Assert.That(ActiveViewCount(session), Is.Zero);
 
             pendingProvider.Deliver(viewPrefab);

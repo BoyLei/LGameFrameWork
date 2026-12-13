@@ -100,10 +100,10 @@ namespace LGame.Game.Tests
             SuccessfulRecycle item = factory.Create<SuccessfulRecycle>();
             IRecycle loan = item;
             Assert.That(loan.IsInUse, Is.True);
-            factory.Recycle(loan);
+            factory.Recycle(item);
             Assert.That(loan.IsInUse, Is.False);
             Assert.That(item.Completed, Is.False);
-            Assert.Throws<InvalidOperationException>(() => factory.Recycle(loan));
+            Assert.Throws<InvalidOperationException>(() => factory.Recycle(item));
             factory.ProcessPendingRecycles();
             Assert.That(loan.IsInUse, Is.False);
             Assert.That(item.Completed, Is.True);
@@ -119,13 +119,16 @@ namespace LGame.Game.Tests
         public void BorrowStateIsReadOnlyAcrossThePublicApi()
         {
             Assert.That(typeof(IRecycle).GetProperty(nameof(IRecycle.IsInUse)).CanWrite, Is.False);
-            Assert.That(typeof(IRecycle).GetMethod("SetInUse"), Is.Null);
+            PropertyInfo state = typeof(Recyclable).GetProperty(nameof(IRecycle.IsInUse));
+            Assert.That(state.GetSetMethod(true).IsAssembly, Is.True);
+            Assert.That(typeof(IRecycle).GetMethods(BindingFlags.NonPublic | BindingFlags.Instance), Is.Empty);
             Type record = typeof(ResourceManager).Assembly.GetType("AddressableResources.PrefabRecord", true);
             Type usage = typeof(Views.PrefabView).GetNestedType("PrefabResourceUsage", BindingFlags.NonPublic);
             foreach (Type type in new[] { typeof(Entities.Entity), typeof(Views.ViewObject), record, usage })
             {
-                Assert.That(type.GetProperty(nameof(IRecycle.IsInUse)).GetSetMethod(), Is.Null, type.Name);
-                Assert.That(type.GetMethod("SetInUse"), Is.Null, type.Name);
+                PropertyInfo property = type.GetProperty(nameof(IRecycle.IsInUse));
+                Assert.That(property.DeclaringType, Is.EqualTo(typeof(Recyclable)), type.Name);
+                Assert.That(property.GetSetMethod(), Is.Null, type.Name);
             }
         }
 
@@ -135,15 +138,15 @@ namespace LGame.Game.Tests
             var factory = new RecycleFactory();
             Type record = typeof(ResourceManager).Assembly.GetType("AddressableResources.PrefabRecord", true);
             MethodInfo create = typeof(RecycleFactory).GetMethod(nameof(RecycleFactory.Create)).MakeGenericMethod(record);
-            var first = (IRecycle)create.Invoke(factory, null);
+            var first = (Recyclable)create.Invoke(factory, null);
             Assert.That(first.IsInUse, Is.True);
             factory.Recycle(first);
             Assert.That(first.IsInUse, Is.False);
-            var second = (IRecycle)create.Invoke(factory, null);
+            var second = (Recyclable)create.Invoke(factory, null);
             Assert.That(second, Is.Not.SameAs(first));
             factory.ProcessPendingRecycles();
             Assert.That(first.IsInUse, Is.False);
-            var reused = (IRecycle)create.Invoke(factory, null);
+            var reused = (Recyclable)create.Invoke(factory, null);
             Assert.That(reused, Is.SameAs(first));
             Assert.That(reused.IsInUse, Is.True);
             factory.Recycle(second);
@@ -164,7 +167,10 @@ namespace LGame.Game.Tests
                 var next = factory.Create<SuccessfulRecycle>();
                 factory.Recycle(next);
                 LogAssert.Expect(LogType.Exception, new Regex("test failed recycle"));
-                app.ProcessEndOfFrame();
+                var driver = host.GetComponent<RecycleFrameDriver>();
+                Assert.That(driver, Is.Not.Null);
+                Assert.That(driver.enabled, Is.True);
+                factory.ProcessPendingRecycles();
                 Assert.That(next.Completed, Is.True);
 
                 factory.Recycle(factory.Create<FailedRecycle>());
@@ -185,29 +191,54 @@ namespace LGame.Game.Tests
             }
         }
 
-        /// <summary>模拟帧末回收失败，以验证异常出口和队列继续处理。</summary>
-        public sealed class FailedRecycle : IRecycle
+        [Test]
+        public void RecycleFrameDriverIsNotPublicAndOnlyRunsUntilFactoryShutdown()
         {
-            public bool IsInUse { get; private set; }
+            Assert.That(typeof(RecycleFactory).GetMethod("ProcessPendingRecycles"), Is.Null);
 
-            void IRecycle.SetInUse(bool value) => IsInUse = value;
+            var host = new GameObject("Recycle frame driver test host");
+            RecycleFactory factory = RecycleFactory.Init(host.transform);
+            try
+            {
+                var driver = host.GetComponent<RecycleFrameDriver>();
+                var first = factory.Create<SuccessfulRecycle>();
+                factory.Recycle(first);
+                var second = factory.Create<SuccessfulRecycle>();
+                Assert.That(first.Completed, Is.False);
+                Assert.That(second, Is.Not.SameAs(first));
 
-            public void OnRecycle()
+                factory.ProcessPendingRecycles();
+                Assert.That(first.Completed, Is.True);
+                Assert.That(factory.Create<SuccessfulRecycle>(), Is.SameAs(first));
+
+                factory.Release();
+                Assert.That(driver.enabled, Is.False);
+                Assert.That(RecycleFactory.Init(host.transform), Is.SameAs(factory));
+                Assert.That(driver.enabled, Is.True);
+                Assert.That(host.GetComponents<RecycleFrameDriver>().Length, Is.EqualTo(1));
+            }
+            finally
+            {
+                factory.Release();
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        /// <summary>模拟帧末回收失败，以验证异常出口和队列继续处理。</summary>
+        public sealed class FailedRecycle : Recyclable
+        {
+            protected override void OnRecycle()
             {
                 throw new InvalidOperationException("test failed recycle");
             }
         }
 
         /// <summary>记录同一帧的后续对象是否被处理。</summary>
-        public sealed class SuccessfulRecycle : IRecycle
+        public sealed class SuccessfulRecycle : Recyclable
         {
-            public bool IsInUse { get; private set; }
-
-            void IRecycle.SetInUse(bool value) => IsInUse = value;
-
             public bool Completed { get; private set; }
 
-            public void OnRecycle()
+            protected override void OnRecycle()
             {
                 Completed = true;
             }

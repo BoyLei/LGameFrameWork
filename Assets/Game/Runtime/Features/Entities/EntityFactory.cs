@@ -29,7 +29,7 @@ namespace LGame.Game.Entities
         /// <remarks>
         /// 校验在借出托管对象之前完成，拒绝时不会改变活动索引。正数 ID 由服务器下发，
         /// 负数由客户端本地分配；工厂不补齐、改写或自行生成 ID。初始化失败时不登记，
-        /// 并结束或丢弃本次借出的对象。
+        /// 并释放本次借出的对象；清理失败时隔离对象，保留原创建异常。
         /// </remarks>
         /// <typeparam name="TEntity">具体实体类型；按该类型从回收工厂复用对象。</typeparam>
         /// <param name="entityId">最终运行时 ID；正数为服务器 ID，负数为客户端本地 ID。</param>
@@ -38,6 +38,7 @@ namespace LGame.Game.Entities
         /// <exception cref="InvalidOperationException">该 ID 已有活动实体。</exception>
         public TEntity Create<TEntity>(long entityId, Vector3 position) where TEntity : Entity, new()
         {
+            // 0 是未初始化哨兵，活动索引不能接受；重复 ID 不能覆盖旧实例。
             if (entityId == 0)
             {
                 throw new ArgumentOutOfRangeException(
@@ -58,8 +59,21 @@ namespace LGame.Game.Entities
             }
             catch
             {
-                RollbackCreate(entity, entityId, null);
+                RollbackCreate(entity);
                 throw;
+            }
+        }
+
+        // 尚未登记，只清理本次借出的对象，不能按 ID 摘掉其他实体或覆盖创建异常。
+        private void RollbackCreate(Entity entity)
+        {
+            try
+            {
+                ReleaseAndRecycle(entity);
+            }
+            catch (Exception cleanupError)
+            {
+                ExceptionService.Instance.Report(cleanupError);
             }
         }
 
@@ -86,36 +100,19 @@ namespace LGame.Game.Entities
             return false;
         }
 
-        /// <summary>将实体移出活动索引并结束其业务，不通知关联表现；仅限没有 View 的独立实体使用。</summary>
-        /// <remarks>
-        /// 退役通过 <see cref="IFactoryObject.ReleaseInFactory"/> 立即停止业务。子类清理失败时对象视为脏对象，
-        /// 不归还库存。关联表现由实体会话的带回调重载负责结束，不能混用本重载。
-        /// </remarks>
-        /// <param name="entity">当前活动索引中的实体。</param>
-        /// <exception cref="ArgumentNullException">实体为空。</exception>
-        /// <exception cref="InvalidOperationException">实体不属于当前活动索引。</exception>
-        internal void Retire(Entity entity)
+        /// <summary>核实归属后摘除实体，立即结束业务并提交回收。会话内由 EntitySession.TryRelease 调用。</summary>
+        /// <returns>空值、已释放或不属于本工厂时返回 false；清理或提交失败直接抛出。</returns>
+        public bool Release(Entity entity)
         {
-            Retire(entity, null);
-        }
-
-        /// <summary>先摘除活动实体并结束其业务，再通知关联表现退出，最后提交托管对象归还。</summary>
-        internal void Retire(Entity entity, Action<long> onRemoved)
-        {
-            if (entity == null)
+            if (entity == null || !activeEntities.TryGetValue(entity.EntityId, out Entity active) ||
+                !ReferenceEquals(active, entity))
             {
-                throw new ArgumentNullException(nameof(entity));
+                return false;
             }
 
-            if (!activeEntities.TryGetValue(entity.EntityId, out Entity active) || !ReferenceEquals(active, entity))
-            {
-                throw new InvalidOperationException("The entity is not active in this factory.");
-            }
-
-            long entityId = entity.EntityId;
-            activeEntities.Remove(entityId);
-
-            ReleaseObject(entity, entityId, onRemoved);
+            activeEntities.Remove(entity.EntityId);
+            ReleaseAndRecycle(entity);
+            return true;
         }
 
         /// <summary>把活动实体的 ID 复制到调用方租借的数组，返回实际写入数量。</summary>

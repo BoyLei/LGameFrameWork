@@ -39,6 +39,38 @@ namespace LGame.Game.Tests
         }
 
         [Test]
+        public void FactoryContractCreatesConcreteViewsWithoutBusinessArguments()
+        {
+            IFactory<ViewObject> factory = viewFactory;
+            TrackedView.CreateAction = view =>
+            {
+                Assert.That(view.IsEnded, Is.False);
+                Assert.That(view.IsInUse, Is.True);
+            };
+            TrackedView.EndAction = view =>
+            {
+                Assert.That(view.IsEnded, Is.True);
+                Assert.That(view.IsInUse, Is.True);
+                Assert.That(view.HasOwner, Is.True);
+            };
+
+            TrackedView first = factory.Create<TrackedView>();
+            Assert.That(first.HasOwner, Is.True);
+            Assert.That(ActiveViewCount(viewFactory), Is.EqualTo(1));
+            Assert.That(new ViewFactory(recycleFactory).Release(first), Is.False);
+            Assert.That(factory.Release(first), Is.True);
+            Assert.That(first.HasOwner, Is.False);
+            Assert.That(first.IsInUse, Is.False);
+            Assert.That(factory.Release(first), Is.False);
+            recycleFactory.ProcessPendingRecycles();
+            TrackedView reused = factory.Create<TrackedView>();
+            Assert.That(reused, Is.SameAs(first));
+            Assert.That(factory.Release(reused), Is.True);
+            viewFactory.Close();
+            Assert.Throws<InvalidOperationException>(() => factory.Create<TrackedView>());
+        }
+
+        [Test]
         public void CreatesAndReusesViewsByConcreteTypeAfterFrameEnd()
         {
             TrackedView first = viewFactory.Create<TrackedView>();
@@ -101,18 +133,27 @@ namespace LGame.Game.Tests
             Assert.That(viewFactory.Create<TrackedView>(), Is.SameAs(view));
         }
 
-        [Test]
-        public void ViewCleanupFailureStillEndsCredentialsAndDoesNotReuseDirtyView()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ViewCleanupFailureStillEndsCredentialsAndDoesNotReuseDirtyView(bool submittedEarly)
         {
             TrackedView dirty = viewFactory.Create<TrackedView>();
+            Assert.Throws<InvalidOperationException>(() => recycleFactory.Recycle(dirty));
+            Assert.That(dirty.IsInUse, Is.True);
             var resource = new TestResource();
             dirty.Track(resource);
             dirty.FailEnd = true;
+            if (submittedEarly)
+            {
+                recycleFactory.Submit(dirty);
+            }
 
             var error = Assert.Throws<InvalidOperationException>(() => viewFactory.Release(dirty));
 
             Assert.That(error.Message, Is.EqualTo("test view cleanup failure"));
             Assert.That(dirty.Ended, Is.EqualTo(1));
+            Assert.That(dirty.IsEnded, Is.True);
+            Assert.That(dirty.IsInUse, Is.False);
             Assert.That(dirty.HasOwner, Is.False);
             Assert.That(resource.ReleaseCount, Is.EqualTo(1));
             Assert.That(reported, Is.Empty);
@@ -163,6 +204,8 @@ namespace LGame.Game.Tests
             var error = Assert.Throws<InvalidOperationException>(() => viewFactory.Create<ThrowingCreateView>());
 
             Assert.That(error.Message, Is.EqualTo("test create failure"));
+            Assert.That(error.StackTrace, Does.Contain("OnCreate"));
+            Assert.That(error.Data, Is.Empty);
             Assert.That(resource.ReleaseCount, Is.EqualTo(1));
             Assert.That(ThrowingCreateView.Ended, Is.EqualTo(1));
             Assert.That(ActiveViewCount(viewFactory), Is.Zero);
@@ -177,7 +220,7 @@ namespace LGame.Game.Tests
             var resource = new TestResource();
             view.Track(resource);
             // 模拟错误的提前提交；工厂再次提交时必须暴露重复归还错误。
-            recycleFactory.Recycle(view);
+            recycleFactory.Submit(view);
 
             var error = Assert.Throws<InvalidOperationException>(() => viewFactory.Release(view));
 
@@ -186,6 +229,23 @@ namespace LGame.Game.Tests
             Assert.That(view.HasOwner, Is.False);
             Assert.That(ActiveViewCount(viewFactory), Is.Zero);
             Assert.That(reported, Is.Empty);
+        }
+
+        [Test]
+        public void CredentialErrorWinsWhenRecycleAlsoFails()
+        {
+            TrackedView view = viewFactory.Create<TrackedView>();
+            var resource = new TestResource { Fail = true };
+            view.Track(resource);
+            recycleFactory.Submit(view);
+
+            var error = Assert.Throws<InvalidOperationException>(() => viewFactory.Release(view));
+
+            Assert.That(error.Message, Is.EqualTo("test credential failure"));
+            Assert.That(reported, Has.Count.EqualTo(1));
+            Assert.That(reported[0].Message, Does.Contain("not in use"));
+            Assert.That(resource.ReleaseCount, Is.EqualTo(1));
+            Assert.That(ActiveViewCount(viewFactory), Is.Zero);
         }
 
         [Test]
@@ -290,6 +350,59 @@ namespace LGame.Game.Tests
 
             Assert.That(view.IsEnded, Is.False);
             Assert.That(ActiveViewCount(viewFactory), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CreationInsideSelfReleaseBorrowsADifferentViewBeforeFrameEnd()
+        {
+            SelfReleasingView.Factory = viewFactory;
+            SelfReleasingView.ShouldRelease = true;
+            SelfReleasingView replacement = null;
+            SelfReleasingView.AfterRelease = previous =>
+            {
+                SelfReleasingView.ShouldRelease = false;
+                replacement = viewFactory.Create<SelfReleasingView>();
+                Assert.That(replacement, Is.Not.SameAs(previous));
+            };
+
+            Assert.Throws<InvalidOperationException>(() => viewFactory.Create<SelfReleasingView>());
+            Assert.That(ActiveViewCount(viewFactory), Is.EqualTo(1));
+            Assert.That(replacement.IsEnded, Is.False);
+            Assert.That(viewFactory.Release(replacement), Is.True);
+        }
+
+        // 仅测试友元可提前处理回收队列，模拟同一托管对象被立即复借的极端情况。
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CreateCannotReturnOrRollBackAReborrowedView(bool failAfterReborrow)
+        {
+            SelfReleasingView.Factory = viewFactory;
+            SelfReleasingView.ShouldRelease = true;
+            SelfReleasingView replacement = null;
+            SelfReleasingView.AfterRelease = previous =>
+            {
+                SelfReleasingView.ShouldRelease = false;
+                recycleFactory.ProcessPendingRecycles();
+                replacement = viewFactory.Create<SelfReleasingView>();
+                Assert.That(replacement, Is.SameAs(previous));
+                if (failAfterReborrow)
+                {
+                    throw new ArgumentException("outer create failed");
+                }
+            };
+
+            if (failAfterReborrow)
+            {
+                Assert.Throws<ArgumentException>(() => viewFactory.Create<SelfReleasingView>());
+            }
+            else
+            {
+                Assert.Throws<InvalidOperationException>(() => viewFactory.Create<SelfReleasingView>());
+            }
+
+            Assert.That(replacement.IsInUse, Is.True);
+            Assert.That(viewFactory.Release(replacement), Is.True);
+            Assert.That(ActiveViewCount(viewFactory), Is.Zero);
         }
 
         [Test]
@@ -433,19 +546,15 @@ namespace LGame.Game.Tests
         }
 
         /// <summary>观察凭证由哪个回收工厂执行帧末处理。</summary>
-        public sealed class PooledResource : IViewResource, IRecycle
+        public sealed class PooledResource : Recyclable, IViewResource
         {
-            public bool IsInUse { get; private set; }
-
-            void IRecycle.SetInUse(bool value) => IsInUse = value;
-
             public int RecycleCount { get; private set; }
 
             public void Release()
             {
             }
 
-            public void OnRecycle()
+            protected override void OnRecycle()
             {
                 RecycleCount++;
             }
@@ -625,11 +734,13 @@ namespace LGame.Game.Tests
         {
             public static ViewFactory Factory;
             public static bool ShouldRelease;
+            public static Action<SelfReleasingView> AfterRelease;
 
             public static void Reset()
             {
                 Factory = null;
                 ShouldRelease = false;
+                AfterRelease = null;
             }
 
             protected override void OnCreate()
@@ -637,6 +748,7 @@ namespace LGame.Game.Tests
                 if (ShouldRelease)
                 {
                     Factory.Release(this);
+                    AfterRelease?.Invoke(this);
                 }
             }
         }
