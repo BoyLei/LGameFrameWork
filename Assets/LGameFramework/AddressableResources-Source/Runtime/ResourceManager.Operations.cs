@@ -67,33 +67,94 @@ namespace AddressableResources
             }
         }
 
-        private AsyncOperationHandle GetOrLoadResource<TAsset>((string Address, Type AssetType) key)
+        private AsyncOperationHandle GetOrLoadResource<TAsset>((string Address, Type AssetType) key, out bool cached)
             where TAsset : UObject
         {
-            if (runtime.TryGetHandle(key, out AsyncOperationHandle handle))
+            cached = runtime.TryGetHandle(key, out AsyncOperationHandle handle);
+            if (cached)
             {
                 return handle;
             }
 
-            handle = StartLoad<TAsset>(key.Address);
+            // Provider 和异常处理器可能在 LoadAssetAsync 返回前同步重入。
+            // SDK 的操作缓存跨运行时共享；同键重入先排队，不在启动窗口再次访问 SDK。
+            ResourceRuntime source = runtime;
+            if (IsPreviousLoadAlive(key) || !startingLoads.Add(key))
+            {
+                return default;
+            }
+
+            bool registered = false;
             try
             {
-                EnsureRunning();
-                runtime.RegisterResource(key, handle, CurrentTime);
+                handle = StartLoad<TAsset>(key.Address);
+                if (!ReferenceEquals(source, runtime))
+                {
+                    return default;
+                }
+
+                source.RegisterResource(key, handle, CurrentTime);
+                registered = true;
                 return handle;
             }
-            catch
+            finally
             {
-                Addressables.Release(handle);
-                throw;
+                if (!registered && handle.IsValid())
+                {
+                    ReleasePreviousLoad(key, handle);
+                }
+                else
+                {
+                    startingLoads.Remove(key);
+                }
             }
         }
 
-        /// <summary>通过 Addressables 的完成回调继续请求，并保护共享句柄直到交付或取消处理结束。</summary>
-        private RequestHandle OnLoadCompleted<T>(
-            (string Address, Type AssetType) key, AsyncOperationHandle handle, UObject owner,
-            Action<Request> onLoaded, Action<Result<T>> callback)
+        /// <summary>旧服务归还句柄后，SDK 仍可能持有加载中、回调中或延迟派发的操作。</summary>
+        private void ReleasePreviousLoad((string Address, Type AssetType) key, AsyncOperationHandle handle)
         {
+            try
+            {
+                Addressables.Release(handle);
+            }
+            finally
+            {
+                startingLoads.Remove(key);
+            }
+
+            // 只留版本凭证，不 Acquire、不再订阅 Completed（会加引用）。
+            if (handle.IsValid())
+            {
+                retiringLoads.Add((key, handle));
+            }
+        }
+
+        private bool IsPreviousLoadAlive((string Address, Type AssetType) key)
+        {
+            // SDK 的 Destroyed 事件也早于 Provider.Release 和移出缓存，回调内仍可能重入。
+            foreach (var previous in retiringLoads)
+            {
+                if (previous.Key == key && previous.Handle.IsValid())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>通过 Addressables 的完成回调继续请求，并保护共享句柄直到交付或取消处理结束。</summary>
+        private RequestHandle BeginLoad<TAsset, T>(
+            (string Address, Type AssetType) key, UObject owner,
+            Action<Request, AsyncOperationHandle> onLoaded, Action<Result<T>> callback) where TAsset : UObject
+        {
+            ResourceRuntime source = runtime;
+            AsyncOperationHandle handle = GetOrLoadResource<TAsset>(key, out bool cached);
+            if (!ReferenceEquals(source, runtime))
+            {
+                return default;
+            }
+
             Request request = BorrowRequest(owner);
             long version = request.Version;
             if (!pendingRequests.TryGetValue(key, out HashSet<Request> requests))
@@ -106,11 +167,34 @@ namespace AddressableResources
             requests.Add(request);
             try
             {
-                void Complete(AsyncOperationHandle _)
+                void Complete(AsyncOperationHandle _) => Process(false);
+                void Retry() => Process(true);
+
+                void Process(bool retry)
                 {
                     if (!request.IsCurrent(version))
                     {
                         return;
+                    }
+
+                    if (retry && request.IsValid && (startingLoads.Contains(key) || IsPreviousLoadAlive(key)))
+                    {
+                        deferredRetries.Enqueue(Retry);
+                        return;
+                    }
+
+                    // 收齐原批次的完成事件后才替换失败句柄；同批后续重试共享新句柄。
+                    if (retry && request.IsValid && runtime.TryGetHandle(key, out AsyncOperationHandle current) &&
+                        current.Equals(handle))
+                    {
+                        foreach (Request other in requests)
+                        {
+                            if (other.IsProcessing || other.DetachLoadCompletion != null)
+                            {
+                                deferredRetries.Enqueue(Retry);
+                                return;
+                            }
+                        }
                     }
 
                     request.DetachLoadCompletion = null;
@@ -121,9 +205,31 @@ namespace AddressableResources
                         {
                             request.Finish();
                         }
+                        else if (!retry)
+                        {
+                            onLoaded(request, handle);
+                        }
                         else
                         {
-                            onLoaded(request);
+                            if (runtime.TryTakeFailedResource(key, handle))
+                            {
+                                Addressables.Release(handle);
+                            }
+
+                            // 底层释放或重新加载时，异常上报可能重入取消或关闭。
+                            if (request.IsValid)
+                            {
+                                handle = GetOrLoadResource<TAsset>(key, out _);
+                            }
+
+                            if (request.IsValid)
+                            {
+                                Subscribe();
+                            }
+                            else
+                            {
+                                request.Finish();
+                            }
                         }
                     }
                     catch (Exception exception)
@@ -142,8 +248,22 @@ namespace AddressableResources
                     }
                 }
 
-                request.DetachLoadCompletion = () => handle.Completed -= Complete;
-                handle.Completed += Complete;
+                void Subscribe()
+                {
+                    request.DetachLoadCompletion = () => handle.Completed -= Complete;
+                    handle.Completed += Complete;
+                }
+
+                // 启动中还没有句柄；已失败的句柄也不能直接续订，否则会在原派发中重放旧错误。
+                if (!handle.IsValid() || (cached && handle.IsDone &&
+                    (handle.Status == AsyncOperationStatus.Failed || handle.Result as TAsset == null)))
+                {
+                    deferredRetries.Enqueue(Retry);
+                }
+                else
+                {
+                    Subscribe();
+                }
             }
             catch
             {
@@ -553,6 +673,23 @@ namespace AddressableResources
             if (runtime == null)
             {
                 return;
+            }
+
+            if (retiringLoads.Count != 0)
+            {
+                retiringLoads.RemoveAll(previous => !previous.Handle.IsValid());
+            }
+
+            // 只处理进入本轮前已排队的调用方重试，不自动重试，也不依赖资源轮扫预算。
+            ResourceRuntime source = runtime;
+            int retries = deferredRetries.Count;
+            for (int index = 0; index < retries && deferredRetries.Count != 0; index++)
+            {
+                deferredRetries.Dequeue().Invoke();
+                if (!ReferenceEquals(source, runtime))
+                {
+                    return;
+                }
             }
 
             if (startupPrewarms != null)

@@ -395,6 +395,328 @@ namespace LGame.Game.Tests
         }
 
         [UnityTest]
+        public IEnumerator CloseAfterSkippingDestroyedPoolNodeReleasesBothHandles()
+        {
+            SpawnedInstance first = default;
+            SpawnedInstance second = default;
+            resources.Spawn(PendingAddress, result => first = result.Value);
+            resources.Spawn(ReuseAddress, result => second = result.Value);
+            pendingProvider.Deliver(viewPrefab);
+            reuseProvider.Deliver(viewPrefab);
+            yield return WaitFor(() => first.GameObject != null && second.GameObject != null, "两个地址均应交付");
+
+            GameObject doomed = first.GameObject;
+            UObject.Destroy(doomed);
+            Assert.That(resources.Recycle(first), Is.True);
+            yield return null;
+            Assert.That(doomed == null, Is.True);
+            Assert.That(resources.TrySpawn(PendingAddress, out _), Is.False);
+
+            GameObject remaining = second.GameObject;
+            Assert.That(remaining != null, Is.True);
+            // 这里不能先 Tick：库存已经跳过失效节点，账本还未轮扫确认。
+            resources.Release();
+            resources.Release();
+            yield return null;
+            Assert.That(remaining == null, Is.True, "实际对象必须销毁，不能只让实例凭证失效");
+            Assert.That(second.GameObject == null, Is.True);
+            Assert.That(pendingProvider.ReleaseCount, Is.EqualTo(1));
+            Assert.That(reuseProvider.ReleaseCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator FailedWaitersShareOneFreshRetryAndCanCancelSeparately()
+        {
+            int failures = 0;
+            int cancelledCallbacks = 0;
+            int freshCallbacks = 0;
+            RequestHandle cancelled = default;
+            RequestHandle waiting = default;
+            TextAsset fresh = new TextAsset("retry");
+            void OnFresh(Result<TextAsset> result)
+            {
+                if (result.Success && result.Value == fresh)
+                {
+                    freshCallbacks++;
+                    resources.Release(result.Value);
+                }
+            }
+
+            resources.Load<TextAsset>(TextAssetAddress, result =>
+            {
+                if (!result.Success)
+                {
+                    failures++;
+                    cancelled = resources.Load<TextAsset>(TextAssetAddress, _ => cancelledCallbacks++);
+                    resources.Tick(); // 重入不得抢先释放第二个等待者的失败句柄。
+                }
+            });
+            resources.Load<TextAsset>(TextAssetAddress, result =>
+            {
+                if (!result.Success)
+                {
+                    failures++;
+                    waiting = resources.Load<TextAsset>(TextAssetAddress, OnFresh);
+                }
+            });
+
+            LogAssert.Expect(LogType.Error, new Regex("retry text failure"));
+            textAssetProvider.Fail(new InvalidOperationException("retry text failure"));
+            yield return WaitFor(() => failures == 2, "原批次等待者应各收到一次失败");
+            Assert.That(textAssetProvider.ProvideCount, Is.EqualTo(1));
+            Assert.That(waiting.IsDone, Is.False);
+            Assert.That(cancelledCallbacks, Is.Zero);
+            cancelled.Cancel();
+            RequestHandle extra = resources.Load<TextAsset>(TextAssetAddress, OnFresh);
+            resources.Tick();
+            Assert.That(textAssetProvider.ProvideCount, Is.EqualTo(2));
+            Assert.That(textAssetProvider.HasPending, Is.True);
+            textAssetProvider.Complete(fresh);
+            yield return WaitFor(() => waiting.IsDone && extra.IsDone, "重试未交付");
+
+            Assert.That(failures, Is.EqualTo(2));
+            Assert.That(freshCallbacks, Is.EqualTo(2));
+            Assert.That(cancelledCallbacks, Is.Zero);
+            Assert.That(resources.Release(fresh), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator CloseBeforeRetryTickSuppressesQueuedReload()
+        {
+            int callbacks = 0;
+            RequestHandle retry = default;
+            RequestHandle original = resources.Load<TextAsset>(TextAssetAddress, result =>
+            {
+                if (!result.Success)
+                {
+                    retry = resources.Load<TextAsset>(TextAssetAddress, _ => callbacks++);
+                }
+            });
+            LogAssert.Expect(LogType.Error, new Regex("retry before close"));
+            textAssetProvider.Fail(new InvalidOperationException("retry before close"));
+            yield return WaitFor(() => original.IsDone, "失败请求未交付");
+            Assert.That(retry.IsDone, Is.False);
+            resources.Release();
+            resources = ResourceManager.Init(host.transform, new ResourceConfiguration(60f, 60f, 60f, 4, 8, 8, 8));
+            resources.Tick();
+            Assert.That(retry.IsDone, Is.True);
+            Assert.That(callbacks, Is.Zero);
+            Assert.That(textAssetProvider.ProvideCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator ProviderReentryJoinsTheRetryAlreadyStarting()
+        {
+            int failures = 0;
+            int successes = 0;
+            TextAsset fresh = new TextAsset("new");
+            void OnLoaded(Result<TextAsset> result)
+            {
+                if (result.Success && result.Value == fresh && resources.Release(result.Value))
+                {
+                    successes++;
+                }
+            }
+
+            void Retry(Result<TextAsset> result)
+            {
+                if (!result.Success)
+                {
+                    failures++;
+                    resources.Load<TextAsset>(TextAssetAddress, OnLoaded);
+                }
+            }
+
+            resources.Load<TextAsset>(TextAssetAddress, Retry);
+            resources.Load<TextAsset>(TextAssetAddress, Retry);
+            LogAssert.Expect(LogType.Error, new Regex("provider retry failure"));
+            textAssetProvider.Fail(new InvalidOperationException("provider retry failure"));
+            yield return WaitFor(() => failures == 2, "两个等待者应各收到一次失败");
+
+            textAssetProvider.OnNextProvide = () =>
+            {
+                resources.Tick();
+                resources.Load<TextAsset>(TextAssetAddress, OnLoaded);
+            };
+            resources.Tick();
+            resources.Tick();
+            Assert.That(textAssetProvider.ProvideCount, Is.EqualTo(2));
+            textAssetProvider.Complete(fresh);
+            yield return WaitFor(() => successes == 3, "重入请求和两个重试应共享同一份新结果");
+            Assert.That(failures, Is.EqualTo(2));
+            Assert.That(resources.Release(fresh), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator ProviderRestartDoesNotRegisterThePreviousHandle()
+        {
+            int staleCallbacks = 0;
+            TextAsset delivered = null;
+            RequestHandle next = default;
+            textAssetProvider.OnNextProvide = () =>
+            {
+                next = RestartTextLoad(result => delivered = result.Value);
+            };
+
+            RequestHandle previous = resources.Load<TextAsset>(TextAssetAddress, _ => staleCallbacks++);
+            resources.Tick();
+            Assert.That(textAssetProvider.ProvideCount, Is.EqualTo(1));
+            textAssetProvider.Complete(new TextAsset("previous"));
+            yield return null;
+            Assert.That(previous.IsDone, Is.True);
+            yield return CompleteFreshText(next, () => delivered);
+            Assert.That(staleCallbacks, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator RestartInsideProviderCompletesBeforeFirstSdkUpdate()
+        {
+            TextAsset delivered = null;
+            RequestHandle next = default;
+            int stale = 0;
+            textAssetProvider.OnNextProvide = () =>
+            {
+                next = RestartTextLoad(result => delivered = result.Value);
+                textAssetProvider.Complete(new TextAsset("previous"));
+            };
+
+            RequestHandle previous = resources.Load<TextAsset>(TextAssetAddress, _ => stale++);
+            resources.Tick(); // 在 SDK 延迟跟踪回调派发前，不能因 IsDone 而重新命中旧操作。
+            yield return CompleteFreshText(next, () => delivered);
+            Assert.That(previous.IsDone, Is.True);
+            Assert.That(stale, Is.Zero);
+            Assert.That(textAssetProvider.ReleaseCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RestartWhilePendingOnlyDelaysTheSameKey()
+        {
+            TextAsset delivered = null;
+            int stale = 0;
+            RequestHandle previous = resources.Load<TextAsset>(TextAssetAddress, _ => stale++);
+            RequestHandle next = RestartTextLoad(result => delivered = result.Value);
+            RequestHandle cancelled = resources.Load<TextAsset>(TextAssetAddress, _ => stale++);
+            cancelled.Cancel();
+            SpawnedInstance other = default;
+            resources.Spawn(ReuseAddress, result => other = result.Value);
+            Assert.That(reuseProvider.HasPending, Is.True);
+            reuseProvider.Deliver(viewPrefab);
+            resources.Tick();
+            yield return WaitFor(() => other.GameObject != null, "不相关的地址不应等待旧加载");
+            Assert.That(resources.Recycle(other), Is.True);
+            Assert.That(next.IsDone, Is.False);
+            Assert.That(textAssetProvider.ProvideCount, Is.EqualTo(1));
+
+            textAssetProvider.Complete(new TextAsset("previous"));
+            yield return CompleteFreshText(next, () => delivered);
+            Assert.That(previous.IsDone && cancelled.IsDone, Is.True);
+            Assert.That(stale, Is.Zero);
+            Assert.That(textAssetProvider.ReleaseCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RestartInsideSuccessDoesNotReplayTheDeliveredAsset()
+        {
+            TextAsset delivered = null;
+            RequestHandle next = default;
+            int callbacks = 0;
+            resources.Load<TextAsset>(TextAssetAddress, result =>
+            {
+                callbacks++;
+                resources.Release(result.Value);
+                next = RestartTextLoad(fresh => delivered = fresh.Value);
+                resources.Tick();
+            });
+
+            textAssetProvider.Complete(new TextAsset("previous"));
+            yield return CompleteFreshText(next, () => delivered);
+            Assert.That(callbacks, Is.EqualTo(1));
+            Assert.That(textAssetProvider.ReleaseCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RestartInsideFailureReportReleasesTheOldOperation()
+        {
+            TextAsset delivered = null;
+            RequestHandle next = default;
+            int stale = 0;
+            RequestHandle previous = resources.Load<TextAsset>(TextAssetAddress, _ => stale++);
+            var original = UnityEngine.ResourceManagement.ResourceManager.ExceptionHandler;
+            UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle failed = default;
+            try
+            {
+                UnityEngine.ResourceManagement.ResourceManager.ExceptionHandler = (operation, exception) =>
+                {
+                    failed = operation;
+                    next = RestartTextLoad(result => delivered = result.Value);
+                    resources.Tick();
+                };
+                textAssetProvider.Fail(new InvalidOperationException("failure during restart"));
+            }
+            finally
+            {
+                UnityEngine.ResourceManagement.ResourceManager.ExceptionHandler = original;
+            }
+
+            yield return CompleteFreshText(next, () => delivered);
+            Assert.That(previous.IsDone, Is.True);
+            Assert.That(stale, Is.Zero);
+            Assert.That(failed.IsValid(), Is.False, "旧操作不能残留 SDK 引用");
+        }
+
+        [UnityTest]
+        public IEnumerator RestartDuringProviderReleaseProtectsLaterKeys()
+        {
+            SpawnedInstance first = default;
+            resources.Spawn(PendingAddress, result => first = result.Value);
+            pendingProvider.Deliver(viewPrefab);
+            yield return WaitFor(() => first.GameObject != null, "首个 Provider 未交付");
+            Assert.That(resources.Recycle(first), Is.True);
+
+            int stale = 0;
+            TextAsset delivered = null;
+            RequestHandle next = default;
+            resources.Load<TextAsset>(TextAssetAddress, _ => stale++);
+            pendingProvider.OnRelease = () =>
+            {
+                next = RestartTextLoad(result => delivered = result.Value);
+                resources.Tick();
+            };
+
+            resources.Release();
+            Assert.That(pendingProvider.ReleaseCount, Is.EqualTo(1));
+            Assert.That(next.IsDone, Is.False);
+            textAssetProvider.Complete(new TextAsset("previous"));
+            yield return CompleteFreshText(next, () => delivered);
+            Assert.That(stale, Is.Zero);
+            resources.Release();
+            Assert.That(textAssetProvider.ReleaseCount, Is.EqualTo(2));
+        }
+
+        private RequestHandle RestartTextLoad(Action<Result<TextAsset>> onLoaded)
+        {
+            resources.Release();
+            resources = ResourceManager.Init(host.transform, new ResourceConfiguration(60f, 60f, 60f, 4, 8, 8, 8));
+            return resources.Load<TextAsset>(TextAssetAddress, onLoaded);
+        }
+
+        private IEnumerator CompleteFreshText(RequestHandle next, Func<TextAsset> delivered)
+        {
+            yield return WaitFor(() =>
+            {
+                resources.Tick();
+                return textAssetProvider.HasPending || next.IsDone;
+            }, "重开后没有发起新的底层加载");
+            Assert.That(next.IsDone, Is.False, "新请求提前收到了旧结果");
+            Assert.That(textAssetProvider.ProvideCount, Is.EqualTo(2));
+            TextAsset fresh = new TextAsset("new");
+            textAssetProvider.Complete(fresh);
+            yield return WaitFor(() => next.IsDone, "重开后的请求未完成");
+            Assert.That(delivered(), Is.SameAs(fresh));
+            Assert.That(resources.Release(fresh), Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator CancellingDuringFailureLogSuppressesFinalDelivery()
         {
             int callbacks = 0;
@@ -495,8 +817,9 @@ namespace LGame.Game.Tests
 
             Assert.That(pendingProvider.HasPending, Is.True);
             resources.Release();
-            pendingProvider.DiscardPending();
+            pendingProvider.Deliver(viewPrefab);
             yield return null;
+            Assert.That(pendingProvider.ReleaseCount, Is.EqualTo(1));
 
             Assert.That(spawnCallbacks, Is.Zero);
             Assert.That(prewarmCallbacks, Is.Zero);
@@ -814,19 +1137,21 @@ namespace LGame.Game.Tests
                 HasPending = true;
             }
 
+            public int ReleaseCount { get; private set; }
+            public Action OnRelease { get; set; }
+
+            public override void Release(IResourceLocation location, object obj)
+            {
+                ReleaseCount++;
+                OnRelease?.Invoke();
+            }
+
             public void Deliver(GameObject prefab)
             {
                 ProvideHandle request = pending;
                 pending = default;
                 HasPending = false;
                 request.Complete(prefab, true, null);
-            }
-
-            /// <summary>服务释放后丢弃未完成的 ProvideHandle，不再触发旧回调。</summary>
-            public void DiscardPending()
-            {
-                pending = default;
-                HasPending = false;
             }
         }
 
@@ -843,10 +1168,23 @@ namespace LGame.Game.Tests
 
             public bool HasPending { get; private set; }
 
+            public int ProvideCount { get; private set; }
+            public int ReleaseCount { get; private set; }
+            public Action OnNextProvide { get; set; }
+
             public override void Provide(ProvideHandle provideHandle)
             {
+                ProvideCount++;
                 pending = provideHandle;
                 HasPending = true;
+                Action onProvide = OnNextProvide;
+                OnNextProvide = null;
+                onProvide?.Invoke();
+            }
+
+            public override void Release(IResourceLocation location, object obj)
+            {
+                ReleaseCount++;
             }
 
             public void Complete(TextAsset asset)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LGameFramework.Core;
 using UnityEngine;
+using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace AddressableResources
 {
@@ -13,6 +14,10 @@ namespace AddressableResources
         private readonly Dictionary<(string Address, Type AssetType), HashSet<Request>> pendingRequests =
             new Dictionary<(string Address, Type AssetType), HashSet<Request>>();
         private readonly Func<(string Address, Type AssetType), bool> hasPendingRequests;
+        private readonly HashSet<(string Address, Type AssetType)> startingLoads = new HashSet<(string, Type)>();
+        private readonly List<((string Address, Type AssetType) Key, AsyncOperationHandle Handle)> retiringLoads =
+            new List<((string, Type), AsyncOperationHandle)>();
+        private readonly Queue<Action> deferredRetries = new Queue<Action>();
         private readonly Queue<PrewarmRequest> prewarmRequests = new Queue<PrewarmRequest>();
 
         private PoolManager poolManager;
