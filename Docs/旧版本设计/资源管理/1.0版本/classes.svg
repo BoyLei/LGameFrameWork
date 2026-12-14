@@ -1,0 +1,280 @@
+<svg id="classes" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1377 1439" width="1377" height="1439" role="img" aria-labelledby="classes-title classes-desc" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title id="classes-title">资源管理类图：谁持有谁，谁能改变状态？</title><desc id="classes-desc">按服务请求、库存与账本、表现与回收三组绘制核心类；节点中的方法省略完整签名。</desc><defs>
+<marker id="classesarrow" orient="auto-start-reverse" viewBox="0 0 18 14" refX="14" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse"><path d="M 3 2 L 14 7 L 3 12 Z" fill="#59738e" stroke="#59738e" stroke-width="1.6"/></marker>
+<marker id="classestriangle" orient="auto-start-reverse" viewBox="0 0 18 14" refX="15" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse"><path d="M 2 1 L 15 7 L 2 13 Z" fill="white" stroke="#59738e" stroke-width="1.6"/></marker>
+<marker id="classesdiamond" orient="auto-start-reverse" viewBox="0 0 18 14" refX="17" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse"><path d="M 1 7 L 9 2 L 17 7 L 9 12 Z" fill="#59738e" stroke="#59738e" stroke-width="1.6"/></marker>
+<marker id="classeshollow" orient="auto-start-reverse" viewBox="0 0 18 14" refX="17" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse"><path d="M 1 7 L 9 2 L 17 7 L 9 12 Z" fill="white" stroke="#59738e" stroke-width="1.6"/></marker>
+</defs>
+<rect x="0" y="0" width="1377" height="1439" rx="0" fill="#f6f9fd" stroke="none"/>
+<rect x="0" y="0" width="1377" height="100" rx="0" fill="#152e4e" stroke="none"/>
+<text x="35" y="37" font-size="14" font-weight="650" text-anchor="start" fill="#a3d9d7">02  /  CLASS RELATIONS   /   PROJECT 3D      +      RESOURCE MANAGEMENT</text>
+<text x="35" y="76" font-size="29" font-weight="700" text-anchor="start" fill="#ffffff">资源管理类图：谁持有谁，谁能改变状态？</text>
+<text x="1341" y="42" font-size="15" font-weight="620" text-anchor="end" fill="#def0fe">89d1c81  +  WORKTREE</text>
+<text x="1341" y="74" font-size="16" font-weight="540" text-anchor="end" fill="#c0d3e7">1.0  &#183;  2026.12.13</text>
+<text x="34" y="132" font-size="15" font-weight="700" text-anchor="start" fill="#172e4b">关系</text>
+<path d="M94 126 H148" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)"/>
+<text x="159" y="132" font-size="15" font-weight="450" text-anchor="start" fill="#172e4b">继承</text>
+<path d="M236 126 H290" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)" stroke-dasharray="6 5"/>
+<text x="300" y="132" font-size="15" font-weight="450" text-anchor="start" fill="#172e4b">实现接口</text>
+<path d="M418 126 H478" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classesdiamond)"/>
+<text x="490" y="132" font-size="15" font-weight="450" text-anchor="start" fill="#172e4b">组合</text>
+<path d="M566 126 H626" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classeshollow)"/>
+<text x="638" y="132" font-size="15" font-weight="450" text-anchor="start" fill="#172e4b">聚合</text>
+<path d="M721 126 H781" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<text x="793" y="132" font-size="15" font-weight="450" text-anchor="start" fill="#172e4b">引用 / 调用</text>
+<path d="M930 126 H990" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)" stroke-dasharray="6 5"/>
+<text x="1001" y="132" font-size="15" font-weight="450" text-anchor="start" fill="#172e4b">依赖 / 弱引用</text>
+<text x="1343" y="132" font-size="15" font-weight="480" text-anchor="end" fill="#50657d">同名节点为同一类型</text>
+<rect x="32" y="159" width="35" height="32" rx="8" fill="#173e61" stroke="none"/>
+<text x="49.5" y="181" font-size="16" font-weight="670" text-anchor="middle" fill="white">A</text>
+<text x="82" y="183" font-size="21" font-weight="680" text-anchor="start" fill="#172e4b">服务与请求</text>
+<text x="1345" y="183" font-size="16" font-weight="510" text-anchor="end" fill="#50657d" data-fits="955">ResourceManager 的三个 partial 文件是同一个类；RequestHandle 只管交付前。</text>
+<rect x="32" y="213" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="33" y="214" width="273" height="41" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="33" y="244" width="273" height="11" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="45" y="241" font-size="18" font-weight="720" text-anchor="start" fill="#203353" data-fits="252">ServiceModule&lt;T&gt;</text>
+<text x="45" y="279" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">基类：Module</text>
+<text x="45" y="304" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Instance / Release()</text>
+<text x="45" y="329" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">T = ResourceManager</text>
+<rect x="378" y="213" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="379" y="214" width="273" height="41" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="379" y="244" width="273" height="11" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="391" y="241" font-size="18" font-weight="720" text-anchor="start" fill="#086a60" data-fits="252">ResourceManager</text>
+<text x="391" y="279" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">runtime / pendingRequests</text>
+<text x="391" y="304" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Spawn / Load / Prewarm</text>
+<text x="391" y="329" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">TrySpawn / Recycle / Tick</text>
+<rect x="724" y="213" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="725" y="214" width="273" height="41" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="725" y="244" width="273" height="11" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="737" y="241" font-size="18" font-weight="720" text-anchor="start" fill="#086a60" data-fits="252">ResourceRuntime</text>
+<text x="737" y="279" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">entriesByKey / instancesById</text>
+<text x="737" y="304" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">BorrowInstance()</text>
+<text x="737" y="329" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">TryTakeEvictableResource()</text>
+<rect x="1070" y="213" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="1071" y="214" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="1071" y="244" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="1083" y="241" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">SpawnedInstance</text>
+<text x="1083" y="279" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">struct · ID + borrowVersion</text>
+<text x="1083" y="304" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">GameObject / TryBeginReturn</text>
+<text x="1083" y="329" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">以弱引用查询当前借出状态</text>
+<path d="M378 283 H307" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)"/>
+<rect x="309.5" y="251" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="342.5" y="268" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">继承</text>
+<path d="M653 283 H724" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classesdiamond)"/>
+<rect x="655.5" y="251" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688.5" y="268" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">0..1</text>
+<path d="M1070 283 H999" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)" stroke-dasharray="6 5"/>
+<rect x="1001.5" y="251" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1034.5" y="268" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">弱引用</text>
+<rect x="32" y="408" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="33" y="409" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="33" y="439" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="45" y="436" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">RequestHandle</text>
+<text x="45" y="474" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">struct · request + version</text>
+<text x="45" y="499" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">IsDone / Cancel()</text>
+<text x="45" y="524" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">旧版本不影响新请求</text>
+<rect x="378" y="408" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="379" y="409" width="273" height="41" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="379" y="439" width="273" height="11" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="391" y="436" font-size="18" font-weight="720" text-anchor="start" fill="#086a60" data-fits="252">Request</text>
+<text x="391" y="474" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Version / Owner / IsValid</text>
+<text x="391" y="499" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Begin / Finish / ClearForPool</text>
+<text x="391" y="524" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">IsProcessing / IsProtected</text>
+<rect x="724" y="408" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="725" y="409" width="273" height="41" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="725" y="439" width="273" height="11" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="737" y="436" font-size="18" font-weight="720" text-anchor="start" fill="#086a60" data-fits="252">PrewarmRequest</text>
+<text x="737" y="474" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Request / Key / Prefab</text>
+<text x="737" y="499" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Count / CompletedCount</text>
+<text x="737" y="524" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">ResourceManager 内部类</text>
+<rect x="1070" y="408" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="1071" y="409" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="1071" y="439" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="1083" y="436" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">Result&lt;T&gt;</text>
+<text x="1083" y="474" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">struct · Value / Error</text>
+<text x="1083" y="499" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Success = Error 为空</text>
+<text x="1083" y="524" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">T 还可以是普通资源或 int</text>
+<path d="M307 478 H378" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="309.5" y="446" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="342.5" y="463" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">版本</text>
+<path d="M724 478 H653" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="655.5" y="446" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688.5" y="463" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">Request</text>
+<path d="M515.5 345 V408" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classesdiamond)"/>
+<rect x="462.5" y="365" width="106" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="515.5" y="382" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="104">池与待处理表</text>
+<path d="M620 345 V377 H861 V408" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classesdiamond)"/>
+<rect x="698" y="365" width="96" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="746" y="382" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="94">预热队列</text>
+<path d="M1207 408 V345" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)" stroke-dasharray="6 5"/>
+<rect x="1152" y="365" width="110" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1207" y="382" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="108">Spawn 的 T</text>
+<rect x="32" y="575" width="35" height="32" rx="8" fill="#173e61" stroke="none"/>
+<text x="49.5" y="597" font-size="16" font-weight="670" text-anchor="middle" fill="white">B</text>
+<text x="82" y="599" font-size="21" font-weight="680" text-anchor="start" fill="#172e4b">资源条目与实例池</text>
+<text x="1345" y="599" font-size="16" font-weight="510" text-anchor="end" fill="#50657d" data-fits="955">ResourceRuntime.entriesByKey 聚合两种条目；库存只保留空闲实例，绝不等于 RefCount。</text>
+<rect x="32" y="629" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="33" y="630" width="273" height="41" rx="10" fill="#fff1da" stroke="none"/>
+<rect x="33" y="660" width="273" height="11" rx="0" fill="#fff1da" stroke="none"/>
+<text x="45" y="657" font-size="18" font-weight="720" text-anchor="start" fill="#905417" data-fits="252">AssetEntry</text>
+<text x="45" y="695" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Handle / RefCount / IdleSince</text>
+<text x="45" y="720" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">RefCount = 尚未归还交付数</text>
+<text x="45" y="745" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">assetDeliveries 按对象扣账</text>
+<rect x="378" y="629" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="379" y="630" width="273" height="41" rx="10" fill="#fff1da" stroke="none"/>
+<rect x="379" y="660" width="273" height="11" rx="0" fill="#fff1da" stroke="none"/>
+<text x="391" y="657" font-size="18" font-weight="720" text-anchor="start" fill="#905417" data-fits="252">IResourceReference</text>
+<text x="391" y="695" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">«interface»  Handle</text>
+<text x="391" y="720" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">RefCount / IdleSince</text>
+<text x="391" y="745" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">统一判断条目何时可淘汰</text>
+<rect x="724" y="629" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="725" y="630" width="273" height="41" rx="10" fill="#fff1da" stroke="none"/>
+<rect x="725" y="660" width="273" height="11" rx="0" fill="#fff1da" stroke="none"/>
+<text x="737" y="657" font-size="18" font-weight="720" text-anchor="start" fill="#905417" data-fits="252">PrefabRecord</text>
+<text x="737" y="695" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Recyclable · instances</text>
+<text x="737" y="720" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Borrow / TryBeginReturn</text>
+<text x="737" y="745" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">RefCount = instances.Count</text>
+<rect x="1070" y="629" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="1071" y="630" width="273" height="41" rx="10" fill="#f4effb" stroke="none"/>
+<rect x="1071" y="660" width="273" height="11" rx="0" fill="#f4effb" stroke="none"/>
+<text x="1083" y="657" font-size="18" font-weight="720" text-anchor="start" fill="#6a478e" data-fits="252">InstanceState</text>
+<text x="1083" y="695" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">«enum»  Reserved / Pooled</text>
+<text x="1083" y="720" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Borrowed / Destroying</text>
+<text x="1083" y="745" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">每个登记克隆一份状态</text>
+<path d="M307 699 H378" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)" stroke-dasharray="6 5"/>
+<rect x="309.5" y="667" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="342.5" y="684" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">实现</text>
+<path d="M724 699 H653" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)" stroke-dasharray="6 5"/>
+<rect x="655.5" y="667" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688.5" y="684" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">实现</text>
+<path d="M999 699 H1070" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="1001.5" y="667" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1034.5" y="684" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">记录</text>
+<rect x="32" y="824" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="33" y="825" width="273" height="41" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="33" y="855" width="273" height="11" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="45" y="852" font-size="18" font-weight="720" text-anchor="start" fill="#203353" data-fits="252">PoolManager</text>
+<text x="45" y="890" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">pools · 全局按键登记</text>
+<text x="45" y="915" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">RegisterPool / Find&lt;T&gt;</text>
+<text x="45" y="940" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">并非资源清理预算的执行者</text>
+<rect x="378" y="824" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="379" y="825" width="273" height="41" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="379" y="855" width="273" height="11" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="391" y="852" font-size="16.5" font-weight="720" text-anchor="start" fill="#203353" data-fits="252">IObjectPool&lt;GameObject&gt;</text>
+<text x="391" y="890" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">«interface»  继承 IObjectPool</text>
+<text x="391" y="915" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Key / Count / Release</text>
+<text x="391" y="940" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">Get() / Put(item)</text>
+<rect x="724" y="824" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="725" y="825" width="273" height="41" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="725" y="855" width="273" height="11" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="737" y="852" font-size="18" font-weight="720" text-anchor="start" fill="#086a60" data-fits="252">GameObjectPool</text>
+<text x="737" y="890" font-size="14" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">idleInstances / pendingReleases</text>
+<text x="737" y="915" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Get / Put / Release</text>
+<text x="737" y="940" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">TryTakeEvictable()</text>
+<rect x="1070" y="824" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="1071" y="825" width="273" height="41" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="1071" y="855" width="273" height="11" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="1083" y="852" font-size="18" font-weight="720" text-anchor="start" fill="#086a60" data-fits="252">ResourceManager</text>
+<text x="1083" y="890" font-size="14" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">resourcePools / poolCleanupOrder</text>
+<text x="1083" y="915" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">ConfigurePool / ReleasePool</text>
+<text x="1083" y="940" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">ProcessPoolCleanup()</text>
+<path d="M307 894 H378" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classeshollow)"/>
+<rect x="309.5" y="862" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="342.5" y="879" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">登记</text>
+<path d="M724 894 H653" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)" stroke-dasharray="6 5"/>
+<rect x="655.5" y="862" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688.5" y="879" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">实现</text>
+<path d="M1070 894 H999" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classesdiamond)"/>
+<rect x="1001.5" y="862" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1034.5" y="879" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">按地址</text>
+<path d="M1199 956 V980 H168 V956" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="600.5" y="968" width="175" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688" y="985" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="173">登记与注销资源池</text>
+<rect x="32" y="994" width="35" height="32" rx="8" fill="#173e61" stroke="none"/>
+<text x="49.5" y="1016" font-size="16" font-weight="670" text-anchor="middle" fill="white">C</text>
+<text x="82" y="1018" font-size="21" font-weight="680" text-anchor="start" fill="#172e4b">表现凭证与托管回收</text>
+<text x="1345" y="1018" font-size="16" font-weight="510" text-anchor="end" fill="#50657d" data-fits="955">PrefabResourceUsage 持有请求与实例两种凭证；PrefabRecord 同样继承 Recyclable。</text>
+<rect x="32" y="1048" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="33" y="1049" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="33" y="1079" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="45" y="1076" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">ViewFactory</text>
+<text x="45" y="1114" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">FactoryBase&lt;ViewObject&gt;</text>
+<text x="45" y="1139" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">TrackResource / Release</text>
+<text x="45" y="1164" font-size="14" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">BorrowResource / RecycleResource</text>
+<rect x="378" y="1048" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="379" y="1049" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="379" y="1079" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="391" y="1076" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">IViewResource</text>
+<text x="391" y="1114" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">«interface»  Release()</text>
+<text x="391" y="1139" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">登记在 activeViews 列表中</text>
+<text x="391" y="1164" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">视图结束后统一清理</text>
+<rect x="724" y="1048" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="725" y="1049" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="725" y="1079" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="737" y="1076" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">PrefabResourceUsage</text>
+<text x="737" y="1114" font-size="14" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">RequestHandle / SpawnedInstance</text>
+<text x="737" y="1139" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Start / OnSpawned / Release</text>
+<text x="737" y="1164" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">调资源服务 Spawn 和 Recycle</text>
+<rect x="1070" y="1048" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="1071" y="1049" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="1071" y="1079" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="1083" y="1076" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">PrefabView</text>
+<text x="1083" y="1114" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">currentUsage / CurrentAddress</text>
+<text x="1083" y="1139" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Load / LoadBound / OnRelease</text>
+<text x="1083" y="1164" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">继承 ViewObject</text>
+<path d="M307 1118 H378" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classeshollow)"/>
+<rect x="309.5" y="1086" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="342.5" y="1103" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">登记</text>
+<path d="M724 1118 H653" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)" stroke-dasharray="6 5"/>
+<rect x="655.5" y="1086" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688.5" y="1103" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">实现</text>
+<path d="M1070 1118 H999" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="1001.5" y="1086" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1034.5" y="1103" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">0..1</text>
+<rect x="32" y="1243" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="33" y="1244" width="273" height="41" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="33" y="1274" width="273" height="11" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="45" y="1271" font-size="18" font-weight="720" text-anchor="start" fill="#203353" data-fits="252">RecycleFactory</text>
+<text x="45" y="1309" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Create / Recycle</text>
+<text x="45" y="1334" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">ProcessPendingRecycles()</text>
+<text x="45" y="1359" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">提交后失效，帧末清理再复用</text>
+<rect x="378" y="1243" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="379" y="1244" width="273" height="41" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="379" y="1274" width="273" height="11" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="391" y="1271" font-size="18" font-weight="720" text-anchor="start" fill="#203353" data-fits="252">IRecycle</text>
+<text x="391" y="1309" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">«interface»  IsInUse</text>
+<text x="391" y="1334" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">OnRecycle()</text>
+<text x="391" y="1359" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">只用于托管对象</text>
+<rect x="724" y="1243" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="725" y="1244" width="273" height="41" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="725" y="1274" width="273" height="11" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="737" y="1271" font-size="18" font-weight="720" text-anchor="start" fill="#203353" data-fits="252">Recyclable</text>
+<text x="737" y="1309" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">«abstract»  IsInUse</text>
+<text x="737" y="1334" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">OnRecycle()</text>
+<text x="737" y="1359" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">项目内由 RecycleFactory 改状态</text>
+<rect x="1070" y="1243" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="1071" y="1244" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="1071" y="1274" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="1083" y="1271" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">ViewObject</text>
+<text x="1083" y="1309" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Recyclable + IFactoryObject</text>
+<text x="1083" y="1334" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Owner / LifecycleVersion</text>
+<text x="1083" y="1359" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">TrackResource / EndResource</text>
+<path d="M169.5 1180 V1243" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="122" y="1200" width="95" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="169.5" y="1217" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="93">构造时传入</text>
+<path d="M861.5 1180 V1243" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)"/>
+<rect x="814" y="1200" width="95" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="861.5" y="1217" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="93">继承</text>
+<path d="M1207.5 1180 V1243" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)"/>
+<rect x="1160" y="1200" width="95" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1207.5" y="1217" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="93">继承</text>
+<path d="M307 1313 H378" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="309.5" y="1281" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="342.5" y="1298" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">清理</text>
+<path d="M724 1313 H653" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)" stroke-dasharray="6 5"/>
+<rect x="655.5" y="1281" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688.5" y="1298" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">实现</text>
+<path d="M1070 1313 H999" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)"/>
+<rect x="1001.5" y="1281" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1034.5" y="1298" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">继承</text>
+<text x="33" y="1414" font-size="15" font-weight="500" text-anchor="start" fill="#50657d" data-fits="1310">阅读版省略泛型约束、完整参数及部分跨区连线。关键跨区关系：ResourceRuntime → RecycleFactory 借还 PrefabRecord；PrefabResourceUsage → ResourceManager。</text>
+</svg>

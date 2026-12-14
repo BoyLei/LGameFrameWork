@@ -1,6 +1,6 @@
 # Unity Addressables 资源框架设计
 
-版本 0.3.0。目标 Unity 2022.3 / Addressables 1.x，已验证组合和迁入方式见 [HANDOFF.md](HANDOFF.md)。
+版本 0.3.0。目标 Unity 2022.3 / Addressables 1.x，迁入方式见 [HANDOFF.md](HANDOFF.md)。
 
 ## 1. 决策与职责
 
@@ -12,7 +12,7 @@
 - AssetEntry：非 Prefab 按 address + 类型合并加载，每次成功交付计一次使用引用，每次 Release 归还一次。零引用使用独立缓存时间，默认零秒。两类条目通过 IResourceReference 提供句柄和缓存计时数据。
 - ResourceRuntime 保留对象和实例 ID 的索引，负责定位 Prefab 记录并轮转扫描。真实实例化后在 Prefab 记录内登记，确认销毁后删除该实例的状态和索引。
 - 框架 Core 的 `LGameFramework.Core.IObjectPool<T>` 提供类型安全的 Put 和 Get。非泛型 `IObjectPool` 提供 Key、Count 和 Release，供管理器登记不同对象类型的池。Core 的 `ObjectPool<T>` 只管理普通 C# 对象的空闲库存，按后进先出取对象，空池返回 null。
-- GameObjectPool 保存一个资源键的空闲库存及入池时间，按超时与容量摘除并交出节点。ResourceManager 驱动清理、通知 ResourceRuntime 并提交实例销毁。需要定位池时，ResourceRuntime 提供地址。
+- GameObjectPool 仅实现非泛型 `IObjectPool`，在全局登记但不从 `Find<GameObject>` 暴露可写库存。内部 Get / Put 由资源层协调，业务使用 Spawn、TrySpawn、Recycle。它保存一个资源键的空闲库存及入池时间，按超时与容量摘除并交出节点。ResourceManager 驱动清理、通知 ResourceRuntime 并提交实例销毁。需要定位池时，ResourceRuntime 提供地址。
 - Core 的 PoolManager 以全局唯一键登记 IObjectPool，通过键和类型查找池。它调用池的 Release，并按预算调度实现 IIncrementalPool 的池。AppMain 显式启动并驱动该服务，ResourceManager 通过 PoolManager.Instance 访问它，只管理自己登记的 Prefab 池。
 - Owner：只存在于请求，检查 Unity Object 是否仍存活；禁用不等于销毁。页面切换必须取消旧请求。
 - RequestHandle：内部 Request 由资源服务自己的 `ObjectPool<Request>` 借出和复用，句柄保存请求对象与本次借出版本。取消只作废本次版本，不释放共享加载操作，不通知业务回调；旧版本句柄的 IsDone 恒为 true，Cancel 不影响复用后的请求。
@@ -28,7 +28,7 @@ Load<GameObject> 被拒绝，禁止绕过 Prefab 计数。非 Prefab Release(ass
 
 ## 3. 请求、合并与交付
 
-Prefab 按 address 缓存，普通资源按 address 和泛型类型缓存。创建条目即调用一次 Addressables.LoadAssetAsync。同条目的请求复用句柄，各自注册 Addressables.Completed 回调。成功、失败和缓存命中都通过完成事件交付，具体回调时点由 Addressables 决定。
+Prefab 按 address 缓存，普通资源按 address 和泛型类型缓存。创建条目即调用一次 Addressables.LoadAssetAsync。同条目的请求复用句柄，按实际加载类型各自注册 `AsyncOperationHandle<TAsset>.Completed`，同一委托负责退订。Spawn 和 Prewarm 均以 GameObject 为加载类型，不能拿业务结果类型替代。成功、失败和缓存命中都通过完成事件交付，具体回调时点由 Addressables 决定。
 
 ResourceManager 按地址与资源类型登记在途请求，请求对象从内部托管池借出并带单调版本。回调捕获请求与版本，在读取或写入前核对版本和终结状态。取消立即使本次句柄 IsDone 为 true，但请求仍留在待处理索引中，等加载完成或预热推进时摘除。完成回调或预热推进期间标记为处理中；回调返回、完成注销且请求终结后才允许回池，业务回调执行期间不会把同一 Request 借给新请求。
 
@@ -50,7 +50,7 @@ Reserved 表示实例初始化或归还中，Pooled 表示已入空闲库存，B
 
 GameObjectPool 用链表按进入空闲库存的顺序保存 GameObject，节点索引只覆盖空闲条目，支持按对象摘除。借出取链表尾，清理检查链表头。Count 表示空闲库存条目数，被外部销毁的条目在借出、清理或轮转确认时摘除。空闲起点保存在池条目上，每次入池时更新。
 
-容量按存活的空闲库存计算。预热和归还可暂时超过正容量，由清理入口淘汰；容量为零时仍可 Spawn，归还时直接提交销毁。ResourceManager 在构造时应用调用方传入的 `ResourceConfiguration`，首次 `Tick` 提交已配置的预热。Project3D 初始默认容量 16，全局空闲阈值 60 秒。ConfigurePool 可手动更新容量和阈值，已入池实例的空闲起点继续累计。
+容量按存活的空闲库存计算。预热和归还可暂时超过正容量，由清理入口淘汰；容量为零时仍可 Spawn，归还时直接提交销毁。ResourceManager 在 Init 时应用调用方传入的 `ResourceConfiguration`，首次 `Tick` 提交已配置的预热。Project3D 初始默认容量 16，全局空闲阈值 60 秒。ConfigurePool 可手动更新容量和阈值，已入池实例的空闲起点继续累计。
 
 ResourceManager 每帧按 DestroyBudget 轮转检查资源池。每步由池检查最早入池的实例，按容量和本轮截止时间决定是否摘除。空闲时间达到 TTL 或存活的空闲库存超容量时符合条件。ResourceManager 取出符合条件的节点，通知资源账本并提交销毁。未摘除的对象仍可借。ReleaseExpiredPools 可以主动推进，和 Tick 共用当前帧的预算。
 
@@ -65,6 +65,10 @@ RefCount 由 1→0 时设置 IdleSince；首次加载且零实例则 entry 创�
 `OnApplicationQuit` 收到通知时调用上述入口。`UnityAppEntry.OnDestroy` 清除当前驱动入口。进程被系统终止时，客户端可能收不到退出回调。退回登录或切换场景时，由业务归还资源并按地址清池，资源服务继续运行。
 
 不支持线程调用、自动业务批量归还、远程下载调度、场景资源 API、catalog 热更、驻留策略、池对象组件状态自动复位。Addressables 自己管理 Bundle 依赖；不引入 Bundle 引用账本，不调用 ReleaseInstance（实例由 Object.Instantiate 创建）。
+
+### 关闭后重开与共享句柄
+
+正常退出先终结请求，注销实例账本，再注销资源池；先保护所有旧键，再逐项归还本服务持有的 Addressables 引用，每份只归还一次。重开时按地址和类型隔离：不同键互不等待，旧回调不能投递给新请求。同键在启动和旧加载未完成时延后；旧句柄失效立即放行。已完成仍有效时，跨过一个完整的 Unity 帧后重新走 LoadAssetAsync 获取本服务的新引用，不再等待其他持有者释放。SDK 可以返回同一个共享资产，这不等于重放旧回调。等待记录仅保存版本句柄和完成观察帧，不 Acquire、不二次 Release。这里不为还没完成的网络请求新增超时策略。
 
 ## 7. 验证依据
 
@@ -93,7 +97,7 @@ RefCount 由 1→0 时设置 IdleSince；首次加载且零实例则 entry 创�
 
 `ResourceRuntime` 通过共享回收工厂借还 `PrefabRecord`。游戏和其他框架模块也可以引用 `LGameFramework.Runtime` 使用该工厂。工厂按具体类型借出对象并设置 `IRecycle.IsInUse`。调用方解除持续和异步引用后提交归还，工厂立即清除标记并把对象排入待处理队列。已提交的对象不能重复归还，清理成功前不能再借出。
 
-Project3D 的 `UnityAppEntry` 在 `LateUpdate` 通过 `AppMain` 调用回收工厂的 `ProcessPendingRecycles`。独立工程由自己的宿主启动工厂，在 Unity 主线程每帧末显式调用并提供非空异常报告回调。工厂调用待处理对象的被动 `IRecycle.OnRecycle()`，成功后按对象的实际类型入池。运行中，回收期间新增的提交由下一轮处理。回收异常会记录，失败的对象不会入池，其余对象继续处理。资源记录和缓存归属仍按管理器实例隔离，归还工厂的时序适用于 C# 条目。
+`RecycleFactory.Init(host)` 绑定 `RecycleFrameDriver`，由其 `LateUpdate` 在主线程调用 `ProcessPendingRecycles`。`UnityAppEntry.Update` 经 `AppMain.Tick` 驱动通用池和资源服务，不重复推进帧末回收。工厂调用待处理对象的被动 `IRecycle.OnRecycle()`，成功后按对象的实际类型入池。运行中，回收期间新增的提交由下一轮处理。回收异常会记录，失败的对象不会入池，其余对象继续处理。资源记录和缓存归属仍按管理器实例隔离，归还工厂的时序适用于 C# 条目。
 
 - Unity 确认对象已销毁后，ResourceRuntime 从 Prefab 记录及实例索引中删除对应实例。池的待释放队列只持有 GameObject。
 - 显式清池时，GameObjectPool 的待释放队列只保存已摘除的 GameObject。ResourceManager 取出节点并提交销毁，已被外部销毁的对象由资源扫描统一确认。
@@ -123,13 +127,13 @@ void Release();
 
 - address 必须非空白；使用原始字符串匹配，不自动规范大小写/路径/子资源语法，不跨别名合并。
 - Spawn/Load callback 不可 null；Prewarm callback 可省略；count>=0，count=0 仍按请求等待资源结果并延迟完成。
-- ConfigurePool 接受非负容量，空闲时长接受 -1 或非负有限值。容量为 0 时后续归还安排销毁。TTL=0 表示空闲实例在下一次显式清理时符合到期条件。调小容量后，超出的空闲节点在下次清理时筛选。调大容量后，未摘除的对象按新容量判断，继续累计原有空闲时间。预热由单独的 API 发起。空闲阈值在清理时也适用于已入池实例。
+- ConfigurePool 接受非负容量，空闲时长接受 -1 或非负有限值。容量为 0 时后续归还安排销毁。TTL=0 表示下次轮到该池时，空闲实例即符合到期条件，不要求手动发起清理。调小容量后，超出的空闲节点在下次清理时筛选。调大容量后，未摘除的对象按新容量判断，继续累计原有空闲时间。预热由单独的 API 发起。空闲阈值在清理时也适用于已入池实例。
 - Load 禁止 GameObject、Object 和 Component 类型，避免将 Prefab 原始对象从普通资源通道暴露出去。
 - 默认 Prefab 缓存 30 秒，非 Prefab 缓存 0 秒；默认每帧死亡检测 64、池清理步骤 8、缓存条目检查 16。启动配置要求每项预算至少为 1。
 - RequestHandle 默认值可以 Cancel；IsDone 对默认句柄为 true。取消立即把本次版本对外标记为终结，Cancel 返回后 IsDone 即为 true；内部仍等待完成或预热推进摘除后回池。请求对象复用并递增版本后，旧句柄 IsDone 仍为 true，Cancel 不影响新版本。
 - SpawnedInstance 默认值归还为 false。调用方在归还后结束使用并清除所持引用。
 - Owner 为空表示不检查；传入已销毁但托管引用非空的 Unity 对象表示无效。禁用、换页、同节点换数据不自动失效，业务应取消旧 RequestHandle。
-- 上层可以包装静态 Res 门面，但初版不自带静态全局状态。所有入口由显式 ResourceManager 实例提供。
+- 当前服务继承 `ServiceModule<ResourceManager>`。业务取 `AppMain.Instance.Resources`，不自行重复初始化；`Release()` 后可对同一服务实例重新 `Init`。
 
 ## 10. 时序示例与边界处置
 
@@ -145,7 +149,7 @@ Refresh(A) 保存 handleA；Refresh(B) 首先 Cancel(handleA)，归还上次已�
 
 仍有效的等待者分别得到失败 Result。Spawn 交付空实例凭证（GameObject 为 null），Load 交付 null，Prewarm 保留已完成数量。Result.Error 提供异常。资源层报告自己产生的异常，Addressables 处理器已负责的底层加载异常沿用其报告。已取消的请求不调用业务回调。
 
-同一 entry 的 handle 在请求终结后释放一次。下一次请求可重新加载。底层 Load 同步抛异常也会被包装为已完成失败操作，业务仍延迟收到失败。参数错误不创建请求，直接抛异常。框架不自动重试远程内容，避免隐藏重试风暴。
+同键失败时，由业务显式再次请求的等待者在 Tick 推进；等原批次交付完成后只摘除匹配且零引用的旧失败条目，合并新加载。若没有新请求，失败条目按轮扫规则淘汰。底层 Load 同步抛异常也会被包装为已完成失败操作，业务仍延迟收到失败。参数错误不创建请求，直接抛异常。框架不自动重试远程内容，避免隐藏重试风暴。
 
 ### 重入与异常
 

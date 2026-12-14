@@ -1,0 +1,32 @@
+flowchart TB
+    subgraph Game["Game · 驱动与业务所有权"]
+        U["UnityAppEntry<br/>Awake / Update / LateUpdate / Quit"] -->|驱动| A["AppMain<br/>初始化、Tick、逆序关闭"]
+        Q["GameQualitySettings + ResConfig<br/>ResourceConfiguration"] -->|启动配置| A
+        A -->|创建| S["SessionManager / EntitySession<br/>RequestView → EntityView"]
+        S -->|LoadBound| V["PrefabView / PrefabResourceUsage<br/>请求期 Cancel · 交付后 Recycle"]
+        F["ViewFactory<br/>登记与结束 IViewResource"] -->|持有凭证| V
+        S -->|创建与释放 View| F
+    end
+    subgraph Service["AddressableResources.Runtime · 运行中"]
+        M["ResourceManager<br/>Spawn / TrySpawn / Recycle<br/>Load / Release · Prewarm / Tick"]
+        R["Request + RequestHandle<br/>版本、owner、取消、pending"]
+        T["ResourceRuntime<br/>键 → 句柄 · 实例与普通交付索引"]
+        P["GameObjectPool<br/>每地址空闲库存与摘除队列"]
+        N["PrefabRecord<br/>RefCount = 未确认销毁的登记克隆数"]
+        E["AssetEntry<br/>RefCount = 成功交付 − 有效归还"]
+        M -->|借出请求、挂完成事件| R
+        M -->|登记、借还、轮扫| T
+        M -->|入池、取出、清理| P
+        T -->|普通资源| E
+        T -->|Prefab| N
+    end
+    A -->|Init / Tick / Release| M
+    V -->|Spawn / Recycle| M
+    M -->|LoadAssetAsync / Release| B["Unity Addressables 1.21.21"]
+    M -->|Instantiate / SetActive / Destroy| O["UnityEngine · 场景与对象"]
+    M -->|登记和注销池| K["Core · PoolManager"]
+    K -->|登记引用| P
+    T -->|借还 PrefabRecord| C["Core · RecycleFactory"]
+    F -->|借还 View 与托管凭证| C
+    A -->|LateUpdate 驱动帧末回收| C
+    M -.->|异常报告| X["Core · ExceptionService"]

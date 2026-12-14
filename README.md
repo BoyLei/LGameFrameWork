@@ -52,7 +52,7 @@ Stars 中已评估或已迁移的设计见 [Stars 设计参考](Docs/Stars/READM
 4. 首次在 Groups 窗口使用 **Use Asset Database** 模式验证编辑器逻辑。验证真实 Bundle 时执行 **Build → New Build → Default Build Script**，再切换 **Use Existing Build**；Player 构建也需要有效的 Addressables 内容构建。
 5. 在 Test Runner 的 **EditMode** 中运行 `ResourceServiceTests`。
 
-`SampleScene` 的 `UnityAppEntry` 启动跨场景的 `AppMain`，在 `Update` 推进资源服务，在 `LateUpdate` 调度共享回收工厂。业务通过 `AppMain.Instance.Resources` 取得 `ResourceManager`。应用启动时按全局品质选用资源配置，修改和生成见 [全局品质与资源配置](Docs/ResourceSystem/resource-config.md)。
+`SampleScene` 的 `UnityAppEntry` 启动跨场景的 `AppMain`，在 `Update` 推进资源服务，由 `RecycleFrameDriver.LateUpdate` 调度共享回收工厂。业务通过 `AppMain.Instance.Resources` 取得 `ResourceManager`。应用启动时按全局品质选用资源配置，修改和生成见 [全局品质与资源配置](Docs/ResourceSystem/resource-config.md)。
 
 继续讨论资源系统时，先读 [Project3D 资源系统交接](Docs/ResourceSystem/next-round.md)。
 

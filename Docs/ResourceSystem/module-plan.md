@@ -1,5 +1,7 @@
 # 第一版资源模块计划
 
+> 历史说明：这是首版 ResourceService / ResourceScope 的设计，不是当前游戏主链。现行资源设计见[资源管理三图](current-design.md)。
+
 ## Goal
 在现有项目中建立分层游戏框架，交付基于 Addressables 的显式资源所有权 API、示例及可重复测试。
 

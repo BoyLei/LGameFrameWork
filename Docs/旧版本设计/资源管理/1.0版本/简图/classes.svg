@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1216" viewBox="0 0 800 1216" role="img" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title>资源管理类图</title><defs><marker id="a" refX="14" refY="7" markerWidth="16" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L14 7 L1 13 Z" fill="#334c69"/></marker><marker id="i" refX="18" refY="9" markerWidth="21" markerHeight="18" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L18 9 L1 17 Z" stroke-width="2" stroke="#334c69" fill="white"/></marker></defs>
+<rect x="0" y="0" width="800" height="1216" rx="0" fill="#ffffff" stroke="none" stroke-width="2"/>
+<text x="36" y="47" fill="#142b4b" font-weight="725" font-size="37" text-anchor="start" data-fits="531">资源管理类图</text>
+<text x="766" y="44" fill="#087669" font-weight="670" font-size="23" text-anchor="end" data-fits="205">Project3D  /  02</text>
+<text x="36" y="91" fill="#3d536e" font-weight="480" font-size="24" text-anchor="start" data-fits="734">沿两条线读：左边是业务凭证，右边是资源服务。</text>
+<path d="M42 132 H99" fill="none" stroke="#334c69" stroke-width="2.7" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="151" y="140" fill="#3d536e" font-weight="530" font-size="22" text-anchor="middle">关联</text>
+<path d="M265 132 H322" fill="none" stroke="#334c69" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#a)"/>
+<text x="375" y="140" fill="#3d536e" font-weight="530" font-size="22" text-anchor="middle">依赖</text>
+<path d="M504 132 H561" fill="none" stroke="#334c69" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#i)"/>
+<text x="638" y="140" fill="#3d536e" font-weight="530" font-size="22" text-anchor="middle">实现接口</text>
+<rect x="43" y="180" width="318" height="152" rx="10" fill="#ffffff" stroke="#92b9e8" stroke-width="2.2"/>
+<rect x="44" y="181" width="316" height="52" rx="9" fill="#edf5ff" stroke="none" stroke-width="2"/>
+<rect x="44" y="219" width="316" height="16" rx="0" fill="#edf5ff" stroke="none" stroke-width="2"/>
+<text x="202" y="216" fill="#235b9c" font-weight="700" font-size="24.5" text-anchor="middle" data-fits="302">PrefabResourceUsage</text>
+<text x="202" y="272" fill="#142b4b" font-weight="510" font-size="23.5" text-anchor="middle" data-fits="300">保存请求和实例凭证</text>
+<text x="202" y="310" fill="#3d536e" font-weight="480" font-size="22.5" text-anchor="middle" data-fits="300">Start()  /  Release()</text>
+<rect x="439" y="180" width="318" height="152" rx="10" fill="#ffffff" stroke="#70b6aa" stroke-width="2.2"/>
+<rect x="440" y="181" width="316" height="52" rx="9" fill="#e8f8f3" stroke="none" stroke-width="2"/>
+<rect x="440" y="219" width="316" height="16" rx="0" fill="#e8f8f3" stroke="none" stroke-width="2"/>
+<text x="598" y="216" fill="#087669" font-weight="700" font-size="26" text-anchor="middle" data-fits="302">ResourceManager</text>
+<text x="598" y="272" fill="#142b4b" font-weight="510" font-size="23.5" text-anchor="middle" data-fits="300">合并请求，安排重试</text>
+<text x="598" y="310" fill="#3d536e" font-weight="480" font-size="22.5" text-anchor="middle" data-fits="300">Spawn()  /  Load&lt;T&gt;()</text>
+<rect x="43" y="406" width="318" height="152" rx="10" fill="#ffffff" stroke="#92b9e8" stroke-width="2.2"/>
+<rect x="44" y="407" width="316" height="52" rx="9" fill="#edf5ff" stroke="none" stroke-width="2"/>
+<rect x="44" y="445" width="316" height="16" rx="0" fill="#edf5ff" stroke="none" stroke-width="2"/>
+<text x="202" y="442" fill="#235b9c" font-weight="700" font-size="26" text-anchor="middle" data-fits="302">RequestHandle</text>
+<text x="202" y="498" fill="#142b4b" font-weight="510" font-size="23.5" text-anchor="middle" data-fits="300">只控制未交付请求</text>
+<text x="202" y="536" fill="#3d536e" font-weight="480" font-size="22.5" text-anchor="middle" data-fits="300">Cancel()  /  IsDone</text>
+<rect x="439" y="406" width="318" height="152" rx="10" fill="#ffffff" stroke="#70b6aa" stroke-width="2.2"/>
+<rect x="440" y="407" width="316" height="52" rx="9" fill="#e8f8f3" stroke="none" stroke-width="2"/>
+<rect x="440" y="445" width="316" height="16" rx="0" fill="#e8f8f3" stroke="none" stroke-width="2"/>
+<text x="598" y="442" fill="#087669" font-weight="700" font-size="26" text-anchor="middle" data-fits="302">Request</text>
+<text x="598" y="498" fill="#142b4b" font-weight="510" font-size="23.5" text-anchor="middle" data-fits="300">版本与取消状态</text>
+<text x="598" y="536" fill="#3d536e" font-weight="480" font-size="22.5" text-anchor="middle" data-fits="300">Version  /  IsCancelled</text>
+<rect x="43" y="632" width="318" height="152" rx="10" fill="#ffffff" stroke="#92b9e8" stroke-width="2.2"/>
+<rect x="44" y="633" width="316" height="52" rx="9" fill="#edf5ff" stroke="none" stroke-width="2"/>
+<rect x="44" y="671" width="316" height="16" rx="0" fill="#edf5ff" stroke="none" stroke-width="2"/>
+<text x="202" y="668" fill="#235b9c" font-weight="700" font-size="26" text-anchor="middle" data-fits="302">SpawnedInstance</text>
+<text x="202" y="724" fill="#142b4b" font-weight="510" font-size="23.5" text-anchor="middle" data-fits="300">实例 ID + 借出版本</text>
+<text x="202" y="762" fill="#3d536e" font-weight="480" font-size="22.5" text-anchor="middle" data-fits="300">GameObject</text>
+<rect x="439" y="632" width="318" height="152" rx="10" fill="#ffffff" stroke="#70b6aa" stroke-width="2.2"/>
+<rect x="440" y="633" width="316" height="52" rx="9" fill="#e8f8f3" stroke="none" stroke-width="2"/>
+<rect x="440" y="671" width="316" height="16" rx="0" fill="#e8f8f3" stroke="none" stroke-width="2"/>
+<text x="598" y="668" fill="#087669" font-weight="700" font-size="26" text-anchor="middle" data-fits="302">ResourceRuntime</text>
+<text x="598" y="724" fill="#142b4b" font-weight="510" font-size="23.5" text-anchor="middle" data-fits="300">管理资源和实例索引</text>
+<text x="598" y="762" fill="#3d536e" font-weight="480" font-size="22.5" text-anchor="middle" data-fits="300">entriesByKey</text>
+<path d="M361 255 H439" fill="none" stroke="#334c69" stroke-width="2.7" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M361 482 H439" fill="none" stroke="#334c69" stroke-width="2.7" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M361 708 H439" fill="none" stroke="#334c69" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#a)"/>
+<path d="M202 332 V406" fill="none" stroke="#334c69" stroke-width="2.7" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="119.5" y="350" width="165" height="34" rx="6" fill="white" stroke="none" stroke-width="2"/>
+<text x="202" y="375" fill="#334c69" font-weight="540" font-size="20.5" text-anchor="middle" data-fits="163">持有请求凭证</text>
+<path d="M598 332 V406" fill="none" stroke="#334c69" stroke-width="2.7" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="527" y="350" width="142" height="34" rx="6" fill="white" stroke="none" stroke-width="2"/>
+<text x="598" y="375" fill="#334c69" font-weight="540" font-size="20.5" text-anchor="middle" data-fits="140">登记等待者</text>
+<path d="M43 256 H16 V708 H43" fill="none" stroke="#334c69" stroke-width="2.7" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M757 256 H784 V708 H757" fill="none" stroke="#334c69" stroke-width="2.7" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="202" y="602" fill="#235b9c" font-weight="520" font-size="22.5" text-anchor="middle" data-fits="312">交付成功后持有实例凭证</text>
+<text x="598" y="602" fill="#087669" font-weight="520" font-size="22.5" text-anchor="middle" data-fits="312">服务持有当前运行账本</text>
+<path d="M598 784 V817 H400 V852" fill="none" stroke="#334c69" stroke-width="2.7" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="169" y="852" width="462" height="113" rx="12" fill="#f4f0fb" stroke="#ad98d1" stroke-width="2"/>
+<text x="400" y="886" fill="#695299" font-weight="690" font-size="25" text-anchor="middle" data-fits="443">«interface»  IResourceReference</text>
+<text x="400" y="933" fill="#142b4b" font-weight="500" font-size="24" text-anchor="middle" data-fits="432">Handle  /  RefCount  /  IdleSince</text>
+<path d="M202 1038 V1001 H296 V965" fill="none" stroke="#334c69" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#i)"/>
+<path d="M598 1038 V1001 H504 V965" fill="none" stroke="#334c69" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#i)"/>
+<rect x="43" y="1038" width="318" height="152" rx="10" fill="#ffffff" stroke="#dfb678" stroke-width="2.2"/>
+<rect x="44" y="1039" width="316" height="52" rx="9" fill="#fff4e4" stroke="none" stroke-width="2"/>
+<rect x="44" y="1077" width="316" height="16" rx="0" fill="#fff4e4" stroke="none" stroke-width="2"/>
+<text x="202" y="1074" fill="#925516" font-weight="700" font-size="26" text-anchor="middle" data-fits="302">PrefabRecord</text>
+<text x="202" y="1130" fill="#142b4b" font-weight="510" font-size="23.5" text-anchor="middle" data-fits="300">RefCount = 登记克隆数</text>
+<text x="202" y="1168" fill="#3d536e" font-weight="480" font-size="22.5" text-anchor="middle" data-fits="300">借出、池内、待销毁均计入</text>
+<rect x="439" y="1038" width="318" height="152" rx="10" fill="#ffffff" stroke="#dfb678" stroke-width="2.2"/>
+<rect x="440" y="1039" width="316" height="52" rx="9" fill="#fff4e4" stroke="none" stroke-width="2"/>
+<rect x="440" y="1077" width="316" height="16" rx="0" fill="#fff4e4" stroke="none" stroke-width="2"/>
+<text x="598" y="1074" fill="#925516" font-weight="700" font-size="26" text-anchor="middle" data-fits="302">AssetEntry</text>
+<text x="598" y="1130" fill="#142b4b" font-weight="510" font-size="23.5" text-anchor="middle" data-fits="300">RefCount = 未归还次数</text>
+<text x="598" y="1168" fill="#3d536e" font-weight="480" font-size="22.5" text-anchor="middle" data-fits="300">成功交付加一，归还减一</text>
+</svg>

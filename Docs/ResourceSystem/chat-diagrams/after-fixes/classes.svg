@@ -83,5 +83,5 @@
 <text x="69" y="1333" fill="#142b4b" font-weight="680" font-size="22.5" text-anchor="start" data-fits="196">deferredRetries</text>
 <text x="277" y="1333" fill="#3d536e" font-weight="500" font-size="22.5" text-anchor="start" data-fits="462">暂存需由 Tick 继续的请求</text>
 <text x="69" y="1373" fill="#142b4b" font-weight="680" font-size="22.5" text-anchor="start" data-fits="196">retiringLoads</text>
-<text x="277" y="1373" fill="#3d536e" font-weight="500" font-size="22.5" text-anchor="start" data-fits="462">记录已归还但尚未失效的旧句柄</text>
+<text x="277" y="1373" fill="#3d536e" font-weight="500" font-size="22.5" text-anchor="start" data-fits="462">仅隔离加载或回调收尾中的旧键</text>
 </svg>

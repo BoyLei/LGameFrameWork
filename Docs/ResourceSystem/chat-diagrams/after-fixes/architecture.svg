@@ -53,6 +53,6 @@
 <text x="171" y="1111" fill="#3d536e" font-weight="510" font-size="23" text-anchor="start" data-fits="574">标记完成后，才逐项移出资源账本并归还句柄。</text>
 <rect x="34" y="1155" width="732" height="118" rx="13" fill="#e9f8f4" stroke="#7bb7aa" stroke-width="2"/>
 <text x="101" y="1220" fill="#087669" font-weight="700" font-size="26" text-anchor="middle" data-fits="94">重开</text>
-<text x="171" y="1200" fill="#142b4b" font-weight="555" font-size="23" text-anchor="start" data-fits="574">同地址且同类型：等旧句柄真正失效，Tick 再加载。</text>
+<text x="171" y="1200" fill="#142b4b" font-weight="555" font-size="23" text-anchor="start" data-fits="574">同键：句柄失效或完成跨整帧后重新取引用。</text>
 <text x="171" y="1243" fill="#3d536e" font-weight="510" font-size="23" text-anchor="start" data-fits="574">地址或类型不同：照常加载，不必等旧服务清空。</text>
 </svg>

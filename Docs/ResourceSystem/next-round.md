@@ -1,16 +1,17 @@
 # Project3D 资源系统交接
 
-## 新对话入口
+## 设计入口
 
-请先读本文和 [AGENTS.md](../../AGENTS.md)，然后从用户在新窗口提出的具体问题继续。现有工程位于 `/Users/dl/unity/Project3D`。本次整理基于提交 `5bd4b7c` 的代码，动手前重新看工作区状态和相关源码。开工、修改范围和验收以仓库规则及用户本轮要求为准。
+[现行类图、生命周期图与架构图](current-design.md) · [归档 1.0](../旧版本设计/资源管理/1.0版本/README.md) · [归档 1.1](../旧版本设计/资源管理/1.1版本/README.md) · [运行时设计](../../Assets/LGameFramework/AddressableResources-Source/DESIGN.md)
+
+本文描述资源设计，不代表本仓库运行时代码已同步更新。
 
 实际工程使用 Unity `2022.3.62f3c1`、Addressables `1.21.21`、Unity Test Framework `1.1.33`。以工程版本文件和包清单为准。
 
 ## 最近完成的工作
 
 - 已移植 Stars 的 `Module` 和 `ServiceModule<T>`。`Instance` 首次访问时在基类中执行 `new T()`，`CheckSingleton()` 和委托给 `Module.Release()` 的基类实现都已补齐。移植适配了本项目命名空间和日志。具体服务有各自的 `Init` 与 `Release`，释放内部资源后复用原实例。现有初始化入口没有调用 `CheckSingleton()`。它的原版检查只看静态实例是否为空，不能用来校验对象身份。 [Module.cs](../../Assets/LGameFramework/Runtime/Core/Module.cs) · [ServiceModule.cs](../../Assets/LGameFramework/Runtime/Core/ServiceModule.cs)
-- Stars 原稿位于 `/Users/dl/Code/WorkSpace/Stars/Assets/Scripts/StarFramework/Module/Framework/Module.cs` 与同目录的 `ServiceModule.cs`。具体服务示例位于 `/Users/dl/Code/WorkSpace/Stars/Assets/Scripts/StarGame/Service/AtlasManager/AtlasManager.cs`。若用户要求直接移植，应先读完整原文件及实际调用点，逐项对照成员和行为。用户已明确移除通用的 `IsInitialized`、`CheckCanInitialize`、实例登记和构造函数 `Obsolete` 限制。
-- 最短启动链是 `UnityAppEntry.Awake → AppMain.TryInit → RecycleFactory.Init → PoolManager.Init → ResourceManager.Init`。`UnityAppEntry` 的根节点跨场景保留，`Update` 驱动池和资源服务，`LateUpdate` 调度回收工厂。应用退出时由当前入口调用 `AppMain.Release()`，按资源、池、工厂的顺序清理。`OnDestroy` 只解除当前入口的驱动身份。 [UnityAppEntry.cs](../../Assets/Game/Runtime/Bootstrap/UnityAppEntry.cs) · [AppMain.cs](../../Assets/Game/Runtime/Bootstrap/AppMain.cs)
+- 最短启动链是 `UnityAppEntry.Awake → AppMain.TryInit → RecycleFactory.Init → PoolManager.Init → ResourceManager.Init`。`UnityAppEntry` 的根节点跨场景保留，`Update` 驱动池和资源服务，`RecycleFactory.Init(host)` 绑定 `RecycleFrameDriver`，由该组件的 `LateUpdate` 调度回收工厂。应用退出时由当前入口调用 `AppMain.Release()`，先关闭业务会话，再依次清理资源、通用池、回收工厂和异常报告服务。`OnDestroy` 只解除当前入口的驱动身份。 [UnityAppEntry.cs](../../Assets/Game/Runtime/Bootstrap/UnityAppEntry.cs) · [AppMain.cs](../../Assets/Game/Runtime/Bootstrap/AppMain.cs)
 
 ## 已确认的资源职责
 
@@ -23,15 +24,12 @@
 
 业务配对 `Spawn / Recycle` 和 `Load<T> / Release`，退出业务时取消未交付请求并归还已交付资源。旧 `IResourceService`、`ResourceScope` 仍供独立示例和对应测试使用。详细行为以源码和 [资源模块设计](../../Assets/LGameFramework/AddressableResources-Source/DESIGN.md) 为准，独立迁移及更早验证见 [模块迁移说明](../../Assets/LGameFramework/AddressableResources-Source/HANDOFF.md)。
 
-## 后续对话需要保留的边界
+## 业务边界
 
-- 被踢下线、回登录属于业务切换，资源服务继续运行。用户希望按业务范围清池，保留需要复用的启动预热和公共资源。具体怎样识别、保留和清理这几类资源，待用户继续确认。不要把切回登录接到全量 `Release()`。
+- 被踢下线、回登录属于业务切换，资源服务继续运行。按业务范围清池，保留需要复用的启动预热和公共资源。具体怎样识别、保留和清理这几类资源，尚待确定。不要把切回登录接到全量 `Release()`。
 - 应用整体退出时 `Release()` 直接提交清理。进程强杀由操作系统决定能执行多久，无需为它添加等待完成状态或无帧补救机制。应用退出时的全量清理和运行中的常规淘汰是不同路径。
 - 策划 JSON 统一放 `Assets/Game/Config`。`ResourceQuality.json` 经工具生成 `ResConfig.cs`，低、中、高三档各缓存一份配置。 `GameQualitySettings` 提供全局读写入口，`AppMain` 启动时读取。现有运行中改档只更新设置值，资源配置在下次启动时生效。运行中重配和设置界面待后续要求。 [配置与生成说明](resource-config.md)
 
-## 验证与历史记录
+## 设计边界
 
-- 最近移植核对过四个相关程序集的独立 C# 编译。局部检查覆盖 `CheckSingleton()`、基类释放调用和实例复用。Unity 工程当时被现有 Editor 占用，未运行该版 EditMode。接手时按本轮改动选择局部验收。
-- 旧配置接入阶段曾在隔离工程通过 22 项 EditMode、15 项 PlayMode。旧关闭简化阶段曾通过 1 项定向 EditMode、3 项定向 PlayMode。它们覆盖的是当时的实现，其中的跨帧关闭流程已被替换。这些结果不代表当前提交通过原生 Unity 验收。
-- 旧两组计划、报告及完整命令可以在 Git 历史的 `5bd4b7c` 中查看，原路径为 `PLAN.md`、`RESULT.md` 和 `Docs/ResourceSystem/shutdown-cleanup/{PLAN,RESULT}.md`。历史报告中的临时验证工程为 `/tmp/project3d-addressables-playmode.NVzC34`。
-- 当前仍需按实际改动安排 Unity 原生测试、真实 Bundle 或远程内容、目标平台 Player 及原生内存释放验证。旧 `ResourceServiceTests` 覆盖旧接口，游戏装配用例位于 [QualityResourceConfigTests.cs](../../Assets/Game/Tests/EditMode/QualityResourceConfigTests.cs)。
+旧版 `ResourceService` 仍供示例使用。普通资源逐次交付凭证、全局创建预算与职责拆分尚未确定。历史图集从页首进入。

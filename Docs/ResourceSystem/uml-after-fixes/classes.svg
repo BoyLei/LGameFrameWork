@@ -50,7 +50,7 @@
 <text x="703" y="530" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- ObjectPool&lt;Request&gt; requestPool</text>
 <text x="703" y="559" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- Dictionary&lt;(string Address, Type AssetType), HashSet&lt;Request&gt;&gt; pendingRequests</text>
 <text x="703" y="588" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- HashSet&lt;(string Address, Type AssetType)&gt; startingLoads</text>
-<text x="703" y="617" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- List&lt;((string Address, Type AssetType) Key, AsyncOperationHandle Handle)&gt; retiringLoads</text>
+<text x="703" y="617" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- List&lt;(Key, Handle, int? CompletedFrame)&gt; retiringLoads</text>
 <text x="703" y="646" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- Queue&lt;Action&gt; deferredRetries</text>
 <text x="703" y="675" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- Dictionary&lt;string, GameObjectPool&gt; resourcePools</text>
 <text x="703" y="722" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">+ static ResourceManager Init(Transform host, ResourceConfiguration configuration)</text>
@@ -86,8 +86,8 @@
 <text x="1806" y="872" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ int Count</text>
 <text x="1806" y="901" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">~ int Capacity</text>
 <text x="1806" y="930" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">~ float IdleSeconds</text>
-<text x="1806" y="977" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ GameObject Get()</text>
-<text x="1806" y="1006" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ void Put(GameObject item)</text>
+<text x="1806" y="977" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">~ GameObject Get()</text>
+<text x="1806" y="1006" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">~ void Put(GameObject item)</text>
 <text x="1806" y="1035" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ void Release()</text>
 <text x="1806" y="1064" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">~ bool TryTakeEvictable(double cutoff,</text>
 <text x="1837" y="1093" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="407">out GameObject instance)</text>
@@ -233,9 +233,9 @@
 <path d="M1647 1049 L1709 1049 Q1718 1049 1718 1058 L1718 1361 Q1718 1370 1727 1370 L1790 1370" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#arrow)" stroke-dasharray="5 6"/>
 <rect x="1671" y="1155" width="94" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
 <text x="1718" y="1178" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="88">callback</text>
-<path d="M2023 729 L2023 595" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#tri)" stroke-dasharray="5 6"/>
+<path d="M2180 729 L2180 640 L2245 640 L2245 210 L2210 210" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#tri)" stroke-dasharray="5 6"/>
 <rect x="1937.5" y="649" width="171" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
-<text x="2023" y="672" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="165">T = GameObject</text>
+<text x="2023" y="672" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="165">仅非泛型接口</text>
 <path d="M1990 416 L1990 296" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#tri)"/>
 <path d="M1167 1809 L1167 1901" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#arrow)"/>
 <rect x="1097" y="1838" width="140" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
