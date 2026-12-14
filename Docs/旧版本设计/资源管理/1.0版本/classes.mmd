@@ -1,0 +1,210 @@
+classDiagram
+    direction TB
+    class Module {
+        +Release()
+    }
+    class ServiceModule~T~ {
+        +Instance T
+    }
+    class ResourceManager {
+        -ResourceRuntime runtime
+        -ObjectPool~Request~ requestPool
+        -pendingRequests
+        -prewarmRequests
+        -resourcePools
+        +Init(host, configuration)
+        +Spawn(address, callback, owner) RequestHandle
+        +TrySpawn(address, instance) bool
+        +Recycle(instance) bool
+        +Load(address, callback, owner) RequestHandle
+        +Release(asset) bool
+        +Release()
+        +Prewarm(address, count, callback, owner) RequestHandle
+        +ConfigurePool(address, capacity, ttlSeconds)
+        +ReleasePool(address)
+        +Tick()
+    }
+    class ResourceConfiguration {
+        +ScanBudget
+        +DestroyBudget
+        +EntryBudget
+        +Pools
+    }
+    class RequestHandle {
+        <<struct>>
+        -version
+        +IsDone
+        +Cancel()
+    }
+    class Request {
+        ~Version
+        ~Owner
+        ~IsValid
+        ~IsProcessing
+        ~IsProtected
+        ~Begin(owner)
+        ~Finish()
+        ~ClearForPool()
+    }
+    class PrewarmRequest {
+        +Key
+        +Count
+        ~CompletedCount
+    }
+    class Result~T~ {
+        <<struct>>
+        +Value
+        +Error
+        +Success
+    }
+    class SpawnedInstance {
+        <<struct>>
+        -instanceId
+        -borrowVersion
+        +GameObject
+        ~TryBeginReturn(runtime, instance, address)
+    }
+    class ResourceRuntime {
+        -entriesByKey
+        -assetDeliveries
+        -nodesByInstance
+        -instancesById
+        ~RegisterResource(key, handle, now)
+        ~RegisterAssetDelivery(key, asset)
+        ~ReleaseAssetDelivery(asset, now)
+        ~BorrowInstance(instance)
+        ~ConfirmDestroyedInstance(instance, now)
+        ~TryTakeEvictableResource()
+    }
+    class IResourceReference {
+        <<interface>>
+        +Handle
+        +RefCount
+        +IdleSince
+    }
+    class AssetEntry {
+        +RefCount
+        +IdleSince
+    }
+    class PrefabRecord {
+        -instances
+        +RefCount
+        ~RegisterInstance(instance, id)
+        ~Borrow(instance)
+        ~TryBeginReturn(instance, version)
+        ~TryMarkDestroying(instance, wasPooled)
+        #OnRecycle()
+    }
+    class InstanceState {
+        <<enumeration>>
+        Reserved
+        Pooled
+        Borrowed
+        Destroying
+    }
+    class GameObjectPool {
+        -idleInstances
+        -idleNodes
+        -pendingReleases
+        +Put(item)
+        +Get()
+        +Release()
+        ~TryTakeEvictable(cutoff, instance)
+    }
+    class IObjectPool {
+        <<interface>>
+        +Key
+        +Count
+        +Release()
+    }
+    class TypedPool["IObjectPool<GameObject>"] {
+        <<interface>>
+        +Get()
+        +Put(item)
+    }
+    class PoolManager {
+        +RegisterPool(pool)
+        +Find(key)
+        +ReleaseAndUnregisterPools(pools)
+    }
+    class RecycleFactory {
+        +Create()
+        +Recycle(item)
+        +ProcessPendingRecycles()
+    }
+    class Recyclable {
+        <<abstract>>
+        +IsInUse
+        #OnRecycle()
+    }
+    class IRecycle {
+        <<interface>>
+        +IsInUse
+        +OnRecycle()
+    }
+    class IViewResource {
+        <<interface>>
+        +Release()
+    }
+    class PrefabView {
+        +Load(address)
+        +LoadBound(address, position)
+        #OnRelease()
+    }
+    class PrefabResourceUsage {
+        -activeCalls
+        -boundComponent
+        ~Start(address)
+        -OnSpawned(result)
+        +Release()
+        -EndInstance()
+    }
+    class ViewFactory {
+        +Create()
+        +Release(view)
+        ~TrackResource()
+        ~BorrowResource()
+        ~RecycleResource()
+    }
+    Module <|-- ServiceModule
+    ServiceModule <|-- ResourceManager
+    ServiceModule <|-- PoolManager
+    ServiceModule <|-- RecycleFactory
+    AppMain --> ResourceManager : Init / Tick / Release
+    ResourceManager ..> ResourceConfiguration : Init
+    ResourceManager *-- "0..1" ResourceRuntime : runtime
+    ResourceManager *-- "*" Request : requestPool / pending
+    ResourceManager *-- "*" PrewarmRequest : queue
+    PrewarmRequest --> Request
+    RequestHandle --> Request : version
+    ResourceManager ..> Result : callback
+    ResourceManager ..> Addressables : LoadAssetAsync / Release
+    ResourceManager ..> ExceptionService : Report
+    ResourceManager --> PoolManager : register
+    ResourceManager *-- "*" GameObjectPool : resourcePools
+    PoolManager o-- "*" IObjectPool : pools
+    IObjectPool <|-- TypedPool
+    TypedPool <|.. GameObjectPool
+    ResourceRuntime o-- "*" IResourceReference : entriesByKey
+    IResourceReference <|.. PrefabRecord
+    IResourceReference <|.. AssetEntry
+    IResourceReference --> AsyncOperationHandle : Handle
+    ResourceRuntime --> AssetEntry : assetDeliveries
+    ResourceRuntime --> PrefabRecord : nodesByInstance
+    PrefabRecord --> InstanceState : per clone
+    ResourceRuntime ..> RecycleFactory : PrefabRecord
+    SpawnedInstance ..> ResourceRuntime : WeakReference
+    IRecycle <|.. Recyclable
+    Recyclable <|-- PrefabRecord
+    Recyclable <|-- ViewObject
+    ViewObject <|-- PrefabView
+    Recyclable <|-- PrefabResourceUsage
+    IViewResource <|.. PrefabResourceUsage
+    EntityView ..> PrefabView : LoadBound
+    FactoryBase <|-- ViewFactory
+    ViewFactory --> RecycleFactory : injected Pool
+    ViewFactory o-- "*" IViewResource : activeViews
+    PrefabView --> "0..1" PrefabResourceUsage : currentUsage
+    PrefabResourceUsage --> RequestHandle : handle
+    PrefabResourceUsage --> SpawnedInstance : instance
+    PrefabResourceUsage --> ResourceManager : Spawn / Recycle

@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project3D · 资源管理 UML</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:white;font:15px Arial,"PingFang SC","Microsoft YaHei",sans-serif;color:#17263a}header{position:sticky;top:0;background:#f6f9fe;border-bottom:1px solid #b7c8de;display:flex;align-items:center;flex-wrap:wrap;gap:9px;padding:10px 14px}button,a{color:#1a3a60;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none;border:1px solid #b7cded;padding:7px 12px;background:#fff;border-radius:4px;font:inherit}button[aria-pressed=true]{background:#dcecff;border-color:#639aff}button:focus-visible,a:focus-visible{outline:2px solid #2862aa}small{font-size:13px;color:#536680}main{overflow:auto;overscroll-behavior:contain;min-height:200px}svg{display:block;height:auto}strong{margin-right:8px}output{min-width:46px;text-align:center}section[hidden]{display:none}
+</style></head><body>
+<header><strong>Project3D · 资源管理</strong><button data-tab="classes">类图</button><button data-tab="architecture">架构图</button><button id="minus" aria-label="缩小">−</button><output id="pct"></output><button id="plus" aria-label="放大">+</button><button id="fit">适应宽度</button><button id="actual">原始尺寸</button><a id="source">打开 SVG</a><small>修复后工作树 · 89d1c81 + 本地改动</small></header>
+<main><section id="classes"><svg xmlns="http://www.w3.org/2000/svg" width="2290" height="2692" viewBox="0 0 2290 2692" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" role="img"><title>资源管理类图</title><defs><marker id="classesarrow" refX="16" refY="8" markerWidth="18" markerHeight="16" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L16 8 L1 15 L6 8 Z" fill="#777b80"/></marker><marker id="classestri" refX="21" refY="9" markerWidth="23" markerHeight="18" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L21 9 L1 17 Z" fill="#fff" stroke="#777b80" stroke-width="1.3"/></marker><marker id="classescomp" refX="1" refY="8" markerWidth="22" markerHeight="16" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 8 L11 1 L21 8 L11 15 Z" fill="#777b80"/></marker></defs>
+<rect x="0" y="0" width="2290" height="2692" fill="#fff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="42" y="47" font-size="32" font-weight="680" text-anchor="start" fill="#161c25">资源管理类图</text>
+<text x="2248" y="46" font-size="21" font-weight="420" text-anchor="end" fill="#424b56" data-fits="1735">Project3D     /     + public      - private      # protected      ~ internal        ·        关键成员节选        ·        UObject = UnityEngine.Object</text>
+<rect x="50" y="101" width="496" height="264" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="50" y="155" width="496" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="50" y="260" width="496" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="298" y="138" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="476">PrefabView</text>
+<text x="66" y="186" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">- ResourceManager resources</text>
+<text x="66" y="215" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">- PrefabResourceUsage currentUsage</text>
+<text x="66" y="244" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">+ bool IsBound</text>
+<text x="66" y="291" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">+ void Load(string address,</text>
+<text x="97" y="320" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">Action&lt;PrefabView, GameObject&gt; onReady = null,</text>
+<text x="97" y="349" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">Action&lt;PrefabView&gt; onFailed = null)</text>
+<rect x="845" y="90" width="575" height="225" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="845" y="163" width="575" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="845" y="239" width="575" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1132.5" y="117" font-size="20.5" font-weight="440" text-anchor="middle" fill="#161c25" data-fits="550">«abstract»</text>
+<text x="1132.5" y="146" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="555">ServiceModule&lt;T&gt;</text>
+<text x="861" y="194" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="548">- static T instance</text>
+<text x="861" y="223" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="548">+ static T Instance</text>
+<text x="861" y="270" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="548"># void CheckSingleton()</text>
+<text x="861" y="299" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="548">+ override void Release()</text>
+<rect x="1770" y="100" width="440" height="196" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1770" y="173" width="440" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="1770" y="249" width="440" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1990" y="127" font-size="20.5" font-weight="440" text-anchor="middle" fill="#161c25" data-fits="415">«interface»</text>
+<text x="1990" y="156" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="420">IObjectPool</text>
+<text x="1786" y="204" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="413">+ string Key { get; }</text>
+<text x="1786" y="233" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="413">+ int Count { get; }</text>
+<text x="1786" y="280" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="413">+ void Release()</text>
+<rect x="50" y="460" width="496" height="341" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="50" y="533" width="496" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="50" y="667" width="496" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="298" y="487" font-size="20.5" font-weight="440" text-anchor="middle" fill="#161c25" data-fits="471">«PrefabView · nested»</text>
+<text x="298" y="516" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="476">PrefabResourceUsage</text>
+<text x="66" y="564" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">- ResourceManager resources</text>
+<text x="66" y="593" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">- RequestHandle handle</text>
+<text x="66" y="622" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">- SpawnedInstance instance</text>
+<text x="66" y="651" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">- Action&lt;Result&lt;SpawnedInstance&gt;&gt; onSpawned</text>
+<text x="66" y="698" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ void Start(string address)</text>
+<text x="66" y="727" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">- void OnSpawned(Result&lt;SpawnedInstance&gt; result)</text>
+<text x="66" y="756" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">+ void Release()</text>
+<text x="66" y="785" font-size="19.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469"># override void OnRecycle()</text>
+<rect x="687" y="416" width="960" height="786" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="687" y="470" width="960" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="687" y="691" width="960" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1167" y="453" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="940">ResourceManager</text>
+<text x="703" y="501" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- ResourceRuntime runtime</text>
+<text x="703" y="530" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- ObjectPool&lt;Request&gt; requestPool</text>
+<text x="703" y="559" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- Dictionary&lt;(string Address, Type AssetType), HashSet&lt;Request&gt;&gt; pendingRequests</text>
+<text x="703" y="588" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- HashSet&lt;(string Address, Type AssetType)&gt; startingLoads</text>
+<text x="703" y="617" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- List&lt;((string Address, Type AssetType) Key, AsyncOperationHandle Handle)&gt; retiringLoads</text>
+<text x="703" y="646" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- Queue&lt;Action&gt; deferredRetries</text>
+<text x="703" y="675" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- Dictionary&lt;string, GameObjectPool&gt; resourcePools</text>
+<text x="703" y="722" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">+ static ResourceManager Init(Transform host, ResourceConfiguration configuration)</text>
+<text x="703" y="751" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">+ RequestHandle Spawn(string address, Action&lt;Result&lt;SpawnedInstance&gt;&gt; callback,</text>
+<text x="734" y="780" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="902">UObject owner = null)</text>
+<text x="703" y="809" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">+ bool TrySpawn(string address, out SpawnedInstance instance)</text>
+<text x="703" y="838" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">+ RequestHandle Prewarm(string address, int count, Action&lt;Result&lt;int&gt;&gt; callback = null,</text>
+<text x="734" y="867" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="902">UObject owner = null)</text>
+<text x="703" y="896" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">+ RequestHandle Load&lt;TAsset&gt;(string address, Action&lt;Result&lt;TAsset&gt;&gt; callback,</text>
+<text x="734" y="925" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="902">UObject owner = null) where TAsset : UObject</text>
+<text x="703" y="954" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">+ bool Recycle(SpawnedInstance instance)</text>
+<text x="703" y="983" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">+ bool Release(UObject asset)</text>
+<text x="703" y="1012" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">+ void Tick()</text>
+<text x="703" y="1041" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">+ override void Release()</text>
+<text x="703" y="1070" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- RequestHandle BeginLoad&lt;TAsset, T&gt;((string Address, Type AssetType) key, UObject owner,</text>
+<text x="734" y="1099" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="902">Action&lt;Request, AsyncOperationHandle&gt; onLoaded, Action&lt;Result&lt;T&gt;&gt; callback)</text>
+<text x="734" y="1128" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="902">where TAsset : UObject</text>
+<text x="703" y="1157" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- bool IsPreviousLoadAlive((string Address, Type AssetType) key)</text>
+<text x="703" y="1186" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- void ReleasePreviousLoad((string Address, Type AssetType) key, AsyncOperationHandle handle)</text>
+<rect x="1770" y="416" width="440" height="179" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1770" y="489" width="440" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="1770" y="519" width="440" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1990" y="443" font-size="20.5" font-weight="440" text-anchor="middle" fill="#161c25" data-fits="415">«interface»</text>
+<text x="1990" y="472" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="420">IObjectPool&lt;T&gt;</text>
+<text x="1786" y="550" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="413">+ void Put(T item)</text>
+<text x="1786" y="579" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="413">+ T Get()</text>
+<rect x="1790" y="729" width="465" height="380" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1790" y="783" width="465" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="1790" y="946" width="465" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="2022.5" y="766" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="445">GameObjectPool</text>
+<text x="1806" y="814" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">- Queue&lt;GameObject&gt; pendingReleases</text>
+<text x="1806" y="843" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ string Key</text>
+<text x="1806" y="872" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ int Count</text>
+<text x="1806" y="901" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">~ int Capacity</text>
+<text x="1806" y="930" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">~ float IdleSeconds</text>
+<text x="1806" y="977" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ GameObject Get()</text>
+<text x="1806" y="1006" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ void Put(GameObject item)</text>
+<text x="1806" y="1035" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ void Release()</text>
+<text x="1806" y="1064" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">~ bool TryTakeEvictable(double cutoff,</text>
+<text x="1837" y="1093" font-size="20.5" font-weight="410" text-anchor="start" fill="#161c25" data-fits="407">out GameObject instance)</text>
+<rect x="50" y="890" width="496" height="254" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="50" y="963" width="496" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="50" y="1068" width="496" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="298" y="917" font-size="20.5" font-weight="440" text-anchor="middle" fill="#161c25" data-fits="471">«readonly struct»</text>
+<text x="298" y="946" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="476">RequestHandle</text>
+<text x="66" y="994" font-size="20" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">- Request request</text>
+<text x="66" y="1023" font-size="20" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">- long version</text>
+<text x="66" y="1052" font-size="20" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">+ bool IsDone</text>
+<text x="66" y="1099" font-size="20" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ RequestHandle(Request request, long version)</text>
+<text x="66" y="1128" font-size="20" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">+ void Cancel()</text>
+<rect x="50" y="1255" width="496" height="438" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="50" y="1309" width="496" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="50" y="1530" width="496" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="298" y="1292" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="476">Request</text>
+<text x="66" y="1340" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ long Version</text>
+<text x="66" y="1369" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ UObject Owner</text>
+<text x="66" y="1398" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ Action DetachLoadCompletion</text>
+<text x="66" y="1427" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ bool IsCancelled</text>
+<text x="66" y="1456" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ bool IsDone</text>
+<text x="66" y="1485" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ bool IsProcessing</text>
+<text x="66" y="1514" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ bool IsValid</text>
+<text x="66" y="1561" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ void Begin(UObject owner)</text>
+<text x="66" y="1590" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ bool IsCurrent(long version)</text>
+<text x="66" y="1619" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ void Cancel(long version)</text>
+<text x="66" y="1648" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ void Finish()</text>
+<text x="66" y="1677" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="469">~ void ClearForPool()</text>
+<rect x="687" y="1255" width="960" height="554" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="687" y="1309" width="960" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="687" y="1501" width="960" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1167" y="1292" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="940">ResourceRuntime</text>
+<text x="703" y="1340" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- Dictionary&lt;(string Address, Type AssetType), IResourceReference&gt; entriesByKey</text>
+<text x="703" y="1369" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- LinkedList&lt;(string Address, Type AssetType)&gt; resourceKeys</text>
+<text x="703" y="1398" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- Dictionary&lt;UObject, List&lt;AssetEntry&gt;&gt; assetDeliveries</text>
+<text x="703" y="1427" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- Dictionary&lt;long, GameObject&gt; instancesById</text>
+<text x="703" y="1456" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">- RecycleFactory recycleFactory</text>
+<text x="703" y="1485" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">~ IEnumerable&lt;(string Address, Type AssetType)&gt; ResourceKeys</text>
+<text x="703" y="1532" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">~ bool TryGetHandle((string Address, Type AssetType) key, out AsyncOperationHandle handle)</text>
+<text x="703" y="1561" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">~ void RegisterResource((string Address, Type AssetType) key, AsyncOperationHandle handle,</text>
+<text x="734" y="1590" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="902">double now)</text>
+<text x="703" y="1619" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">~ bool TryTakeFailedResource((string Address, Type AssetType) key, AsyncOperationHandle failed)</text>
+<text x="703" y="1648" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">~ bool TryTakeRemainingResource(out (string Address, Type AssetType) key,</text>
+<text x="734" y="1677" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="902">out AsyncOperationHandle handle)</text>
+<text x="703" y="1706" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">~ void RegisterAssetDelivery((string Address, Type AssetType) key, UObject asset)</text>
+<text x="703" y="1735" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">~ bool ReleaseAssetDelivery(UObject asset, double now)</text>
+<text x="703" y="1764" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">~ SpawnedInstance BorrowInstance(GameObject instance)</text>
+<text x="703" y="1793" font-size="20.2" font-weight="410" text-anchor="start" fill="#161c25" data-fits="933">~ GameObject ResolveBorrowedInstance(long instanceId, long borrowVersion)</text>
+<rect x="1790" y="1255" width="465" height="225" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1790" y="1328" width="465" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="1790" y="1433" width="465" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="2022.5" y="1282" font-size="20.5" font-weight="440" text-anchor="middle" fill="#161c25" data-fits="440">«readonly struct»</text>
+<text x="2022.5" y="1311" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="445">Result&lt;T&gt;</text>
+<text x="1806" y="1359" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ T Value</text>
+<text x="1806" y="1388" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ Exception Error</text>
+<text x="1806" y="1417" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ bool Success</text>
+<text x="1806" y="1464" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">~ Result(T value, Exception error = null)</text>
+<rect x="50" y="1815" width="530" height="283" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="50" y="1888" width="530" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="50" y="2022" width="530" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="315" y="1842" font-size="20.5" font-weight="440" text-anchor="middle" fill="#161c25" data-fits="505">«readonly struct»</text>
+<text x="315" y="1871" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="510">SpawnedInstance</text>
+<text x="66" y="1919" font-size="19.8" font-weight="410" text-anchor="start" fill="#161c25" data-fits="503">- WeakReference&lt;ResourceRuntime&gt; instanceResolver</text>
+<text x="66" y="1948" font-size="19.8" font-weight="410" text-anchor="start" fill="#161c25" data-fits="503">- long instanceId</text>
+<text x="66" y="1977" font-size="19.8" font-weight="410" text-anchor="start" fill="#161c25" data-fits="503">- long borrowVersion</text>
+<text x="66" y="2006" font-size="19.8" font-weight="410" text-anchor="start" fill="#161c25" data-fits="503">+ GameObject GameObject</text>
+<text x="66" y="2053" font-size="19.8" font-weight="410" text-anchor="start" fill="#161c25" data-fits="503">~ bool TryBeginReturn(ResourceRuntime runtime,</text>
+<text x="97" y="2082" font-size="19.8" font-weight="410" text-anchor="start" fill="#161c25" data-fits="472">out GameObject instance, out string address)</text>
+<rect x="900" y="1901" width="534" height="208" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="900" y="1974" width="534" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="900" y="2079" width="534" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1167" y="1928" font-size="20.5" font-weight="440" text-anchor="middle" fill="#161c25" data-fits="509">«interface»</text>
+<text x="1167" y="1957" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="514">IResourceReference</text>
+<text x="916" y="2005" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="507">+ AsyncOperationHandle Handle { get; }</text>
+<text x="916" y="2034" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="507">+ int RefCount { get; }</text>
+<text x="916" y="2063" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="507">+ double IdleSince { get; }</text>
+<rect x="1790" y="1580" width="465" height="167" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1790" y="1653" width="465" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="1790" y="1700" width="465" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="2022.5" y="1607" font-size="20.5" font-weight="440" text-anchor="middle" fill="#161c25" data-fits="440">«interface»</text>
+<text x="2022.5" y="1636" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="445">IRecycle</text>
+<text x="1806" y="1684" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ bool IsInUse { get; }</text>
+<text x="1806" y="1731" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="438">+ void OnRecycle()</text>
+<rect x="1750" y="1901" width="505" height="167" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1750" y="1974" width="505" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="1750" y="2021" width="505" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="2002.5" y="1928" font-size="20.5" font-weight="440" text-anchor="middle" fill="#161c25" data-fits="480">«abstract»</text>
+<text x="2002.5" y="1957" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="485">Recyclable</text>
+<text x="1766" y="2005" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="478">+ bool IsInUse { get; internal set; }</text>
+<text x="1766" y="2052" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="478"># abstract void OnRecycle()</text>
+<rect x="60" y="2230" width="702" height="206" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="60" y="2284" width="702" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="60" y="2389" width="702" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="411" y="2267" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="682">AssetEntry</text>
+<text x="76" y="2315" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="675">+ AsyncOperationHandle Handle { get; }</text>
+<text x="76" y="2344" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="675">+ int RefCount { get; set; }</text>
+<text x="76" y="2373" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="675">+ double IdleSince { get; set; }</text>
+<text x="76" y="2420" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="675">~ AssetEntry(AsyncOperationHandle handle, double idleSince)</text>
+<rect x="982" y="2230" width="1128" height="351" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="982" y="2284" width="1128" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<rect x="982" y="2447" width="1128" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1546" y="2267" font-size="23" font-weight="710" text-anchor="middle" fill="#161c25" data-fits="1108">PrefabRecord</text>
+<text x="998" y="2315" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="1101">- Dictionary&lt;GameObject, (long Id, long BorrowVersion, InstanceState State)&gt; instances</text>
+<text x="998" y="2344" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="1101">~ string Address</text>
+<text x="998" y="2373" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="1101">+ AsyncOperationHandle Handle</text>
+<text x="998" y="2402" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="1101">+ int RefCount</text>
+<text x="998" y="2431" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="1101">+ double IdleSince</text>
+<text x="998" y="2478" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="1101">~ (long Id, long BorrowVersion) Borrow(GameObject instance)</text>
+<text x="998" y="2507" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="1101">~ bool TryBeginReturn(GameObject instance, long borrowVersion)</text>
+<text x="998" y="2536" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="1101">~ long RemoveInstance(GameObject instance, out bool wasPooled)</text>
+<text x="998" y="2565" font-size="21" font-weight="410" text-anchor="start" fill="#161c25" data-fits="1101"># override void OnRecycle()</text>
+<path d="M298 365 L298 460" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)"/>
+<rect x="228.5" y="395.5" width="139" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="298" y="418.5" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="133">currentUsage</text>
+<path d="M546 580 L687 580" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)"/>
+<rect x="565" y="563" width="102" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="616" y="586" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="96">resources</text>
+<path d="M687 702 L546 702" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)" stroke-dasharray="5 6"/>
+<rect x="563" y="661" width="110" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="618" y="684" font-size="18.5" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="104">onSpawned</text>
+<path d="M298 801 L298 890" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)"/>
+<rect x="260" y="828.5" width="76" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="298" y="851.5" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="70">handle</text>
+<path d="M298 1144 L298 1255" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)"/>
+<rect x="255.5" y="1182.5" width="85" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="298" y="1205.5" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="79">request</text>
+<path d="M50 593 L26 593 Q17 593 17 602 L17 1741 Q17 1750 26 1750 L167 1750 Q176 1750 176 1759 L176 1815" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)"/>
+<rect x="55" y="1733" width="90" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="100" y="1756" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="84">instance</text>
+<path d="M687 932 L636 932 Q627 932 627 941 L627 1356 Q627 1365 618 1365 L546 1365" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)"/>
+<rect x="496" y="1179" width="174" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="583" y="1202" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="168">pendingRequests</text>
+<path d="M1167 416 L1167 315" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classestri)"/>
+<rect x="1059" y="348.5" width="216" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1167" y="371.5" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="210">T = ResourceManager</text>
+<path d="M1167 1202 L1167 1255" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)" marker-start="url(#classescomp)"/>
+<rect x="1195" y="1211.5" width="88" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1239" y="1234.5" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="82">runtime</text>
+<path d="M1647 909 L1790 909" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)"/>
+<rect x="1655" y="867" width="126" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1718" y="890" font-size="18.5" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="120">resourcePools</text>
+<path d="M1647 1049 L1709 1049 Q1718 1049 1718 1058 L1718 1361 Q1718 1370 1727 1370 L1790 1370" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)" stroke-dasharray="5 6"/>
+<rect x="1671" y="1155" width="94" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1718" y="1178" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="88">callback</text>
+<path d="M2023 729 L2023 595" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classestri)" stroke-dasharray="5 6"/>
+<rect x="1937.5" y="649" width="171" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="2023" y="672" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="165">T = GameObject</text>
+<path d="M1990 416 L1990 296" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classestri)"/>
+<path d="M1167 1809 L1167 1901" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)"/>
+<rect x="1097" y="1838" width="140" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1167" y="1861" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="134">entriesByKey</text>
+<path d="M580 1970 L624 1970 Q633 1970 633 1961 L633 1756 Q633 1747 642 1747 L687 1747" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)" stroke-dasharray="5 6"/>
+<rect x="531" y="1769" width="146" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="604" y="1792" font-size="17.7" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="140">instanceResolver</text>
+<path d="M430 2230 L430 2171 Q430 2162 439 2162 L987 2162 Q996 2162 996 2153 L996 2109" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classestri)" stroke-dasharray="5 6"/>
+<path d="M1285 2230 L1285 2109" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classestri)" stroke-dasharray="5 6"/>
+<path d="M1980 2230 L1980 2068" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classestri)"/>
+<path d="M2022 1901 L2022 1747" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classestri)" stroke-dasharray="5 6"/>
+<path d="M60 2638 L170 2638" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)"/>
+<text x="195" y="2646" font-size="22" font-weight="405" text-anchor="start" fill="#161c25">关联</text>
+<path d="M424 2638 L534 2638" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)" marker-start="url(#classescomp)"/>
+<text x="559" y="2646" font-size="22" font-weight="405" text-anchor="start" fill="#161c25">组合</text>
+<path d="M780 2638 L890 2638" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classestri)"/>
+<text x="915" y="2646" font-size="22" font-weight="405" text-anchor="start" fill="#161c25">继承</text>
+<path d="M1130 2638 L1240 2638" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classestri)" stroke-dasharray="5 6"/>
+<text x="1265" y="2646" font-size="22" font-weight="405" text-anchor="start" fill="#161c25">实现接口</text>
+<path d="M1545 2638 L1655 2638" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#classesarrow)" stroke-dasharray="5 6"/>
+<text x="1680" y="2646" font-size="22" font-weight="405" text-anchor="start" fill="#161c25">依赖 / 委托回调</text>
+<text x="2245" y="2645" font-size="20" font-weight="425" text-anchor="end" fill="#46576a" data-fits="327">仅列主链路的关系与成员</text>
+</svg>
+</section>
+<section id="architecture"><svg xmlns="http://www.w3.org/2000/svg" width="2110" height="2218" viewBox="0 0 2110 2218" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" role="img"><title>资源管理架构图</title><defs><marker id="architecturearrow" refX="16" refY="8" markerWidth="18" markerHeight="16" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L16 8 L1 15 L6 8 Z" fill="#777b80"/></marker><marker id="architecturetri" refX="21" refY="9" markerWidth="23" markerHeight="18" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L21 9 L1 17 Z" fill="#fff" stroke="#777b80" stroke-width="1.3"/></marker><marker id="architecturecomp" refX="1" refY="8" markerWidth="22" markerHeight="16" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 8 L11 1 L21 8 L11 15 Z" fill="#777b80"/></marker></defs>
+<rect x="0" y="0" width="2110" height="2218" fill="#fff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="42" y="47" font-size="32" font-weight="680" text-anchor="start" fill="#161c25">资源管理架构图</text>
+<text x="2068" y="46" font-size="21" font-weight="420" text-anchor="end" fill="#424b56" data-fits="1555">Project3D     /     实线：方法调用或访问      ·      虚线：回调或排队后继续      ·      下方单列关闭与重开顺序</text>
+<rect x="38" y="89" width="2034" height="246" fill="#fff" stroke="#9da6b1" stroke-width="1.4" rx="0"/>
+<rect x="38" y="89" width="287" height="48" fill="#eff5fe" stroke="#9da6b1" stroke-width="1.4" rx="0"/>
+<text x="55" y="121" font-size="23" font-weight="620" text-anchor="start" fill="#161c25" data-fits="260">Game  ·  启动与表现</text>
+<rect x="38" y="430" width="2034" height="853" fill="#fff" stroke="#9da6b1" stroke-width="1.4" rx="0"/>
+<rect x="683" y="430" width="703" height="48" fill="#eff5fe" stroke="#9da6b1" stroke-width="1.4" rx="0"/>
+<text x="700" y="462" font-size="23" font-weight="620" text-anchor="start" fill="#161c25" data-fits="676">AddressableResources  ·  ResourceManager</text>
+<rect x="38" y="1380" width="558" height="434" fill="#fff" stroke="#9da6b1" stroke-width="1.4" rx="0"/>
+<rect x="159" y="1380" width="264" height="48" fill="#eff5fe" stroke="#9da6b1" stroke-width="1.4" rx="0"/>
+<text x="176" y="1412" font-size="23" font-weight="620" text-anchor="start" fill="#161c25" data-fits="237">Unity Addressables</text>
+<rect x="663" y="1380" width="791" height="434" fill="#fff" stroke="#9da6b1" stroke-width="1.4" rx="0"/>
+<rect x="819" y="1380" width="166" height="48" fill="#eff5fe" stroke="#9da6b1" stroke-width="1.4" rx="0"/>
+<text x="836" y="1412" font-size="23" font-weight="620" text-anchor="start" fill="#161c25" data-fits="139">资源账本</text>
+<rect x="1520" y="1380" width="552" height="434" fill="#fff" stroke="#9da6b1" stroke-width="1.4" rx="0"/>
+<rect x="1520" y="1380" width="240" height="48" fill="#eff5fe" stroke="#9da6b1" stroke-width="1.4" rx="0"/>
+<text x="1537" y="1412" font-size="23" font-weight="620" text-anchor="start" fill="#161c25" data-fits="213">Prefab  ·  实例库存</text>
+<rect x="38" y="1885" width="2034" height="292" fill="#fff" stroke="#9da6b1" stroke-width="1.4" rx="0"/>
+<rect x="38" y="1885" width="623" height="48" fill="#eff5fe" stroke="#9da6b1" stroke-width="1.4" rx="0"/>
+<text x="55" y="1917" font-size="23" font-weight="620" text-anchor="start" fill="#161c25" data-fits="596">ResourceManager.Release()  ·  关闭与重开</text>
+<rect x="73" y="161" width="366" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="73" y="217" width="366" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="256" y="199" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="342">UnityAppEntry</text>
+<text x="90" y="251" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="336">Awake()   /   Update()</text>
+<text x="90" y="285" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="336">OnApplicationQuit()</text>
+<rect x="613" y="161" width="390" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="613" y="217" width="390" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="808" y="199" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="366">AppMain</text>
+<text x="630" y="251" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="360">TryInit()   /   Tick()</text>
+<text x="630" y="285" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="360">ReleaseServices(startupError)</text>
+<rect x="1115" y="161" width="350" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1115" y="217" width="350" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1290" y="199" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="326">PrefabView</text>
+<text x="1132" y="251" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="320">Load()   /   LoadBound()</text>
+<text x="1132" y="285" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="320">LoadPrefab(...)</text>
+<rect x="1651" y="161" width="384" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1651" y="217" width="384" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1843" y="199" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="360">PrefabResourceUsage</text>
+<text x="1668" y="251" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="354">Start(address)   /   Release()</text>
+<text x="1668" y="285" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="354">OnSpawned(result)</text>
+<path d="M439 231 L613 231" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="495" y="214" width="62" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="526" y="237" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="56">调用</text>
+<path d="M1465 231 L1651 231" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="1487.5" y="214" width="141" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1558" y="237" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="135">currentUsage</text>
+<rect x="75" y="518" width="496" height="177" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="75" y="574" width="496" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="323" y="556" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="472">服务生命周期</text>
+<text x="92" y="608" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="466">Init(host, configuration)</text>
+<text x="92" y="642" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="466">Tick()   /   Release()</text>
+<text x="92" y="676" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="466">EvictIdleEntries(budget)</text>
+<rect x="746" y="518" width="566" height="166" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="746" y="597" width="566" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1029" y="546" font-size="21" font-weight="415" text-anchor="middle" fill="#161c25" data-fits="546">«具体资源类型»</text>
+<text x="1029" y="579" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="542">非 Prefab  ·  公共 API</text>
+<text x="763" y="631" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="536">Load&lt;TAsset&gt;(address, callback, owner)</text>
+<text x="763" y="665" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="536">Release(UObject asset)</text>
+<rect x="1524" y="518" width="508" height="177" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1524" y="574" width="508" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1778" y="556" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="484">Prefab  ·  公共 API</text>
+<text x="1541" y="608" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="478">Spawn(address, callback, owner)</text>
+<text x="1541" y="642" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="478">Prewarm(address, count, callback, owner)</text>
+<text x="1541" y="676" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="478">Recycle(SpawnedInstance instance)</text>
+<path d="M808 304 L808 374 Q808 383 799 383 L332 383 Q323 383 323 392 L323 518" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="447.5" y="366" width="233" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="564" y="389" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="227">Init  /  Tick  /  Release</text>
+<path d="M1843 304 L1843 518" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="1748" y="366" width="190" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1843" y="389" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="184">Spawn  /  Recycle</text>
+<rect x="75" y="815" width="496" height="177" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="75" y="871" width="496" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="323" y="853" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="472">GetOrLoadResource&lt;TAsset&gt;(...)</text>
+<text x="92" y="905" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="466">TryGetHandle(key, out handle)</text>
+<text x="92" y="939" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="466">IsPreviousLoadAlive(key)   /   startingLoads</text>
+<text x="92" y="973" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="466">缓存未命中：StartLoad&lt;TAsset&gt;(address)</text>
+<rect x="746" y="815" width="566" height="177" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="746" y="871" width="566" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1029" y="853" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="542">BeginLoad&lt;TAsset, T&gt;(...)</text>
+<text x="763" y="905" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="536">pendingRequests：按地址和类型合并</text>
+<text x="763" y="939" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="536">RequestHandle.Cancel() 只取消本次请求</text>
+<text x="763" y="973" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="536">失败后主动重试：原批次结束，下一 Tick 继续</text>
+<rect x="746" y="1107" width="566" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="746" y="1163" width="566" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1029" y="1145" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="542">CompleteAssetLoad&lt;TAsset&gt;(...)</text>
+<text x="763" y="1197" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="536">RegisterAssetDelivery(key, value)</text>
+<text x="763" y="1231" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="536">DeliverResult(...)  →  callback(result)</text>
+<rect x="1524" y="1107" width="508" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1524" y="1163" width="508" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1778" y="1145" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="484">CompleteSpawn(...)  /  BeginPrewarm(...)</text>
+<text x="1541" y="1197" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="478">空池时创建克隆；预热由 Tick 推进</text>
+<text x="1541" y="1231" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="478">CreateInstance  /  ActivateBorrowedInstance</text>
+<path d="M1029 684 L1029 815" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="951" y="732" width="156" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1029" y="755" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="150">Load&lt;TAsset&gt;</text>
+<path d="M1662 695 L1662 748 Q1662 757 1653 757 L1257 757 Q1248 757 1248 766 L1248 815" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="1350.5" y="740" width="199" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1450" y="763" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="193">Spawn  /  Prewarm</text>
+<path d="M746 885 L571 885" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="601.5" y="868" width="115" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="659" y="891" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="109">按键取句柄</text>
+<path d="M475 695 L475 741 Q475 750 484 750 L653 750 Q662 750 662 759 L662 832 Q662 841 671 841 L746 841" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)" stroke-dasharray="5 6"/>
+<rect x="493.5" y="733" width="229" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="608" y="756" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="223">Tick  ·  deferredRetries</text>
+<path d="M1029 992 L1029 1107" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)" stroke-dasharray="5 6"/>
+<rect x="963" y="1033" width="132" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1029" y="1056" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="126">Completed</text>
+<path d="M1312 933 L1668 933 Q1677 933 1677 942 L1677 1107" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)" stroke-dasharray="5 6"/>
+<rect x="1420" y="916" width="130" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1485" y="939" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="124">Completed</text>
+<rect x="73" y="1453" width="488" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="73" y="1509" width="488" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="317" y="1491" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="464">Addressables</text>
+<text x="90" y="1543" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="458">LoadAssetAsync&lt;TAsset&gt;(address)</text>
+<text x="90" y="1577" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="458">Release(handle)</text>
+<rect x="73" y="1635" width="488" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="73" y="1691" width="488" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="317" y="1673" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="464">AsyncOperationHandle</text>
+<text x="90" y="1725" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="458">Completed   /   IsValid()</text>
+<text x="90" y="1759" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="458">Status   /   Result   /   OperationException</text>
+<rect x="699" y="1453" width="720" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="699" y="1509" width="720" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1059" y="1491" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="696">ResourceRuntime</text>
+<text x="716" y="1543" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="690">entriesByKey  :  (Address, AssetType) → IResourceReference</text>
+<text x="716" y="1577" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="690">TryTakeFailedResource(...)   /   TryTakeRemainingResource(...)</text>
+<rect x="699" y="1635" width="335" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="699" y="1691" width="335" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="866.5" y="1673" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="311">AssetEntry</text>
+<text x="716" y="1725" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="305">RefCount：未归还交付数</text>
+<text x="716" y="1759" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="305">Handle   /   IdleSince</text>
+<rect x="1084" y="1635" width="335" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1084" y="1691" width="335" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1251.5" y="1673" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="311">PrefabRecord</text>
+<text x="1101" y="1725" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="305">RefCount：登记克隆数</text>
+<text x="1101" y="1759" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="305">Handle   /   IdleSince</text>
+<rect x="1553" y="1453" width="484" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1553" y="1509" width="484" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1795" y="1491" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="460">GameObjectPool</text>
+<text x="1570" y="1543" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="454">Get()   /   Put(GameObject item)</text>
+<text x="1570" y="1577" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="454">TryTakeEvictable(...)   /   Release()</text>
+<rect x="1553" y="1635" width="484" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1553" y="1691" width="484" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1795" y="1673" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="460">PoolManager</text>
+<text x="1570" y="1725" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="454">RegisterPool(pool)</text>
+<text x="1570" y="1759" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="454">ReleaseAndUnregisterPools(selectedPools)</text>
+<path d="M309 992 L309 1341 Q309 1350 318 1350 L466 1350 Q475 1350 475 1359 L475 1453" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="208.5" y="1120" width="201" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="309" y="1143" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="195">StartLoad&lt;TAsset&gt;</text>
+<path d="M571 961 L617 961 Q626 961 626 970 L626 1323 Q626 1332 635 1332 L751 1332 Q760 1332 760 1341 L760 1453" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="534" y="1183" width="184" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="626" y="1206" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="178">RegisterResource</text>
+<path d="M1029 1250 L1029 1453" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="919.5" y="1315" width="221" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1030" y="1338" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="215">RegisterAssetDelivery</text>
+<path d="M1610 1250 L1610 1323 Q1610 1332 1601 1332 L1353 1332 Q1344 1332 1344 1341 L1344 1453" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="1387" y="1315" width="182" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1478" y="1338" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="176">RegisterInstance</text>
+<path d="M1800 1250 L1800 1453" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="1740.5" y="1315" width="119" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1800" y="1338" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="113">Get  /  Put</text>
+<path d="M1974 695 L1974 752 Q1974 761 1983 761 L2043 761 Q2052 761 2052 770 L2052 1412 Q2052 1421 2043 1421 L1999 1421 Q1990 1421 1990 1430 L1990 1453" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="1819" y="831" width="234" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1936" y="854" font-size="19" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="228">可回池：Recycle → Put</text>
+<path d="M77 695 L64 695 Q55 695 55 704 L55 1320 Q55 1329 64 1329 L106 1329 Q115 1329 115 1338 L115 1453" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="60" y="1312" width="166" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="143" y="1335" font-size="20" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="160">Release(handle)</text>
+<path d="M317 1596 L317 1635" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<path d="M1795 1635 L1795 1596" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="1831" y="1598" width="150" height="32" fill="#e0edfc" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1906" y="1621" font-size="18.5" font-weight="430" text-anchor="middle" fill="#161c25" data-fits="144">pool.Release()</text>
+<path d="M871 1596 L871 1635" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<path d="M1251 1596 L1251 1635" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<rect x="74" y="1984" width="388" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="74" y="2040" width="388" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="268" y="2022" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="364">1   结束旧请求与实例</text>
+<text x="91" y="2074" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="358">ReleasePendingRequests()</text>
+<text x="91" y="2108" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="358">清实例账本，再注销池</text>
+<rect x="571" y="1984" width="396" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="571" y="2040" width="396" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="769" y="2022" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="372">2   保护全部旧键</text>
+<text x="588" y="2074" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="366">startingLoads.UnionWith(...)</text>
+<text x="588" y="2108" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="366">再逐项摘除资源条目</text>
+<rect x="1080" y="1984" width="404" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1080" y="2040" width="404" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1282" y="2022" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="380">3   归还旧句柄</text>
+<text x="1097" y="2074" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="374">ReleasePreviousLoad(key, handle)</text>
+<text x="1097" y="2108" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="374">仍有效的句柄记入 retiringLoads</text>
+<rect x="1593" y="1984" width="444" height="143" fill="#e0edfc" stroke="#629aff" stroke-width="1.4" rx="0"/>
+<rect x="1593" y="2040" width="444" height="1.4" fill="#629aff" stroke="none" stroke-width="1.4" rx="0"/>
+<text x="1815" y="2022" font-size="24.5" font-weight="680" text-anchor="middle" fill="#161c25" data-fits="420">4   重开后按键放行</text>
+<text x="1610" y="2074" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="414">同地址且同类型：旧句柄失效后继续</text>
+<text x="1610" y="2108" font-size="22.5" font-weight="420" text-anchor="start" fill="#161c25" data-fits="414">地址或类型不同：不等旧操作</text>
+<path d="M462 2056 L571 2056" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<path d="M967 2056 L1080 2056" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+<path d="M1484 2056 L1593 2056" fill="none" stroke="#777b80" stroke-width="1.6" marker-end="url(#architecturearrow)"/>
+</svg>
+</section>
+</main>
+<script>
+const el=id=>document.getElementById(id), pane=document.querySelector('main'), tabs=[...document.querySelectorAll('[data-tab]')];
+let selected='classes', scale=0;
+function resize(){
+ pane.style.height=(innerHeight-document.querySelector('header').offsetHeight)+'px';
+ const svg=el(selected).querySelector('svg'),width=svg.viewBox.baseVal.width;
+ const size=scale===0?pane.clientWidth:Math.round(scale*width);
+ svg.style.width=size+'px';el('pct').textContent=Math.round(size/width*100)+'%';
+}
+function show(key){
+ selected=key==='architecture'?'architecture':'classes';
+ for(const t of tabs){let active=t.dataset.tab===selected;t.setAttribute('aria-pressed',String(active));el(t.dataset.tab).hidden=!active;}
+ el('source').href=selected+'.svg';scale=0;resize();pane.scrollTo(0,0);
+}
+function zoom(by){const svg=el(selected).querySelector('svg'),old=svg.getBoundingClientRect().width;
+ const x=(pane.scrollLeft+pane.clientWidth/2)/old,y=(pane.scrollTop+pane.clientHeight/2)/old;
+ scale=Math.min(3,Math.max(.1,old/svg.viewBox.baseVal.width*by));resize();
+ const w=svg.getBoundingClientRect().width;pane.scrollTo(x*w-pane.clientWidth/2,y*w-pane.clientHeight/2);}
+tabs.forEach(b=>b.onclick=()=>{location.hash=b.dataset.tab;show(b.dataset.tab)});
+el('plus').onclick=()=>zoom(1.25);el('minus').onclick=()=>zoom(.8);el('fit').onclick=()=>{scale=0;resize()};el('actual').onclick=()=>{scale=1;resize()};
+addEventListener('hashchange',()=>show(location.hash.slice(1)));addEventListener('resize',resize);show(location.hash.slice(1));
+</script></body></html>
