@@ -1,0 +1,369 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2352" height="3136" viewBox="0 0 2352 3136" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<rect width="100%" height="100%" fill="white"/>
+<path d="M1360 108 L1428 108" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(1428 108) rotate(0)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1530 108 L1598 108" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path transform="translate(1598 108) rotate(0)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1700 108 L1768 108" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(1768 108) rotate(0)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1870 108 L1938 108" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path transform="translate(1938 108) rotate(0)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M736 372 L840 372" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(840 372) rotate(0)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M339 584 L339 701" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(339 701) rotate(90)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M618 584 L618 652 L1740 652 L1740 701" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(1740 701) rotate(90)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1394 554 L1394 595 L1900 595 L1900 701" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(1900 701) rotate(90)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M2134 701 L2134 461" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path transform="translate(2134 461) rotate(-90)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M736 825 L840 825" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(840 825) rotate(0)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1616 825 L1512 825" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(1512 825) rotate(180)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M400 1013 L400 1250" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(400 1250) rotate(90)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1176 983 L1176 1250" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path transform="translate(1176 1250) rotate(90)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1952 1163 L1952 1250" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(1952 1250) rotate(90)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M736 1354 L840 1354" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(840 1354) rotate(0)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1616 1354 L1512 1354" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(1512 1354) rotate(180)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1035 1442 L1035 1641 L400 1641 L400 1748" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path transform="translate(400 1748) rotate(90)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1235 1442 L1235 1748" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(1235 1748) rotate(90)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1952 1748 L1952 1652" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(1952 1652) rotate(-90)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M334 1910 L334 2145" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(334 2145) rotate(90)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M998 1940 L998 2040 L519 2040 L519 2145" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path transform="translate(519 2145) rotate(90)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1325 2145 L1325 1940" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path transform="translate(1325 1940) rotate(-90)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1952 2120 L1952 2208" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(1952 2208) rotate(90)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1616 2371 L1585 2371 L1585 1862 L1512 1862" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(1512 1862) rotate(180)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M736 2556 L840 2556" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path transform="translate(840 2556) rotate(0)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M840 2498 L736 2498" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(736 2498) rotate(180)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M930 2667 L930 2718 L400 2718 L400 2782" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path transform="translate(400 2782) rotate(90)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M1738 2670 L1738 2718 L1240 2718 L1240 2782" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path transform="translate(1240 2782) rotate(90)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M2066 2670 L2066 2782" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path transform="translate(2066 2782) rotate(90)" d="M-21 -10.5 L0 0 L-21 10.5Z" fill="white" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M2288 1036 L2322 1036 L2322 2870 L2288 2870" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path transform="translate(2288 2870) rotate(180)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<rect x="64" y="38" width="7" height="77" rx="0" fill="#377ac2" stroke="none" stroke-width="2"/>
+<text x="91" y="77" font-size="42" font-weight="700" text-anchor="start" fill="#16324f">实体与表现工厂 · 类图</text>
+<text x="93" y="114" font-size="22" font-weight="400" text-anchor="start" fill="#416180">+  public       #  protected       ~  internal       −  private       #~  protected internal        ·        仅列与借还相关的成员</text>
+<text x="2288" y="75" font-size="26" font-weight="600" text-anchor="end" fill="#104d90">Project3D    /    01</text>
+<path d="M64 143L2288 143" fill="none" stroke="#aac9e9" stroke-width="1.5" stroke-linejoin="round" />
+<text x="1439" y="115" font-size="21" font-weight="500" text-anchor="start" fill="#416180">继承</text>
+<text x="1609" y="115" font-size="21" font-weight="500" text-anchor="start" fill="#416180">实现</text>
+<text x="1779" y="115" font-size="21" font-weight="500" text-anchor="start" fill="#416180">关联</text>
+<text x="1949" y="115" font-size="21" font-weight="500" text-anchor="start" fill="#416180">依赖</text>
+<text x="2286" y="115" font-size="21" font-weight="500" text-anchor="end" fill="#416180">«A» 抽象类   «I» 接口</text>
+<g id="session">
+<rect x="64" y="182" width="672" height="402" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="64" y="182" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M64 236L736 236" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M64 380L736 380" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="64" y="182" width="672" height="402" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="400" y="218" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">EntitySession</text>
+<text x="82" y="269" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− EntityFactory entities</text>
+<text x="82" y="299" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− ViewFactory views</text>
+<text x="82" y="329" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− Dictionary&lt;long, EntityView&gt; entityViewsById</text>
+<text x="82" y="359" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− bool isClosed</text>
+<text x="82" y="413" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ TEntity Create&lt;TEntity&gt;(long entityId, Vector3 position)</text>
+<text x="82" y="443" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ void RequestView(long entityId, string address)</text>
+<text x="82" y="473" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ void ReplaceView(long entityId, string address)</text>
+<text x="82" y="503" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ bool ReleaseView(long entityId)</text>
+<text x="82" y="533" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ bool TryRelease(long entityId)</text>
+<text x="82" y="563" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ void Close()</text>
+</g>
+<g id="entityview">
+<rect x="840" y="182" width="672" height="372" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="840" y="182" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M840 236L1512 236" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M840 380L1512 380" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="840" y="182" width="672" height="372" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="1176" y="218" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">EntityView</text>
+<text x="858" y="269" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− long entityId</text>
+<text x="858" y="299" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− ViewFactory views</text>
+<text x="858" y="329" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− PrefabView current</text>
+<text x="858" y="359" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− PrefabView pending</text>
+<text x="858" y="413" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void Create(string address, Vector3 position)</text>
+<text x="858" y="443" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void Replace(string address, Vector3 position)</text>
+<text x="858" y="473" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ bool Release()</text>
+<text x="858" y="503" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void Close()</text>
+<text x="858" y="533" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− void ReleasePending()</text>
+</g>
+<g id="ifactory">
+<rect x="1616" y="269" width="672" height="192" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="1616" y="269" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M1616 323L2288 323" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M1616 377L2288 377" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="1616" y="269" width="672" height="192" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="1952" y="305" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">«I»  IFactory&lt;TObject&gt;</text>
+<text x="1952" y="356" font-size="20" font-weight="400" text-anchor="middle" fill="#8ba9c8">—</text>
+<text x="1634" y="410" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ T Create&lt;T&gt;()</text>
+<text x="1634" y="440" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ bool Release(TObject item)</text>
+</g>
+<g id="entityfactory">
+<rect x="64" y="701" width="672" height="312" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="64" y="701" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M64 755L736 755" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M64 839L736 839" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="64" y="701" width="672" height="312" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="400" y="737" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">EntityFactory</text>
+<text x="82" y="788" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− Dictionary&lt;long, Entity&gt; activeEntities</text>
+<text x="82" y="818" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ int ActiveCount { get; }</text>
+<text x="82" y="872" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ TEntity Create&lt;TEntity&gt;(long entityId, Vector3 position)</text>
+<text x="82" y="902" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ bool TryGet(long entityId, out Entity entity)</text>
+<text x="82" y="932" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ bool Release(Entity entity)</text>
+<text x="82" y="962" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ int CopyActiveIds(long[] buffer)</text>
+<text x="82" y="992" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− void RollbackCreate(Entity entity)</text>
+</g>
+<g id="base">
+<rect x="840" y="701" width="672" height="282" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="840" y="701" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M840 755L1512 755" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M840 809L1512 809" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="840" y="701" width="672" height="282" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="1176" y="737" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">«A»  FactoryBase&lt;TObject&gt;</text>
+<text x="858" y="788" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># RecycleFactory Pool { get; }</text>
+<text x="858" y="842" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># FactoryBase(RecycleFactory recycleFactory)</text>
+<text x="858" y="872" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># T Borrow&lt;T&gt;()</text>
+<text x="858" y="902" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># void ReleaseAndRecycle(TObject item)</text>
+<text x="858" y="932" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># void ReleaseObject(TObject item)</text>
+<text x="858" y="962" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># void Submit(TObject item)</text>
+</g>
+<g id="viewfactory">
+<rect x="1616" y="701" width="672" height="462" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="1616" y="701" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M1616 755L2288 755" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M1616 839L2288 839" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="1616" y="701" width="672" height="462" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="1952" y="737" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">ViewFactory</text>
+<text x="1634" y="788" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− Dictionary&lt;ViewObject, List&lt;IViewResource&gt;&gt; activeViews</text>
+<text x="1634" y="818" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− bool isClosed</text>
+<text x="1634" y="872" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ TView Create&lt;TView&gt;()</text>
+<text x="1634" y="902" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ bool Release(ViewObject view)</text>
+<text x="1634" y="932" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ void Close()</text>
+<text x="1634" y="962" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void ReleaseAndReport(ViewObject view)</text>
+<text x="1634" y="992" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ T BorrowResource&lt;T&gt;()</text>
+<text x="1634" y="1022" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void RecycleResource&lt;T&gt;(T resource)</text>
+<text x="1634" y="1052" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ bool TrackResource(ViewObject view, long lifecycleVersion,</text>
+<text x="1668" y="1082" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">IViewResource resource)</text>
+<text x="1634" y="1112" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− void ReleaseDetached(ViewObject view,</text>
+<text x="1668" y="1142" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">List&lt;IViewResource&gt; resources)</text>
+</g>
+<g id="entity">
+<rect x="64" y="1250" width="672" height="282" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="64" y="1250" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M64 1304L736 1304" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M64 1388L736 1388" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="64" y="1250" width="672" height="282" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="400" y="1286" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">«A»  Entity</text>
+<text x="82" y="1337" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ long EntityId { get; private set; }</text>
+<text x="82" y="1367" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ Vector3 Position { get; internal set; }</text>
+<text x="82" y="1421" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void Initialize(long entityId, Vector3 position)</text>
+<text x="82" y="1451" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># void OnCreate()</text>
+<text x="82" y="1481" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># void ReleaseInFactory()</text>
+<text x="82" y="1511" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">#~ void OnRelease()</text>
+</g>
+<g id="object">
+<rect x="840" y="1250" width="672" height="192" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="840" y="1250" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M840 1304L1512 1304" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M840 1358L1512 1358" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="840" y="1250" width="672" height="192" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="1176" y="1286" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">«A»  FactoryObject</text>
+<text x="858" y="1337" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ bool IsEnded { get; internal set; }</text>
+<text x="858" y="1391" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">#~ void ReleaseInFactory()</text>
+<text x="858" y="1421" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># void OnRecycle()</text>
+</g>
+<g id="view">
+<rect x="1616" y="1250" width="672" height="402" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="1616" y="1250" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M1616 1304L2288 1304" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M1616 1418L2288 1418" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="1616" y="1250" width="672" height="402" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="1952" y="1286" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">«A»  ViewObject</text>
+<text x="1634" y="1337" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− long lifecycleVersion</text>
+<text x="1634" y="1367" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ long LifecycleVersion { get; }</text>
+<text x="1634" y="1397" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">#~ ViewFactory Owner { get; private set; }</text>
+<text x="1634" y="1451" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void Begin(ViewFactory owner)</text>
+<text x="1634" y="1481" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># void OnCreate()</text>
+<text x="1634" y="1511" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># void ReleaseInFactory()</text>
+<text x="1634" y="1541" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">#~ void OnRelease()</text>
+<text x="1634" y="1571" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">#~ bool IsLifecycleCurrent(long version)</text>
+<text x="1634" y="1601" font-size="20.7" font-weight="400" text-anchor="start" fill="#16324f"># bool TrackResource(IViewResource resource, long lifecycleVersion)</text>
+<text x="1634" y="1631" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># bool EndResource(IViewResource resource, long lifecycleVersion)</text>
+</g>
+<g id="io">
+<rect x="64" y="1748" width="672" height="162" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="64" y="1748" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M64 1802L736 1802" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M64 1856L736 1856" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="64" y="1748" width="672" height="162" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="400" y="1784" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">«I»  IFactoryObject</text>
+<text x="82" y="1835" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ bool IsEnded { get; }</text>
+<text x="400" y="1889" font-size="20" font-weight="400" text-anchor="middle" fill="#8ba9c8">—</text>
+</g>
+<g id="recyclable">
+<rect x="840" y="1748" width="672" height="192" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="840" y="1748" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M840 1802L1512 1802" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M840 1856L1512 1856" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="840" y="1748" width="672" height="192" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="1176" y="1784" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">«A»  Recyclable</text>
+<text x="858" y="1835" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ bool IsInUse { get; internal set; }</text>
+<text x="892" y="1889" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">void IRecycle.OnRecycle()</text>
+<text x="858" y="1919" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># void OnRecycle()</text>
+</g>
+<g id="prefabview">
+<rect x="1616" y="1748" width="672" height="372" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="1616" y="1748" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M1616 1802L2288 1802" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M1616 1946L2288 1946" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="1616" y="1748" width="672" height="372" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="1952" y="1784" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">PrefabView</text>
+<text x="1634" y="1835" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− ResourceManager resources</text>
+<text x="1634" y="1865" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− PrefabResourceUsage currentUsage</text>
+<text x="1634" y="1895" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ string CurrentAddress { get; private set; }</text>
+<text x="1634" y="1925" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ bool IsBound { get; }</text>
+<text x="1634" y="1979" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ void SetResources(ResourceManager resources)</text>
+<text x="1634" y="2009" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ void LoadBound(string address, Vector3 position,</text>
+<text x="1668" y="2039" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">Action&lt;PrefabView, GameObject&gt; onBound = null,</text>
+<text x="1668" y="2069" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">Action&lt;PrefabView&gt; onFailed = null)</text>
+<text x="1634" y="2099" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">#~ void OnRelease()</text>
+</g>
+<g id="irecycle">
+<rect x="64" y="2145" width="672" height="162" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="64" y="2145" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M64 2199L736 2199" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M64 2253L736 2253" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="64" y="2145" width="672" height="162" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="400" y="2181" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">«I»  IRecycle</text>
+<text x="82" y="2232" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ bool IsInUse { get; }</text>
+<text x="82" y="2286" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ void OnRecycle()</text>
+</g>
+<g id="pool">
+<rect x="840" y="2145" width="672" height="522" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="840" y="2145" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M840 2199L1512 2199" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M840 2343L1512 2343" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="840" y="2145" width="672" height="522" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="1176" y="2181" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">RecycleFactory</text>
+<text x="858" y="2232" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− Dictionary&lt;Type, ObjectPool&lt;IRecycle&gt;&gt; availableByType</text>
+<text x="858" y="2262" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− Queue&lt;IRecycle&gt; pendingRecycles</text>
+<text x="858" y="2292" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− Queue&lt;FactoryObject&gt; failedReleases</text>
+<text x="858" y="2322" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− RecycleFrameDriver frameDriver</text>
+<text x="858" y="2376" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ static RecycleFactory Init()</text>
+<text x="858" y="2406" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ static RecycleFactory Init(Transform host)</text>
+<text x="858" y="2436" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ T Create&lt;T&gt;()</text>
+<text x="858" y="2466" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ void Recycle(Recyclable item)</text>
+<text x="858" y="2496" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ T Borrow&lt;T&gt;()</text>
+<text x="858" y="2526" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void Submit(Recyclable item)</text>
+<text x="858" y="2556" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void Quarantine(FactoryObject failed)</text>
+<text x="858" y="2586" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void ProcessPendingRecycles()</text>
+<text x="858" y="2616" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− void RecycleItem(IRecycle item)</text>
+<text x="858" y="2646" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ void Release()</text>
+</g>
+<g id="usage">
+<rect x="1616" y="2208" width="672" height="462" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="1616" y="2208" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M1616 2262L2288 2262" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M1616 2466L2288 2466" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="1616" y="2208" width="672" height="462" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="1952" y="2244" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">PrefabResourceUsage</text>
+<text x="1634" y="2295" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− PrefabView view</text>
+<text x="1634" y="2325" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− ViewFactory viewFactory</text>
+<text x="1634" y="2355" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− RequestHandle handle</text>
+<text x="1634" y="2385" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− SpawnedInstance instance</text>
+<text x="1634" y="2415" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− int activeCalls</text>
+<text x="1634" y="2445" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− bool canRecycle</text>
+<text x="1634" y="2499" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void Start(string address)</text>
+<text x="1634" y="2529" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void Unbind()</text>
+<text x="1634" y="2559" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ void Release()</text>
+<text x="1634" y="2589" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void EndUse()</text>
+<text x="1634" y="2619" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− void TryRecycle()</text>
+<text x="1634" y="2649" font-size="21" font-weight="400" text-anchor="start" fill="#16324f"># void OnRecycle()</text>
+</g>
+<g id="driver">
+<rect x="64" y="2460" width="672" height="192" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="64" y="2460" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M64 2514L736 2514" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M64 2568L736 2568" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="64" y="2460" width="672" height="192" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="400" y="2496" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">RecycleFrameDriver</text>
+<text x="82" y="2547" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− RecycleFactory factory</text>
+<text x="82" y="2601" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">~ void Bind(RecycleFactory owner)</text>
+<text x="82" y="2631" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− void LateUpdate()</text>
+</g>
+<g id="exception">
+<rect x="64" y="2782" width="672" height="162" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="64" y="2782" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M64 2836L736 2836" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M64 2890L736 2890" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="64" y="2782" width="672" height="162" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="400" y="2818" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">ExceptionService</text>
+<text x="82" y="2869" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">− Action&lt;Exception&gt; destination</text>
+<text x="82" y="2923" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ void Report(Exception exception)</text>
+</g>
+<g id="resource">
+<rect x="840" y="2782" width="672" height="222" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="840" y="2782" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M840 2836L1512 2836" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M840 2890L1512 2890" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="840" y="2782" width="672" height="222" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="1176" y="2818" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">ResourceManager</text>
+<text x="1176" y="2869" font-size="20" font-weight="400" text-anchor="middle" fill="#8ba9c8">—</text>
+<text x="858" y="2923" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ RequestHandle Spawn(string address,</text>
+<text x="892" y="2953" font-size="20.2" font-weight="400" text-anchor="start" fill="#16324f">Action&lt;Result&lt;SpawnedInstance&gt;&gt; callback, UObject owner = null)</text>
+<text x="858" y="2983" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ bool Recycle(SpawnedInstance instance)</text>
+</g>
+<g id="ires">
+<rect x="1616" y="2782" width="672" height="162" rx="0" fill="#f5f9ff" stroke="none" stroke-width="2"/>
+<rect x="1616" y="2782" width="672" height="54" rx="0" fill="#e6f1ff" stroke="none" stroke-width="2"/>
+<path d="M1616 2836L2288 2836" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<path d="M1616 2890L2288 2890" fill="none" stroke="#377ac2" stroke-width="1.6" stroke-linejoin="round" />
+<rect x="1616" y="2782" width="672" height="162" rx="0" fill="none" stroke="#377ac2" stroke-width="2.1"/>
+<text x="1952" y="2818" font-size="26.5" font-weight="650" text-anchor="middle" fill="#104d90">«I»  IViewResource</text>
+<text x="1952" y="2869" font-size="20" font-weight="400" text-anchor="middle" fill="#8ba9c8">—</text>
+<text x="1634" y="2923" font-size="21" font-weight="400" text-anchor="start" fill="#16324f">+ void Release()</text>
+</g>
+<path d="M1512 938 H1545 V1345 Q1561 1354 1545 1363 V1853 Q1561 1862 1545 1871 V2274 H1512" fill="none" stroke="#377ac2" stroke-width="2.25" stroke-linejoin="round" />
+<path transform="translate(1512 2274) rotate(180)" d="M-14 -7 L0 0 L-14 7" fill="none" stroke="#377ac2" stroke-width="2.4" stroke-linejoin="round"/>
+<text x="1531" y="1068" font-size="18" font-weight="500" text-anchor="end" fill="#104d90">Pool</text>
+<text x="2259" y="2750" font-size="20" font-weight="500" text-anchor="end" fill="#104d90">逆序释放凭证</text>
+<path d="M64 3046L2288 3046" fill="none" stroke="#aac9e9" stroke-width="1.5" stroke-linejoin="round" />
+<text x="64" y="3090" font-size="23" font-weight="500" text-anchor="start" fill="#416180">业务对象仅经所属工厂借还。PrefabResourceUsage 是 PrefabView 的嵌套托管凭证，Prefab 实例与 Mono 组件不进入托管池。</text>
+<text x="788" y="356" font-size="20" font-weight="500" text-anchor="middle" fill="#104d90">按 ID</text>
+<text x="355" y="649" font-size="20" font-weight="500" text-anchor="start" fill="#104d90">持有</text>
+<text x="1140" y="640" font-size="20" font-weight="500" text-anchor="middle" fill="#104d90">同一会话创建两个工厂，注入同一个托管池</text>
+<text x="1634" y="583" font-size="20" font-weight="500" text-anchor="middle" fill="#104d90">创建与替换</text>
+<text x="2113" y="545" font-size="20" font-weight="500" text-anchor="end" fill="#104d90">TObject = ViewObject</text>
+<text x="788" y="808" font-size="18" font-weight="500" text-anchor="middle" fill="#104d90">Entity</text>
+<text x="1564" y="808" font-size="17" font-weight="500" text-anchor="middle" fill="#104d90">ViewObject</text>
+<text x="418" y="1142" font-size="20" font-weight="500" text-anchor="start" fill="#104d90">按 ID 登记活动实体</text>
+<text x="1194" y="1130" font-size="20" font-weight="500" text-anchor="start" fill="#104d90">设置 IsEnded，调用自身清理</text>
+<text x="1968" y="1214" font-size="20" font-weight="500" text-anchor="start" fill="#104d90">活动表与 Owner</text>
+<text x="715" y="1627" font-size="20" font-weight="500" text-anchor="middle" fill="#104d90">只读业务状态</text>
+<text x="1249" y="1597" font-size="20" font-weight="500" text-anchor="start" fill="#104d90">继承借用状态</text>
+<text x="762" y="2027" font-size="20" font-weight="500" text-anchor="middle" fill="#104d90">显式实现回收回调</text>
+<text x="1344" y="2050" font-size="20" font-weight="500" text-anchor="start" fill="#104d90">写入 IsInUse</text>
+<text x="1970" y="2172" font-size="20" font-weight="500" text-anchor="start" fill="#104d90">当前请求</text>
+<text x="788" y="2544" font-size="20" font-weight="500" text-anchor="middle" fill="#104d90">帧末</text>
+<text x="788" y="2486" font-size="20" font-weight="500" text-anchor="middle" fill="#104d90">绑定</text>
+<text x="653" y="2705" font-size="20" font-weight="500" text-anchor="middle" fill="#104d90">报告帧末异常</text>
+<text x="1490" y="2705" font-size="20" font-weight="500" text-anchor="middle" fill="#104d90">申请与归还 Prefab 实例</text>
+</svg>

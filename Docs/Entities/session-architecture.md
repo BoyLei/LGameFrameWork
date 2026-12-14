@@ -1,6 +1,8 @@
 # 会话分层设计与交接
 
-> 状态：基础骨架已落地，`AppMain` 已接入 `SessionManager`；`SceneManager` 和 `AoiRouter` 尚未实现。本文是会话模块的持续交接入口，后续模型维护同一份文档，不按模型或轮次另建副本。最近更新：2026-12-09。
+> 状态：基础骨架已落地，`AppMain` 已接入 `SessionManager`；`SceneManager` 和 `AoiRouter` 尚未实现。本文是会话模块的持续交接入口，后续模型维护同一份文档，不按模型或轮次另建副本。最近更新：2026-12-12。
+>
+> 2026-12-12 类型调整：单实体表现集合 `EntityViewSet` → `EntityView`；`ViewInstance` 与 `PrefabResourceView` 合并为 `PrefabView`。
 
 本文回答“实体、View 和服务器/场景生命周期如何划分”，具体源码契约仍以代码和 [实体模块交接](README.md) 为准。
 
@@ -27,13 +29,13 @@
 
 | 类型 | 作用域 | 生命周期 | 说明 |
 | --- | --- | --- | --- |
-| `EntitySession` | 一批实体 | 由持有者关闭 | 公共基类，提供 `Create`、`TryGet`、`RequestView`、`ReleaseView`、`Retire`、`Close`；内部持有本会话的 `EntityFactory` 和 `ViewFactory` |
+| `EntitySession` | 一批实体 | 由持有者关闭 | 公共基类，提供 `Create`、`TryGet`、`RequestView`、`TryGetView`、`ReleaseView`、`TryRelease`、`Close`；内部持有本会话的 `EntityFactory` 和 `ViewFactory` |
 | `PlayerSession` | 无 scope key | 登录到退出 | 常驻主角实体和主 View；不随场景或 AOI 作用域关闭 |
 | `AoiSession` | `InstanceId` | 进入服务器实例到离开 | 服务器 AOI 下发的动态实体；AOI enter/leave 创建和退役 |
 | `SceneContentSession` | `SceneKey` | 场景/区块内容加载到卸载 | 客户端创建的交互物、环境 NPC、场景道具 |
 | `SessionManager` | 全局 | 应用启动到关闭 | 持有 `PlayerSession`，按 scope key 管理 `AoiSession` 和 `SceneContentSession`，提供跨会话查询 |
 
-`EntitySession` 只维护实体 ID 到主模型 View 的一对一关系。一个实体的生命周期长于 View 时，使用 `ReleaseView` 结束表现、保留实体，之后再 `RequestView`。
+`Entity` 与 `EntityView` 共用实体 ID，关系为 1 → 0..1。会话只在第一次请求表现时通过 `EntityFactory` 借出并登记 `EntityView`。`RequestView(id)` 不接收模型地址。视野外仅有逻辑实体；进入视野才由表现按实例 ID 读取此刻的模型地址。实体到表现的持续驱动与变身另行设计；`ReleaseView` 归还该表现、保留实体，之后可重新请求。需同时结束实体时用 [`TryRelease(id)`](factory-lifecycle.md#释放链)：先摘旧表现，由工厂一次释放实体，再关闭旧表现。找不到实体返回 false，清理失败抛出首错。
 
 ## 3. 所有权
 
@@ -49,9 +51,9 @@
 
 每个 `EntitySession` 自己持有：
 
-- `EntityFactory`：本会话的活动实体索引；
+- `EntityFactory`：本会话的活动逻辑实体索引；分别借还逻辑实体与表现协调对象；
 - `ViewFactory`：本会话的 View 生命周期和资源凭证；
-- `Dictionary<long, EntityModelView> mainViews`：本会话实体 ID 到主模型的映射。
+- `Dictionary<long, EntityView> entityViewsById`：按实体 ID 索引表现协调对象。每个 `EntityView` 持有当前和待替换的 `PrefabView`。
 
 这些工厂是**按会话隔离**的，不全局化；否则 `Close` 需要按 Session 过滤实体和 View，作用域会泄漏到全局工厂。
 
@@ -108,16 +110,16 @@ manager.Close();
 ```csharp
 // 玩家：登录时创建实体和 View，切场景不关闭
 player.Create<PlayerEntity>(playerId, position);
-player.RequestView(playerId, playerViewAddress);
+player.RequestView(playerId);
 
 // AOI：服务器实例/AOI 作用域
 aoi.Create<MonsterEntity>(entityId, position);
-aoi.RequestView(entityId, monsterViewAddress);
-aoi.Retire(entityId); // AOI leave
+aoi.RequestView(entityId);
+aoi.TryRelease(entityId); // AOI leave
 
 // 场景内容：客户端生成
 scene.Create<InteractableEntity>(entityId, position);
-scene.RequestView(entityId, interactableViewAddress);
+scene.RequestView(entityId);
 ```
 
 ## 5. 场景切换与 AOI 的典型流程
@@ -128,14 +130,14 @@ Unity 场景卸载会销毁 View 的 GameObject，但服务器可能仍认为实
 
 ```text
 场景卸载前：
-  aoi.ReleaseView(entityId)       // 只结束表现，不 Retire
+  aoi.ReleaseView(entityId)       // 只结束表现，保留实体
   保留 aoi 中的 Entity
 
 新场景加载后：
-  aoi.RequestView(entityId, newAddress)  // 用实体当前状态重新绑定
+  aoi.RequestView(entityId)  // 用实体当前状态重新绑定
 ```
 
-不要调用 `aoi.Retire(entityId)`，否则逻辑实体也被结束。
+不要调用 `aoi.TryRelease(entityId)`，否则逻辑实体也被结束。
 
 ### 5.2 同一张地图进入秘境
 
@@ -149,7 +151,7 @@ Unity 场景卸载会销毁 View 的 GameObject，但服务器可能仍认为实
 
 主角始终在 `PlayerSession`：
 
-- 切场景不 `Retire`；
+- 切场景不 `TryRelease`；
 - View 如果跟场景走，切场景前 `ReleaseView`，新场景 `RequestView`；
 - View 如果常驻，挂到 `DontDestroyOnLoad` 或常驻根节点，当前框架不自动管理这部分。
 
@@ -179,15 +181,15 @@ Unity 场景卸载会销毁 View 的 GameObject，但服务器可能仍认为实
 建议职责：
 
 - 维护 `InstanceId` 到 `AoiSession` 的映射；
-- 收到 AOI enter 时创建实体，AOI leave 时 `Retire`；
+- 收到 AOI enter 时创建实体，AOI leave 时 `TryRelease`；
 - 不按 Unity 场景加载/卸载创建或关闭 AOI 实体；
 - 服务器实例变化时关闭旧 `AoiSession`、创建新 `AoiSession`；
 - 需要跨场景查找时使用 `SessionManager.TryGetEntity` 或 `TryGetAoiSession`。
 
 ### 6.4 Presenter / 玩法层
 
-- 通过 `EntitySession.RequestView` / `ReleaseView` 控制主模型；
-- 当前 `RequestView` 返回 `void`，没有 `TryGetView`、`ViewBound`、`ViewReleased` 通知；设计文档 §5.2 的 Presenter 方案尚未落地；
+- 通过 `EntitySession.RequestView(id)` / `ReleaseView(id)` 管理表现存在与否；`TryGetView` 可查询当前已绑定的 `PrefabView`；
+- `RequestView` 仍返回 `void`，没有 `ViewBound`、`ViewReleased` 通知；设计文档 §5.2 的 Presenter 方案尚未落地；
 - 不要因为 Read View 暂不可用就把玩法事件塞进 `EntitySession`。
 
 ## 7. 当前实现状态与验证
@@ -197,18 +199,20 @@ Unity 场景卸载会销毁 View 的 GameObject，但服务器可能仍认为实
 - `EntitySession` 取消 `sealed`，作为角色会话公共基类；
 - `PlayerSession`、`AoiSession`、`SceneContentSession`、`SessionManager` 基础骨架；
 - `AppMain.Sessions` 初始化和释放；
-- `SessionManagerTests` 4 项：scope 重复拒绝、跨 Session ID 查找、关闭场景会话不影响玩家/AOI、`Close` 幂等；
-- `QualityResourceConfigTests` 增加 AppMain 会话初始化断言。
 
-验证记录（2026-12-09）：
-
-- 隔离托管测试 **46/46 通过**（42 + `SessionManagerTests` 4）。证据：`/Users/dl/.cache/agent-standards/codebuddy/entity-session-scopes-20261209/`。
-- Unity EditMode 定向 **47/47 通过**（`SessionManagerTests` 4、`QualityResourceConfigTests` 9、`EntityFactoryTests` 15、`EntitySessionLifecycleTests` 7、`ViewFactoryTests` 12），0 失败、0 跳过；证据：`/Users/dl/.cache/agent-standards/codebuddy/entity-session-appmain-20261209/` 下 `unity-*.json`。
 - PlayMode、真实 Prefab/Addressables 集成未验证。
 
 ## 8. 已知限制
 
-1. `RequestView` 返回 `void`，Presenter 无法在加载前拿到 `EntityModelView`；没有 View 绑定/释放通知。
+### 8.1 2026-12-10 已确认方向（未实现）
+
+- AOI 实体的创建/销毁由服务器 AOI enter/leave 控制，不随 Unity 场景切换退役；场景卸载只结束表现并保留实体。
+- `SceneManager` 负责场景/区块生命周期；卸载场景时关闭对应 `SceneContentSession`，不关闭 `AoiSession` 或 `PlayerSession`。
+- Player 和 AOI 的 View 应挂在常驻根节点下（对标 Stars 的 `DotRemoveRoot` / `RemoveRoot`），SceneContent 的 View 使用场景根；根节点需要 `DontDestroyOnLoad`。
+- 当前资源服务激活实例时仍执行 `SetParent(null)`，Session 没有 root 参数；以上方向尚未落地。
+
+
+1. `RequestView` 返回 `void`。Presenter 通过 `TryGetView` 查询已绑定的 `PrefabView`，绑定和释放通知尚未提供。
 2. `SessionManager.TryGetEntity` 是线性跨会话查找；实体量或会话数增大后需要全局 ID→Session 索引。
 3. 没有 Session 间实体转移 API；跨区块/跨场景实体需要“旧会话退役、新会话重建”，或放进持久会话。
 4. 没有统一处理 View 的 `DontDestroyOnLoad`、场景根节点和父节点切换。
@@ -223,23 +227,6 @@ Unity 场景卸载会销毁 View 的 GameObject，但服务器可能仍认为实
 4. 跨区块实体的策略：退役重建、持久会话，还是以后增加转移 API。
 5. 主角 View 是常驻还是随场景重建；常驻时的场景根节点和 `DontDestroyOnLoad` 归属。
 6. View 挂载的父节点由谁决定：资源服务、SceneManager 还是 ViewFactory。
-
-## 10. 接手顺序（给其他 agent）
-
-1. 先读 [实体模块交接](README.md) 和本文，核对当前工作区、源码和测试；不要只信文档。
-2. 先确认 Unity 已编译通过；`Assets/Game/Runtime/Features/Entities/Motion/PathFollower.cs` 不属于会话模块，不要为了让测试通过而修改或回退它。
-3. 先跑以下定向 EditMode 测试：
-
-   ```bash
-   ./Tools/run_unity_tests.sh LGame.Game.Tests.SessionManagerTests 600
-   ./Tools/run_unity_tests.sh LGame.Game.Tests.EntityFactoryTests 600
-   ./Tools/run_unity_tests.sh LGame.Game.Tests.EntitySessionLifecycleTests 600
-   ./Tools/run_unity_tests.sh LGame.Game.Tests.ViewFactoryTests 600
-   ```
-
-4. 再检查 `QualityResourceConfigTests` 中 AppMain 初始化/释放断言。
-5. 接入 `SceneManager` / `AoiRouter` 时，先定 scope key 和关闭顺序，再动代码；不要直接把 AOI 实体塞进 `SceneContentSession`。
-6. 保持“一个实体只属于一个 Session”；不要在多个 Session 里复制同一个 Entity，也不要绕过 `SessionManager` 重新创建同名 scope。
 
 ## 11. 关联文档
 
