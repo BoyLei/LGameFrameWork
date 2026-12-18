@@ -8,14 +8,26 @@ namespace LGame.Game.Tests
     public sealed class EntityViewAddressTests
     {
         [Test]
+        public void ReadsCurrentAppearanceByIdInsteadOfCachingByType()
+        {
+            string firstAddress = "first";
+            var resolver = new EntityViewAddressResolver(id => id == 11 ? firstAddress : "second");
+
+            Assert.That(resolver.Resolve(11, typeof(TestEntity)), Is.EqualTo("first"));
+            Assert.That(resolver.Resolve(12, typeof(TestEntity)), Is.EqualTo("second"));
+            firstAddress = "first-updated";
+            Assert.That(resolver.Resolve(11, typeof(TestEntity)), Is.EqualTo("first-updated"));
+        }
+
+        [Test]
         public void UsesFallbackConfiguredByEntityType()
         {
             var catalog = new EntityViewAddressCatalog(true, new[] { "fallback/view" });
             var fallbacks = new EntityViewFallbackTable();
             fallbacks.Register(typeof(TestEntity), "fallback/view");
-            var resolver = new EntityViewAddressResolver(catalog, fallbacks);
+            var resolver = new EntityViewAddressResolver(_ => "missing/view", catalog, fallbacks);
 
-            Assert.That(resolver.Resolve(typeof(TestEntity), "missing/view"), Is.EqualTo("fallback/view"));
+            Assert.That(resolver.Resolve(11, typeof(TestEntity)), Is.EqualTo("fallback/view"));
         }
 
         [Test]
@@ -23,33 +35,33 @@ namespace LGame.Game.Tests
         {
             var catalog = new EntityViewAddressCatalog(true, Array.Empty<string>());
             var fallbacks = new EntityViewFallbackTable();
-            var resolver = new EntityViewAddressResolver(catalog, fallbacks);
+            var resolver = new EntityViewAddressResolver(_ => "missing/view", catalog, fallbacks);
 
             Assert.Throws<InvalidOperationException>(
-                () => resolver.Resolve(typeof(TestEntity), "missing/view"));
+                () => resolver.Resolve(11, typeof(TestEntity)));
         }
 
         [Test]
         public void DisabledCatalogSkipsValidation()
         {
             var catalog = new EntityViewAddressCatalog(false, Array.Empty<string>());
-            var resolver = new EntityViewAddressResolver(catalog);
+            var resolver = new EntityViewAddressResolver(_ => "missing/view", catalog);
 
-            Assert.That(resolver.Resolve(typeof(TestEntity), "missing/view"), Is.EqualTo("missing/view"));
+            Assert.That(resolver.Resolve(11, typeof(TestEntity)), Is.EqualTo("missing/view"));
         }
 
         [Test]
         public void UsesPrimaryWhenPresent()
         {
             var catalog = new EntityViewAddressCatalog(true, new[] { "primary/view" });
-            var resolver = new EntityViewAddressResolver(catalog);
+            var resolver = new EntityViewAddressResolver(_ => "primary/view", catalog);
 
-            Assert.That(resolver.Resolve(typeof(TestEntity), "primary/view"), Is.EqualTo("primary/view"));
+            Assert.That(resolver.Resolve(11, typeof(TestEntity)), Is.EqualTo("primary/view"));
         }
 
         private sealed class TestEntity : Entity
         {
-            protected internal override void OnRelease()
+            protected override void OnRelease()
             {
             }
         }

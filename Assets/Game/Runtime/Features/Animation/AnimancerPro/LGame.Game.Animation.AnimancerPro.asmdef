@@ -1,0 +1,8 @@
+{
+  "name": "LGame.Game.Animations.AnimancerPro",
+  "rootNamespace": "LGame.Game.Animations",
+  "references": [
+    "LGame.Game",
+    "Animancer"
+  ]
+}

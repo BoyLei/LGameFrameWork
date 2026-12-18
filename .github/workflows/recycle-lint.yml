@@ -1,0 +1,27 @@
+name: Recycle lint
+
+on:
+  pull_request:
+    paths:
+      - 'Assets/Game/Runtime/**'
+      - 'Assets/LGameFramework/Runtime/**'
+      - 'Assets/LGameFramework/Tests/EditMode/**'
+      - 'Assets/Game/Tests/EditMode/**'
+      - 'Assets/Game/Tests/PlayMode/**'
+      - 'Assets/LGameFramework/AddressableResources-Source/Runtime/**'
+      - 'Tools/RecycleLint/**'
+      - 'Tools/recycle_lint.py'
+      - '.github/workflows/recycle-lint.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  recycle-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: python3 Tools/recycle_lint.py --check

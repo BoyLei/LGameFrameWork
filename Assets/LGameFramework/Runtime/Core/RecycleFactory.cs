@@ -97,7 +97,12 @@ namespace LGameFramework.Core
             Submit(item);
         }
 
-        internal void Submit(Recyclable item)
+        internal void Recycle(FactoryObject item)
+        {
+            Submit(item);
+        }
+
+        private void Submit(Recyclable item)
         {
             if (item == null)
             {
@@ -113,7 +118,7 @@ namespace LGameFramework.Core
             pendingRecycles.Enqueue(item);
         }
 
-        /// <summary>结束失败对象的借用，隔离至对应回收批次，不重试清理，也不允许复借。</summary>
+        /// <summary>结束失败对象的借用，隔离至帧末或关闭，不重试清理，也不允许复借。</summary>
         internal void Quarantine(FactoryObject failed)
         {
             failed.IsInUse = false;
@@ -125,38 +130,18 @@ namespace LGameFramework.Core
         internal void ProcessPendingRecycles()
         {
             int count = pendingRecycles.Count;
-            int failedCount = failedReleases.Count;
             for (int index = 0; index < count; index++)
             {
                 RecycleItem(pendingRecycles.Dequeue());
             }
 
-            if (pendingRecycles.Count == 0)
-            {
-                failedReleases.Clear();
-                return;
-            }
-
-            // 回调中新增的普通归还留到下一批，对应的隔离记录也必须保留。
-            for (int index = 0; index < failedCount; index++)
-            {
-                failedReleases.Dequeue();
-            }
+            failedReleases.Clear();
         }
 
         /// <summary>工厂主动回收单个对象：调用对象的被动清理回调，成功后按实际类型入池；失败报告后丢弃。</summary>
         /// <param name="item">已从待回收队列取出的对象。</param>
         private void RecycleItem(IRecycle item)
         {
-            // 即使调用方违规提前提交，清理失败的同一实例也不能进入库存。
-            foreach (FactoryObject failed in failedReleases)
-            {
-                if (ReferenceEquals(item, failed))
-                {
-                    return;
-                }
-            }
-
             try
             {
                 item.OnRecycle();

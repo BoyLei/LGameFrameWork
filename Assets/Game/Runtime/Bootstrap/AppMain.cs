@@ -14,6 +14,7 @@ public sealed class AppMain : ServiceModule<AppMain>
     private ExceptionService exceptions;
     private PoolManager pools;
     private RecycleFactory recycleFactory;
+    private GameObject fxStagingRoot;
 
     /// <summary>由应用持有的资源服务，使用启动时的品质配置。</summary>
     public ResourceManager Resources { get; private set; }
@@ -30,7 +31,14 @@ public sealed class AppMain : ServiceModule<AppMain>
             recycleFactory = RecycleFactory.Init(host);
             pools = PoolManager.Init(configuration.DestroyBudget);
             Resources = ResourceManager.Init(host, configuration);
-            Sessions = new SessionManager(Resources, recycleFactory);
+            fxStagingRoot = new GameObject("FX Pending Model (Hidden)");
+            fxStagingRoot.SetActive(false);
+            if (Application.isPlaying)
+            {
+                UnityEngine.Object.DontDestroyOnLoad(fxStagingRoot);
+            }
+
+            Sessions = new SessionManager(Resources, recycleFactory, null, null, fxStagingRoot.transform);
         }
         catch (Exception startupError)
         {
@@ -68,11 +76,13 @@ public sealed class AppMain : ServiceModule<AppMain>
     private void ReleaseServices(Exception startupError)
     {
         SessionManager sessions = Sessions;
+        GameObject stagingRoot = fxStagingRoot;
         ResourceManager resources = Resources;
         PoolManager poolManager = pools;
         RecycleFactory factory = recycleFactory;
         ExceptionService reports = exceptions;
         Sessions = null;
+        fxStagingRoot = null;
         Resources = null;
         pools = null;
         recycleFactory = null;
@@ -104,6 +114,21 @@ public sealed class AppMain : ServiceModule<AppMain>
             Close(sessions.Close);
         }
 
+        if (stagingRoot != null)
+        {
+            Close(() =>
+            {
+                if (Application.isPlaying)
+                {
+                    UnityEngine.Object.Destroy(stagingRoot);
+                }
+                else
+                {
+                    UnityEngine.Object.DestroyImmediate(stagingRoot);
+                }
+            });
+        }
+
         if (resources != null)
         {
             Close(resources.Release);
@@ -130,5 +155,6 @@ public sealed class AppMain : ServiceModule<AppMain>
     {
         pools.Tick();
         Resources.Tick();
+        Sessions?.Fx.Tick(Time.deltaTime);
     }
 }

@@ -20,20 +20,7 @@ namespace LGameFramework.Core
             return item;
         }
 
-        /// <summary>对象自身清理成功就提交回收；失败则隔离并抛出原异常。提交错误不属于清理失败。</summary>
-        protected void ReleaseAndRecycle(TObject item)
-        {
-            ReleaseObject(item);
-            Submit(item);
-        }
-
-        /// <summary>对象自身已清理成功，且具体工厂已处理完关联凭证时提交回收。</summary>
-        protected void Submit(TObject item)
-        {
-            Pool.Submit(item);
-        }
-
-        /// <summary>结束自身，失败时隔离并重抛。View 需要在此后先释放凭证，再提交回收。</summary>
+        /// <summary>结束对象自身。成功归还到待回收队列，失败隔离并保留原异常。</summary>
         protected void ReleaseObject(TObject item)
         {
             item.IsEnded = true;
@@ -46,6 +33,8 @@ namespace LGameFramework.Core
                 Pool.Quarantine(item);
                 throw;
             }
+
+            Pool.Recycle(item);
         }
     }
 }

@@ -46,6 +46,10 @@ CSharpCompilation compilation = CSharpCompilation.Create("RecycleLint", trees,
     new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 INamedTypeSymbol factory = compilation.GetTypeByMetadataName("LGameFramework.Core.FactoryBase`1");
 int errors = !listMembers && config.Rules.EntityHookCreation.Enabled ? CheckEntityHooks() : 0;
+if (!listMembers && config.Rules.FactorySubmission.Enabled)
+{
+    errors += CheckFactorySubmission();
+}
 if (!listMembers && !rule.Enabled)
 {
     Console.WriteLine("RecycleLint: OnRelease 规则已关闭，未执行该检查。");
@@ -414,6 +418,13 @@ bool CheckCleanup(CleanupCheck check, ISymbol target)
         return false;
     }
 
+    if (check.ScopeFlag)
+    {
+        return target is IFieldSymbol { DeclaredAccessibility: Accessibility.Private } field &&
+            field.Type.SpecialType == SpecialType.System_Boolean && Same(owner, field.ContainingType) &&
+            CleanupFlow.IsScopedFlag(compilation, source, field);
+    }
+
     IParameterSymbol receiver = candidates[0].Parameters.FirstOrDefault(parameter => parameter.Name == check.Receiver);
     INamedTypeSymbol beforeOwner = check.BeforeOwner == null ? owner : compilation.GetTypeByMetadataName(check.BeforeOwner);
     return new CleanupFlow(compilation, owner, target, receiver, check.ExpectTrue, check.BeforeCall, beforeOwner)
@@ -504,5 +515,54 @@ static bool Same(ISymbol left, ISymbol right) => SymbolEqualityComparer.Default.
 static MethodDeclarationSyntax SourceMethod(IMethodSymbol method) => method?.DeclaringSyntaxReferences
     .Select(item => item.GetSyntax()).OfType<MethodDeclarationSyntax>()
     .FirstOrDefault(item => item.Body != null || item.ExpressionBody != null);
+
+// 限制能触达绕过正常释放流程的提交入口；不在运行时扫描失败池。
+int CheckFactorySubmission()
+{
+    INamedTypeSymbol recyclePool = compilation.GetTypeByMetadataName("LGameFramework.Core.RecycleFactory");
+    INamedTypeSymbol businessObject = compilation.GetTypeByMetadataName("LGameFramework.Core.FactoryObject");
+    if (factory == null || recyclePool == null || businessObject == null)
+    {
+        Console.Error.WriteLine("error P3D004: 无法解析业务对象的回收入口。");
+        return 1;
+    }
+
+    int violations = 0;
+    foreach (SyntaxTree tree in trees)
+    {
+        var model = compilation.GetSemanticModel(tree);
+        foreach (var name in tree.GetRoot().DescendantNodes().OfType<SimpleNameSyntax>())
+        {
+            if (name.Identifier.ValueText != "Recycle")
+            {
+                continue;
+            }
+
+            SyntaxNode expression = name.Parent is MemberAccessExpressionSyntax member && member.Name == name
+                ? member : name.Parent is MemberBindingExpressionSyntax binding ? binding : name;
+            var info = model.GetSymbolInfo(expression);
+            var method = info.Symbol as IMethodSymbol;
+            if (method == null || !Same(method.ContainingType, recyclePool) ||
+                method.Parameters.Length != 1 || !Same(method.Parameters[0].Type, businessObject))
+            {
+                continue;
+            }
+
+            var caller = model.GetEnclosingSymbol(name.SpanStart) as IMethodSymbol;
+            if (expression.Parent is InvocationExpressionSyntax call && call.Expression == expression &&
+                Same(caller?.ContainingType.OriginalDefinition, factory) && caller?.Name == "ReleaseObject")
+            {
+                continue;
+            }
+
+            var start = name.GetLocation().GetLineSpan().StartLinePosition;
+            Console.Error.WriteLine($"{Relative(tree)}:{start.Line + 1}:{start.Character + 1}: error P3D004: " +
+                "业务对象必须通过工厂的释放流程提交回收，不能直接调用或转交回收入口。");
+            violations++;
+        }
+    }
+
+    return violations;
+}
 
 internal sealed record MemberEntry(string Type, string DeclaredBy, string Name, string Kind, string File, int Line, string CheckAt, string SkipReason);

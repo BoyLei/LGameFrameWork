@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace AddressableResources
 {
-    /// <summary>维护一个地址的空闲库存，并按入池时间和容量交出待淘汰的节点。</summary>
-    internal sealed class GameObjectPool : IObjectPool<GameObject>
+    /// <summary>仅向通用管理器登记非泛型池；借还由资源层同步更新实例账本。</summary>
+    internal sealed class GameObjectPool : IObjectPool
     {
         internal const float InheritIdleSeconds = -1f;
 
@@ -29,14 +29,14 @@ namespace AddressableResources
             Capacity = capacity;
         }
 
-        public void Put(GameObject item)
+        internal void Put(GameObject item)
         {
             var node = new LinkedListNode<(GameObject Instance, double IdleSince)>((item, Time.realtimeSinceStartupAsDouble));
             idleNodes.Add(item, node);
             idleInstances.AddLast(node);
         }
 
-        public GameObject Get()
+        internal GameObject Get()
         {
             while (idleInstances.Last != null)
             {

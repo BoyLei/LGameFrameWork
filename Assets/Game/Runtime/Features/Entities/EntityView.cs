@@ -1,210 +1,308 @@
 using System;
+using System.Runtime.ExceptionServices;
 using AddressableResources;
 using LGame.Game.Views;
+using LGameFramework.Core;
 using UnityEngine;
 
 namespace LGame.Game.Entities
 {
-    /// <summary>持有一个实体的表现集合，并协调新旧主实例的无缝替换。</summary>
-    /// <remarks>
-    /// 由 EntitySession 创建和关闭，仅限 Unity 主线程使用。
-    /// 替换时旧实例继续显示；新实例完成绑定后才解绑并归还旧实例。新实例失败时保留旧实例。
-    /// 本类只管理 View 和请求地址，不持有逻辑实体，也不处理武器挂点。
-    /// </remarks>
-    internal sealed class EntityView
+    /// <summary>按实体 ID 选址并管理两个主模型槽，仅通知本次表现的同步切换和结束。</summary>
+    /// <remarks>仅限 Unity 主线程使用，不负责配装或变身业务。</remarks>
+    internal sealed class EntityView : FactoryObject
     {
-        private readonly long entityId;
-        private readonly Type entityType;
-        private readonly ResourceManager resources;
-        private readonly ViewFactory views;
-        private readonly EntityViewAddressResolver addressResolver;
+        private long entityId;
+        private Type entityType;
+        private ResourceManager resources;
+        private ViewFactory views;
+        private EntityViewAddressResolver addressResolver;
 
         private PrefabView current;
-        private PrefabView pending;
-        private bool isClosed;
+        private PrefabView standby;
+        private string desiredAddress;
+        private Vector3 desiredPosition;
+        private bool applyingModel;
+        private bool initialModelFailed;
+        private EntityPresentation presentation;
 
-        /// <summary>为一个实体创建表现集合；此时尚未发起加载。</summary>
-        internal EntityView(
-            long entityId,
-            Type entityType,
-            ResourceManager resources,
-            ViewFactory views,
-            EntityViewAddressResolver addressResolver)
+        internal EntityPresentation Presentation
         {
+            get => presentation;
+            set
+            {
+                presentation = value;
+                if (initialModelFailed)
+                {
+                    presentation?.SetInitialModelLoadFailed(true);
+                }
+            }
+        }
+
+        internal EntityFactory Owner { get; private set; }
+
+        public EntityView()
+        {
+        }
+
+        /// <summary>初始化本次借用；此时尚未发起加载。</summary>
+        internal void Initialize(
+            EntityFactory owner, long entityId, Type entityType, ResourceManager resources,
+            ViewFactory views, EntityViewAddressResolver addressResolver)
+        {
+            Owner = owner;
             this.entityId = entityId;
-            this.entityType = entityType ?? throw new ArgumentNullException(nameof(entityType));
-            this.resources = resources ?? throw new ArgumentNullException(nameof(resources));
-            this.views = views ?? throw new ArgumentNullException(nameof(views));
+            this.entityType = entityType;
+            this.resources = resources;
+            this.views = views;
             this.addressResolver = addressResolver;
         }
 
-        /// <summary>当前已绑定的主表现；尚未绑定时为 null。</summary>
         internal PrefabView CurrentView => current != null && current.IsBound ? current : null;
 
-        /// <summary>是否存在当前或待替换的表现。</summary>
-        internal bool HasView => current != null || pending != null;
+        internal bool HasView => current != null || standby != null;
 
-        /// <summary>创建唯一的主表现；已有当前或待替换表现时失败。</summary>
-        internal void Create(string address, Vector3 position)
+        /// <summary>按当前外观地址匹配两个主模型槽。</summary>
+        internal void RequestModel(Vector3 position)
         {
             EnsureOpen();
-            if (HasView)
+            if (addressResolver == null)
             {
-                throw new InvalidOperationException("The entity already has a view request or bound view.");
+                throw new InvalidOperationException("A current model address resolver is required to request a view.");
             }
 
-            PrefabView view = views.Create<PrefabView>();
-            current = view;
+            desiredAddress = addressResolver.Resolve(entityId, entityType);
+            desiredPosition = position;
+            if (initialModelFailed)
+            {
+                initialModelFailed = false;
+                Presentation?.SetInitialModelLoadFailed(false);
+            }
+
+            ApplyDesiredModel();
+        }
+
+        // 加载、迁挂和显隐可能同步回调；重入只更新目标，由外层继续处理。
+        private void ApplyDesiredModel()
+        {
+            if (IsEnded || applyingModel)
+            {
+                return;
+            }
+
+            applyingModel = true;
             try
             {
-                Load(view, address, position);
+                while (!IsEnded)
+                {
+                    string target = desiredAddress;
+                    if (CurrentView?.InstanceRoot != null && current.CurrentAddress == target)
+                    {
+                        return;
+                    }
+
+                    if (standby?.CurrentAddress != target)
+                    {
+                        LoadStandby(target);
+                    }
+
+                    if (!IsEnded && desiredAddress == target && standby?.IsBound == true)
+                    {
+                        SwitchToStandby();
+                    }
+
+                    if (desiredAddress == target)
+                    {
+                        return;
+                    }
+                }
+            }
+            finally
+            {
+                applyingModel = false;
+            }
+        }
+
+        private void LoadStandby(string address)
+        {
+            bool needsView = standby == null;
+            PrefabView model = standby ??= views.Create<PrefabView>();
+            try
+            {
+                if (needsView)
+                {
+                    model.SetResources(resources);
+                }
+
+                Presentation?.ForgetModel(model.InstanceRoot);
+                model.LoadHidden(address, desiredPosition, HandleStandbyReady, HandleStandbyFailed);
             }
             catch
             {
-                if (ReferenceEquals(current, view))
-                {
-                    current = null;
-                }
-
-                views.ReleaseAndReport(view);
+                HandleStandbyFailed(model, address);
                 throw;
             }
         }
 
-        /// <summary>加载新主表现；新实例绑定成功后释放旧实例，失败时保留旧实例。</summary>
-        internal void Replace(string address, Vector3 position)
+        private void HandleStandbyReady(PrefabView model, GameObject _)
         {
-            EnsureOpen();
-            if (CurrentView == null)
+            // PrefabView 已确认本次资源凭证；这里只判断实体槽与最新目标。
+            if (ReferenceEquals(standby, model) && model.CurrentAddress == desiredAddress)
             {
-                throw new InvalidOperationException("The entity has no main view to replace.");
-            }
-
-            if (pending != null)
-            {
-                ReleasePending();
-            }
-
-            PrefabView view = views.Create<PrefabView>();
-            pending = view;
-            try
-            {
-                Load(view, address, position);
-            }
-            catch
-            {
-                if (ReferenceEquals(pending, view))
-                {
-                    pending = null;
-                }
-
-                views.ReleaseAndReport(view);
-                throw;
+                ApplyDesiredModel();
             }
         }
 
-        /// <summary>结束当前和待替换表现，返回是否释放了至少一个实例。</summary>
-        internal bool Release()
+        private void HandleStandbyFailed(PrefabView model)
         {
+            HandleStandbyFailed(model, model.CurrentAddress);
+        }
+
+        private void HandleStandbyFailed(PrefabView model, string address)
+        {
+            if (IsEnded || !ReferenceEquals(standby, model))
+            {
+                return;
+            }
+
+            standby = null;
+            ViewFactory factory = views;
+            try
+            {
+                // 只终止无旧模型可用的当前位置请求；候选失败不影响正在使用的旧槽。
+                if (address == desiredAddress && CurrentView?.InstanceRoot == null)
+                {
+                    initialModelFailed = true;
+                    Presentation?.SetInitialModelLoadFailed(true);
+                }
+            }
+            finally
+            {
+                factory.ReleaseAndReport(model);
+            }
+        }
+
+        private void SwitchToStandby()
+        {
+            PrefabView next = standby;
+            GameObject root = next.InstanceRoot;
+            if (root == null)
+            {
+                HandleStandbyFailed(next);
+                return;
+            }
+
             PrefabView previous = current;
+            current = next;
+            standby = previous;
+            root.transform.position = desiredPosition;
+
+            // 激活会同步触发 OnEnable。新建的表现只登记当前模型，不接管本次旧层渲染闸。
+            EntityPresentation presentation = Presentation;
+            presentation?.StageModel(root);
+            if (IsEnded)
+            {
+                return;
+            }
+
+            // 先激活被独立锁住渲染的新层级，禁止把外层挂点迁到 inactive 子树。
+            root.SetActive(true);
+            if (IsEnded)
+            {
+                return;
+            }
+
+            presentation?.Rebind(root, next.CurrentAddress);
+            if (IsEnded)
+            {
+                return;
+            }
+
+            GameObject previousRoot = previous?.InstanceRoot;
+            if (previousRoot != null)
+            {
+                presentation?.PublishModel(previousRoot, false);
+                previousRoot.SetActive(false);
+            }
+
+            if (!IsEnded)
+            {
+                presentation?.PublishModel(root, true);
+            }
+        }
+
+        /// <summary>先结束本次表现挂接，再归还两个主模型；保留第一个清理异常。</summary>
+        protected override void ReleaseInFactory()
+        {
+            PrefabView lastCurrent = current;
+            PrefabView lastStandby = standby;
+            EntityPresentation lastPresentation = Presentation;
             current = null;
-            bool hadView = previous != null || pending != null;
+            standby = null;
+            Presentation = null;
+            desiredAddress = null;
+            desiredPosition = default;
+            initialModelFailed = false;
+
+            Exception firstError = null;
             try
             {
-                ReleasePending();
-            }
-            catch
-            {
-                views.ReleaseAndReport(previous);
-                throw;
-            }
-
-            if (previous != null)
-            {
-                views.Release(previous);
-            }
-
-            return hadView;
-        }
-
-        /// <summary>结束全部表现并拒绝后续创建；可以重复调用。</summary>
-        internal void Close()
-        {
-            if (isClosed)
-            {
-                return;
-            }
-
-            isClosed = true;
-            Release();
-        }
-
-        private void Load(PrefabView view, string address, Vector3 position)
-        {
-            string resolvedAddress = addressResolver == null
-                ? address
-                : addressResolver.Resolve(entityType, address);
-            view.SetResources(resources);
-            view.LoadBound(resolvedAddress, position, HandleBound, HandleFailed);
-        }
-
-        private void HandleBound(PrefabView view, GameObject _)
-        {
-            if (isClosed)
-            {
-                if (!view.IsEnded)
+                try
                 {
-                    views.ReleaseAndReport(view);
+                    lastPresentation?.Close();
+                }
+                catch (Exception error)
+                {
+                    firstError = error;
                 }
 
-                return;
+                lastPresentation?.ForgetModel(lastStandby?.InstanceRoot);
+                lastPresentation?.ForgetModel(lastCurrent?.InstanceRoot);
+                ReleaseView(lastStandby, ref firstError);
+                ReleaseView(lastCurrent, ref firstError);
+            }
+            finally
+            {
+                Owner = null;
+                entityId = 0;
+                entityType = null;
+                resources = null;
+                views = null;
+                addressResolver = null;
             }
 
-            if (!ReferenceEquals(pending, view))
+            if (firstError != null)
             {
-                // 首次创建时 current 已在 Load 前写入，无需处理。
-                return;
-            }
-
-            PrefabView previous = current;
-            current = view;
-            pending = null;
-            if (previous != null)
-            {
-                // 新实例已经绑定。旧实例的清理失败不能被装配回调误判为新实例失败。
-                views.ReleaseAndReport(previous);
+                ExceptionDispatchInfo.Capture(firstError).Throw();
             }
         }
 
-        private void HandleFailed(PrefabView view)
+        private void ReleaseView(PrefabView view, ref Exception firstError)
         {
-            if (ReferenceEquals(pending, view))
+            if (view == null)
             {
-                pending = null;
-                views.ReleaseAndReport(view);
                 return;
             }
 
-            if (ReferenceEquals(current, view))
-            {
-                current = null;
-                views.ReleaseAndReport(view);
-            }
-        }
-
-        private void ReleasePending()
-        {
-            PrefabView view = pending;
-            pending = null;
-            if (view != null)
+            try
             {
                 views.Release(view);
+            }
+            catch (Exception error)
+            {
+                if (firstError == null)
+                {
+                    firstError = error;
+                }
+                else
+                {
+                    ExceptionService.Instance.Report(error);
+                }
             }
         }
 
         private void EnsureOpen()
         {
-            if (isClosed)
+            if (IsEnded)
             {
                 throw new InvalidOperationException($"The view for entity {entityId} is closed.");
             }

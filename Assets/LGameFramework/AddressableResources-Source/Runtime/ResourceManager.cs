@@ -126,6 +126,19 @@ namespace AddressableResources
         /// <param name = "owner">仅检查存活，不自动回收实例；销毁或取消后不回调。</param>
         public RequestHandle Spawn(string address, Action<Result<SpawnedInstance>> callback, UObject owner = null)
         {
+            return BeginSpawn(address, callback, owner, activateOnDelivery: true);
+        }
+
+        /// <summary>借出未激活的 Prefab 实例，由调用方在准备完成后决定是否激活。</summary>
+        /// <remarks>仅改变借出时的激活行为；成功后调用方仍负责按原协议 Recycle。</remarks>
+        public RequestHandle SpawnInactive(string address, Action<Result<SpawnedInstance>> callback, UObject owner = null)
+        {
+            return BeginSpawn(address, callback, owner, activateOnDelivery: false);
+        }
+
+        private RequestHandle BeginSpawn(
+            string address, Action<Result<SpawnedInstance>> callback, UObject owner, bool activateOnDelivery)
+        {
             EnsureRunning();
             ValidateAddress(address);
             if (callback == null)
@@ -134,8 +147,8 @@ namespace AddressableResources
             }
 
             var key = (address, typeof(GameObject));
-            AsyncOperationHandle handle = GetOrLoadResource<GameObject>(key);
-            return OnLoadCompleted(key, handle, owner, request => CompleteSpawn(request, address, handle, callback), callback);
+            return BeginLoad<GameObject, SpawnedInstance>(key, owner,
+                (request, handle) => CompleteSpawn(request, address, handle, callback, activateOnDelivery), callback);
         }
 
         /// <summary>同步尝试借出池内有效实例，不加载资源或创建实例。</summary>
@@ -153,7 +166,7 @@ namespace AddressableResources
 
             try
             {
-                instance = ActivateBorrowedInstance(gameObject);
+                instance = BorrowInstanceForDelivery(gameObject, activateOnDelivery: true);
                 if (runtime == null || instance.GameObject == null)
                 {
                     BeginDestroy(runtime, gameObject);
@@ -235,8 +248,8 @@ namespace AddressableResources
             }
 
             var key = (address, typeof(GameObject));
-            AsyncOperationHandle handle = GetOrLoadResource<GameObject>(key);
-            return OnLoadCompleted(key, handle, owner, request => BeginPrewarm(request, key, handle, count, callback), callback);
+            return BeginLoad<GameObject, int>(key, owner,
+                (request, handle) => BeginPrewarm(request, key, handle, count, callback), callback);
         }
 
         /// <summary>立即摘除指定地址的空闲实例，随后按帧销毁。借出实例与请求继续有效。</summary>
@@ -307,8 +320,8 @@ namespace AddressableResources
             }
 
             var key = (address, typeof(TAsset));
-            AsyncOperationHandle handle = GetOrLoadResource<TAsset>(key);
-            return OnLoadCompleted(key, handle, owner, request => CompleteAssetLoad(request, key, handle, callback), callback);
+            return BeginLoad<TAsset, TAsset>(key, owner,
+                (request, handle) => CompleteAssetLoad(request, key, handle, callback), callback);
         }
 
         /// <summary>归还一次普通资源使用引用；调用前业务应解除组件中的资源引用。</summary>
@@ -332,7 +345,7 @@ namespace AddressableResources
             runtime = null;
             startupPrewarms = null;
             ReleasePendingRequests();
-            ReleaseOwnedPools(releasingRuntime);
+            // Get 可能已跳过失效的池节点，轮扫前账本仍为 Pooled；先处理账本，再注销池。
             while (releasingRuntime.LiveInstanceCount != 0)
             {
                 GameObject instance = releasingRuntime.GetNextInstance();
@@ -340,21 +353,23 @@ namespace AddressableResources
                 releasingRuntime.UnregisterInstanceForRelease(instance);
             }
 
+            ReleaseOwnedPools(releasingRuntime);
             DestroyOwnedRoots();
             releasingRuntime.ClearAssetDeliveries();
-            while (releasingRuntime.TryTakeRemainingResource(out AsyncOperationHandle handle))
+            poolManager = null;
+            // 首个 Provider.Release 就可能重开服务，必须提前保护尚未轮到释放的旧键。
+            startingLoads.UnionWith(releasingRuntime.ResourceKeys);
+            while (releasingRuntime.TryTakeRemainingResource(out var key, out AsyncOperationHandle handle))
             {
                 try
                 {
-                    Addressables.Release(handle);
+                    ReleasePreviousLoad(key, handle);
                 }
                 catch (Exception exception)
                 {
-                    ReportException(exception);
+                    ExceptionService.Instance.Report(exception);
                 }
             }
-
-            poolManager = null;
         }
 
         /// <summary>终结所有待处理请求，清除索引和预热队列，再归还当前不在栈上处理的请求。</summary>
@@ -373,7 +388,7 @@ namespace AddressableResources
                     }
                     catch (Exception exception)
                     {
-                        ReportException(exception);
+                        ExceptionService.Instance.Report(exception);
                     }
                     finally
                     {
@@ -385,6 +400,7 @@ namespace AddressableResources
             }
 
             pendingRequests.Clear();
+            deferredRetries.Clear();
             prewarmRequests.Clear();
             foreach (Request request in releasing)
             {

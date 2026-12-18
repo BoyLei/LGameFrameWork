@@ -55,6 +55,6 @@ namespace LGame.Game.Entities
         /// <summary>
         /// 结束本次借出的业务活动和订阅。子类清理期间可读取原 ID 和位置，不在钩子内创建实体。
         /// </summary>
-        protected internal abstract void OnRelease();
+        protected abstract void OnRelease();
     }
 }

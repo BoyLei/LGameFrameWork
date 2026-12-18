@@ -36,13 +36,15 @@ INTERFACE = """namespace LGameFramework.Core
     public abstract class FactoryBase<TObject> where TObject : FactoryObject
     {
         protected T Borrow<T>() where T : TObject, new() { var item = new T(); item.IsEnded = false; return item; }
-        protected void ReleaseObject(TObject item) { item.IsEnded = true; item.ReleaseInFactory(); }
+        protected void ReleaseObject(TObject item) { item.IsEnded = true; item.ReleaseInFactory(); new RecycleFactory().Recycle(item); }
     }
     public sealed class RecycleFactory
     {
         private readonly System.Collections.Generic.Queue<IRecycle> pending = new();
         internal T Borrow<T>() where T : Recyclable, new() { var item = new T(); item.IsInUse = true; return item; }
-        internal void Submit(Recyclable item) { item.IsInUse = false; pending.Enqueue(item); }
+        public void Recycle(Recyclable item) { Submit(item); }
+        internal void Recycle(FactoryObject item) { Submit(item); }
+        private void Submit(Recyclable item) { item.IsInUse = false; pending.Enqueue(item); }
     }
 }
 """
@@ -88,6 +90,17 @@ def main():
         config = temp / "rules.json"
         shutil.copy2(ROOT / RULES, config)
         scanner = [sdk, str(dll), str(tests), str(config)]
+        (tests / SOURCE).write_text(fixture("value = 0;", extra="""
+public sealed class WrongFactory : FactoryBase<FactoryObject>
+{
+    public void Wrong(RecycleFactory pool, FactoryObject obj) => pool.Recycle(obj);
+    public void AlsoWrong(RecycleFactory pool, FactoryObject obj) => pool?.Recycle(obj);
+    public System.Action<FactoryObject> Escape(RecycleFactory pool) => pool.Recycle;
+    public void Ordinary(RecycleFactory pool, Recyclable obj) => pool.Recycle(obj);
+}
+"""), encoding="utf-8")
+        violations = run(tests, *scanner, expect=1)
+        assert violations.count("error P3D004:") == 3, violations
         good = [
             fixture("value = default;"),
             fixture("if (IsInUse) { value = 0; return; } else { value = 0; }"),
@@ -357,7 +370,7 @@ namespace Fixture
         private static Config config;
         private static IFactory<Entity> contract;
         protected override void OnCreate() { START }
-        protected internal override void OnRelease() { END }
+        protected override void OnRelease() { END }
         private void First() { Second(); }
         private void Second() { if (IsEnded) First(); factory.Create<HookProbe>(EntityId, Position); }
         private void Deferred() { session.Create<HookProbe>(42, Vector3.zero); }
@@ -460,6 +473,19 @@ namespace Fixture
                 "IsInUse { get; set; }"),
             ("Assets/LGameFramework/Runtime/Core/Recyclable.cs", "IsInUse { get; internal set; }", "IsInUse",
                 "IsInUse { get; internal set; } = true;"),
+            ("Assets/Game/Runtime/Features/Entities/EntityView.cs", "Presentation = null;", "EntityView.presentation"),
+            ("Assets/Game/Runtime/Features/Entities/EntityView.cs", "presentation = value;", "EntityView.presentation",
+                "if (initialModelFailed) presentation = value;"),
+            ("Assets/Game/Runtime/Features/Entities/EntityView.cs", "presentation = value;", "EntityView.presentation",
+                "presentation = value; initialModelFailed = false;"),
+            ("Assets/Game/Runtime/Features/Entities/EntityView.cs", "applyingModel = false;", "EntityView.applyingModel"),
+            ("Assets/Game/Runtime/Features/Entities/EntityView.cs", "desiredPosition = position;", "EntityView.applyingModel",
+                "desiredPosition = position; applyingModel = true;"),
+            ("Assets/Game/Runtime/Features/Entities/EntityView.cs", "current = null;\n            standby = null;",
+                "EntityView.standby", "current = null;"),
+            ("Assets/Game/Runtime/Features/Entities/EntityView.cs", "applyingModel = false;", "EntityView.applyingModel",
+                "new EntityView().applyingModel = false;"),
+            ("Assets/Game/Runtime/Features/Views/PrefabView.cs", "hideOnArrival = false;", "PrefabResourceUsage.hideOnArrival"),
             ("Assets/Game/Runtime/Features/Views/PrefabView.cs", "onReady = null;", "PrefabResourceUsage.onReady"),
             ("Assets/Game/Runtime/Features/Views/PrefabView.cs", "                view = null;", "PrefabResourceUsage.view"),
             ("Assets/Game/Runtime/Features/Views/PrefabView.cs", "                instance = default;", "PrefabResourceUsage.instance"),

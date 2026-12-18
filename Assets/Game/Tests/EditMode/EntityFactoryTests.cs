@@ -156,8 +156,8 @@ namespace LGame.Game.Tests
             Assert.That(found, Is.SameAs(local));
 
             Assert.That(entityFactory.Release(local), Is.True);
-            Assert.That(entityFactory.TryGet(-1, out _), Is.False);
-            Assert.That(entityFactory.TryGet(1001, out _), Is.True);
+            Assert.That(entityFactory.TryGet<Entity>(-1, out _), Is.False);
+            Assert.That(entityFactory.TryGet<Entity>(1001, out _), Is.True);
             Assert.That(entityFactory.ActiveCount, Is.EqualTo(1));
         }
 
@@ -180,7 +180,7 @@ namespace LGame.Game.Tests
 
             Assert.That(entity.WasActiveDuringCreate, Is.False);
             Assert.That(entity.CreateCount, Is.EqualTo(1));
-            Assert.That(entityFactory.TryGet(1201, out _), Is.True);
+            Assert.That(entityFactory.TryGet<Entity>(1201, out _), Is.True);
         }
 
         [Test]
@@ -191,7 +191,7 @@ namespace LGame.Game.Tests
 
             Assert.That(entityFactory.Release(entity), Is.True);
 
-            Assert.That(entityFactory.TryGet(entityId, out _), Is.False);
+            Assert.That(entityFactory.TryGet<Entity>(entityId, out _), Is.False);
             Assert.That(entityFactory.ActiveCount, Is.Zero);
             Assert.That(entity.EntityId, Is.Zero);
             Assert.That(entity.IsInUse, Is.False);
@@ -219,7 +219,7 @@ namespace LGame.Game.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => entityFactory.Create<CountingEntity>(0, Vector3.zero));
 
             Assert.That(entityFactory.ActiveCount, Is.Zero);
-            Assert.That(entityFactory.TryGet(0, out _), Is.False);
+            Assert.That(entityFactory.TryGet<Entity>(0, out _), Is.False);
         }
 
         [Test]
@@ -267,7 +267,7 @@ namespace LGame.Game.Tests
             Assert.That(reused.IsInUse, Is.True);
             Assert.That(reused.EntityId, Is.Not.Zero);
             Assert.That(reused.CreateCount, Is.EqualTo(2));
-            Assert.That(entityFactory.TryGet(retiredId, out _), Is.False);
+            Assert.That(entityFactory.TryGet<Entity>(retiredId, out _), Is.False);
             Assert.That(entityFactory.TryGet(-2, out Entity found), Is.True);
             Assert.That(found, Is.SameAs(reused));
 
@@ -308,7 +308,7 @@ namespace LGame.Game.Tests
 
             Assert.Throws<InvalidOperationException>(() => entityFactory.Create<CountingEntity>(7001, Vector3.zero));
             Assert.That(entityFactory.ActiveCount, Is.Zero);
-            Assert.That(entityFactory.TryGet(7001, out _), Is.False);
+            Assert.That(entityFactory.TryGet<Entity>(7001, out _), Is.False);
             Assert.That(CountingEntity.LastCreated, Is.Not.Null);
             Assert.That(CountingEntity.LastCreated.EndCount, Is.EqualTo(1));
             Assert.That(CountingEntity.LastCreated.IsEnded, Is.True);
@@ -336,22 +336,16 @@ namespace LGame.Game.Tests
             CountingEntity created = entityFactory.Create<CountingEntity>(7101, Vector3.one);
 
             Assert.That(created.EntityId, Is.EqualTo(7101));
-            Assert.That(entityFactory.TryGet(7101, out _), Is.True);
+            Assert.That(entityFactory.TryGet<Entity>(7101, out _), Is.True);
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void CleanupFailureDoesNotReturnDirtyEntityToPool(bool submittedEarly)
+        [Test]
+        public void CleanupFailureDoesNotReturnDirtyEntityToPool()
         {
             CountingEntity dirty = entityFactory.Create<CountingEntity>(8001, Vector3.zero);
             CountingEntity.FailEnd = true;
-            if (submittedEarly)
-            {
-                // 公共入口先拒绝；仅在测试中通过内部入口模拟队列污染，保留隔离检查。
-                Assert.Throws<InvalidOperationException>(() => recycleFactory.Recycle(dirty));
-                Assert.That(dirty.IsInUse, Is.True);
-                recycleFactory.Submit(dirty);
-            }
+            Assert.Throws<InvalidOperationException>(() => recycleFactory.Recycle((Recyclable)dirty));
+            Assert.That(dirty.IsInUse, Is.True);
 
             var error = Assert.Throws<InvalidOperationException>(() => entityFactory.Release(dirty));
 
@@ -359,14 +353,14 @@ namespace LGame.Game.Tests
             Assert.That(error.StackTrace, Does.Contain("OnRelease"));
 
             Assert.That(entityFactory.ActiveCount, Is.Zero);
-            Assert.That(entityFactory.TryGet(8001, out _), Is.False);
+            Assert.That(entityFactory.TryGet<Entity>(8001, out _), Is.False);
             Assert.That(dirty.EntityId, Is.Zero);
             Assert.That(dirty.IsEnded, Is.True);
             Assert.That(dirty.IsInUse, Is.False);
             Assert.That(FailedReleases(recycleFactory).Peek(), Is.SameAs(dirty));
             Assert.That(dirty.EndCount, Is.EqualTo(1));
             Assert.That(dirty.Position, Is.EqualTo(Vector3.zero));
-            Assert.Throws<InvalidOperationException>(() => recycleFactory.Recycle(dirty));
+            Assert.Throws<InvalidOperationException>(() => recycleFactory.Recycle((Recyclable)dirty));
 
             recycleFactory.ProcessPendingRecycles();
             Assert.That(FailedReleases(recycleFactory), Is.Empty);
@@ -381,23 +375,20 @@ namespace LGame.Game.Tests
         }
 
         [Test]
-        public void CleanupFailureDuringFrameDrainStaysQuarantinedUntilNextBatch()
+        public void CleanupFailureDuringFrameDrainNeverEntersAvailablePool()
         {
             CountingEntity dirty = entityFactory.Create<CountingEntity>(8004, Vector3.zero);
             RecycleCallback trigger = recycleFactory.Create<RecycleCallback>();
             trigger.Callback = () =>
             {
-                recycleFactory.Submit(dirty);
                 CountingEntity.FailEnd = true;
                 Assert.Throws<InvalidOperationException>(() => entityFactory.Release(dirty));
             };
             recycleFactory.Recycle(trigger);
 
             recycleFactory.ProcessPendingRecycles();
-            Assert.That(FailedReleases(recycleFactory).Peek(), Is.SameAs(dirty));
-
-            recycleFactory.ProcessPendingRecycles();
             Assert.That(FailedReleases(recycleFactory), Is.Empty);
+            recycleFactory.ProcessPendingRecycles();
             CountingEntity.FailEnd = false;
             Assert.That(entityFactory.Create<CountingEntity>(8005, Vector3.zero), Is.Not.SameAs(dirty));
         }
@@ -499,7 +490,7 @@ namespace LGame.Game.Tests
                 CreateObservedEnded = IsEnded;
                 if (Observer != null)
                 {
-                    WasActiveDuringCreate = Observer.TryGet(EntityId, out _);
+                    WasActiveDuringCreate = Observer.TryGet<Entity>(EntityId, out _);
                 }
 
                 CreateCount++;
@@ -510,13 +501,13 @@ namespace LGame.Game.Tests
                 }
             }
 
-            protected internal override void OnRelease()
+            protected override void OnRelease()
             {
                 EndObservedEnded = IsEnded;
                 EndObservedInUse = IsInUse;
                 EndObservedId = EntityId;
                 EndObservedPosition = Position;
-                EndObservedActive = Observer != null && Observer.TryGet(EntityId, out _);
+                EndObservedActive = Observer != null && Observer.TryGet<Entity>(EntityId, out _);
                 EndCount++;
                 if (FailEnd)
                 {
@@ -548,7 +539,7 @@ namespace LGame.Game.Tests
                 DerivedCreateCount++;
             }
 
-            protected internal override void OnRelease()
+            protected override void OnRelease()
             {
                 DerivedEndCount++;
                 base.OnRelease();

@@ -228,8 +228,7 @@ namespace LGame.Game.Views
                 firstError = exception;
             }
 
-            // 自身失败也要逐个结束凭证；只有自身清理结果决定能否回收。
-            bool canRecycle = firstError == null;
+            // View 自身失败也不妨碍各凭证独立清理。
             while (resources.Count > 0)
             {
                 int lastIndex = resources.Count - 1;
@@ -242,18 +241,6 @@ namespace LGame.Game.Views
                 catch (Exception exception)
                 {
                     RecordError(ref firstError, exception);
-                }
-            }
-
-            if (canRecycle)
-            {
-                try
-                {
-                    Submit(view);
-                }
-                catch (Exception recycleError) when (firstError != null)
-                {
-                    ExceptionService.Instance.Report(recycleError);
                 }
             }
 

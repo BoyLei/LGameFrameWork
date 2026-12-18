@@ -4,7 +4,8 @@
   "references": [
     "LGame.Game",
     "AddressableResources.Runtime",
-    "LGameFramework.Runtime"
+    "LGameFramework.Runtime",
+    "LGame.Game.Tests.Support"
   ],
   "includePlatforms": [
     "Editor"

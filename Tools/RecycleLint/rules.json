@@ -1,6 +1,7 @@
 {
   "enabled": true,
   "rules": {
+    "factorySubmission": { "enabled": true },
     "entityHookCreation": { "enabled": true },
     "onRelease": {
       "enabled": true,
@@ -43,6 +44,17 @@
             "method": "FactoryObject.ReleaseInFactory"
           }
         ],
+        "LGame.Game.Entities.EntityView": [
+          {
+            "members": ["Owner", "entityId", "entityType", "resources", "views", "addressResolver", "current", "standby", "desiredAddress", "desiredPosition", "initialModelFailed", "presentation"],
+            "method": "FactoryObject.ReleaseInFactory"
+          },
+          {
+            "members": ["applyingModel"],
+            "method": "ApplyDesiredModel",
+            "scopeFlag": true
+          }
+        ],
         "LGame.Game.Views.ViewObject": [
           {
             "members": ["Owner"],
@@ -62,7 +74,7 @@
             "expectTrue": true
           },
           {
-            "members": ["view", "resources", "viewFactory", "lifecycleVersion", "bindingPosition", "canRecycle"],
+            "members": ["view", "resources", "viewFactory", "lifecycleVersion", "bindingPosition", "hideOnArrival", "canRecycle"],
             "method": "TryRecycle",
             "beforeCall": "RecycleResource",
             "beforeOwner": "LGame.Game.Views.ViewFactory"

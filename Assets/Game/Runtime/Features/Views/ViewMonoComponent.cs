@@ -4,12 +4,12 @@ using UnityEngine;
 namespace LGame.Game.Views
 {
     /// <summary>
-    /// 挂在表现 Prefab 上，接收表现位置并维护本地绑定状态的通用组件。
+    /// 位于表现实例根节点，接收表现位置并维护本地绑定状态。
     /// </summary>
     /// <remarks>
-    /// 不持有实体、绑定数据或实体 ID；具体托管 View 在实例就绪后驱动它。
+    /// 源 Prefab 可不预挂；绑定加载会在实例上补齐。本组件不持有实体，也不负责可见性。
     /// </remarks>
-    public sealed class ViewComponent : MonoBehaviour
+    public sealed class ViewMonoComponent : MonoBehaviour
     {
         private bool isBound;
 

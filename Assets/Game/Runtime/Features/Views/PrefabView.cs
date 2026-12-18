@@ -9,7 +9,7 @@ namespace LGame.Game.Views
     /// 加载和归还一次表现使用的 Prefab，并按请求绑定表现组件。
     /// </summary>
     /// <remarks>
-    /// 普通加载允许没有 ViewComponent；绑定加载要求 Prefab 根节点提供该组件。
+    /// 普通加载不要求表现组件；绑定加载会在实例根获取或添加 ViewMonoComponent。
     /// 重载先归还上次实例，绑定状态在归还前清除。旧请求结果由原凭证处理。
     /// </remarks>
     public sealed class PrefabView : ViewObject
@@ -20,8 +20,10 @@ namespace LGame.Game.Views
         /// <summary>最近一次请求的地址；尚未请求时为 null。</summary>
         public string CurrentAddress { get; private set; }
 
-        /// <summary>当前请求是否完成了 ViewComponent 的绑定。</summary>
+        /// <summary>当前请求是否完成了 ViewMonoComponent 的绑定。</summary>
         public bool IsBound => currentUsage != null && currentUsage.IsBound;
+
+        internal GameObject InstanceRoot => currentUsage?.InstanceRoot;
 
         /// <summary>由业务宿主传入当前资源服务，后续加载都通过该服务发起。</summary>
         /// <param name="resources">宿主已初始化的资源服务。</param>
@@ -42,7 +44,7 @@ namespace LGame.Game.Views
             this.resources = resources;
         }
 
-        /// <summary>加载普通 Prefab，允许根节点没有 ViewComponent。</summary>
+        /// <summary>加载普通 Prefab，允许根节点没有 ViewMonoComponent。</summary>
         /// <param name="address">稳定的 Prefab 地址。</param>
         /// <param name="onReady">实例可用时的通知，可能在本次调用返回前执行。</param>
         /// <param name="onFailed">加载或装配失败时的通知。</param>
@@ -50,10 +52,10 @@ namespace LGame.Game.Views
         /// <exception cref="ArgumentException">地址为空。</exception>
         public void Load(string address, Action<PrefabView, GameObject> onReady = null, Action<PrefabView> onFailed = null)
         {
-            LoadPrefab(address, null, onReady, onFailed);
+            LoadPrefab(address, null, false, onReady, onFailed);
         }
 
-        /// <summary>加载 Prefab 并绑定根节点的 ViewComponent。组件缺失或绑定失败时归还实例。</summary>
+        /// <summary>加载 Prefab，在实例根补齐并绑定 ViewMonoComponent。绑定失败时归还实例。</summary>
         /// <param name="address">稳定的 Prefab 地址。</param>
         /// <param name="position">组件绑定的世界位置。</param>
         /// <param name="onBound">绑定成功后的通知，可能在本次调用返回前执行。</param>
@@ -61,11 +63,19 @@ namespace LGame.Game.Views
         public void LoadBound(
             string address, Vector3 position, Action<PrefabView, GameObject> onBound = null, Action<PrefabView> onFailed = null)
         {
-            LoadPrefab(address, position, onBound, onFailed);
+            LoadPrefab(address, position, false, onBound, onFailed);
+        }
+
+        /// <summary>借用未激活的实例；指定位置时同时完成模型绑定。</summary>
+        internal void LoadHidden(string address, Vector3? position,
+            Action<PrefabView, GameObject> onBound, Action<PrefabView> onFailed)
+        {
+            LoadPrefab(address, position, true, onBound, onFailed);
         }
 
         private void LoadPrefab(
-            string address, Vector3? bindingPosition, Action<PrefabView, GameObject> onReady, Action<PrefabView> onFailed)
+            string address, Vector3? bindingPosition, bool hideOnArrival, Action<PrefabView, GameObject> onReady,
+            Action<PrefabView> onFailed)
         {
             if (IsEnded)
             {
@@ -86,7 +96,7 @@ namespace LGame.Game.Views
             long lifecycleVersion = LifecycleVersion;
             PrefabResourceUsage previousUsage = currentUsage;
             PrefabResourceUsage usage = factory.BorrowResource<PrefabResourceUsage>();
-            usage.BeginLoad(this, resources, factory, lifecycleVersion, bindingPosition, onReady, onFailed);
+            usage.BeginLoad(this, resources, factory, lifecycleVersion, bindingPosition, hideOnArrival, onReady, onFailed);
             currentUsage = usage;
             CurrentAddress = address;
 
@@ -168,12 +178,13 @@ namespace LGame.Game.Views
             private ViewFactory viewFactory;
             private long lifecycleVersion;
             private Vector3? bindingPosition;
+            private bool hideOnArrival;
             private Action<PrefabView, GameObject> onReady;
             private Action<PrefabView> onFailed;
 
             private RequestHandle handle;
             private SpawnedInstance instance;
-            private ViewComponent boundComponent;
+            private ViewMonoComponent boundComponent;
             private bool hasInstance;
             private int activeCalls;
             private bool isReleased;
@@ -191,6 +202,7 @@ namespace LGame.Game.Views
                 ViewFactory viewFactory,
                 long lifecycleVersion,
                 Vector3? bindingPosition,
+                bool hideOnArrival,
                 Action<PrefabView, GameObject> onReady,
                 Action<PrefabView> onFailed)
             {
@@ -199,6 +211,7 @@ namespace LGame.Game.Views
                 this.viewFactory = viewFactory;
                 this.lifecycleVersion = lifecycleVersion;
                 this.bindingPosition = bindingPosition;
+                this.hideOnArrival = hideOnArrival;
                 this.onReady = onReady;
                 this.onFailed = onFailed;
                 isReleased = false;
@@ -207,11 +220,13 @@ namespace LGame.Game.Views
 
             internal bool IsBound => boundComponent != null && boundComponent.IsBound;
 
+            internal GameObject InstanceRoot => hasInstance ? instance.GameObject : null;
+
             private bool IsCurrent => !isReleased && view.IsLifecycleCurrent(lifecycleVersion) && view.IsCurrentUsage(this);
 
             internal void Unbind()
             {
-                ViewComponent component = boundComponent;
+                ViewMonoComponent component = boundComponent;
                 boundComponent = null;
                 if (component != null)
                 {
@@ -222,7 +237,9 @@ namespace LGame.Game.Views
             internal void Start(string address)
             {
                 // ResourceManager 按请求版本屏蔽取消后的交付，并在交付前将请求标记为终结。
-                RequestHandle started = resources.Spawn(address, onSpawned);
+                RequestHandle started = hideOnArrival
+                    ? resources.SpawnInactive(address, onSpawned)
+                    : resources.Spawn(address, onSpawned);
                 if (IsCurrent)
                 {
                     handle = started;
@@ -302,12 +319,21 @@ namespace LGame.Game.Views
                         throw new InvalidOperationException("The spawned instance is unavailable.");
                     }
 
+                    if (hideOnArrival)
+                    {
+                        gameObject.SetActive(false);
+                        if (!IsCurrent)
+                        {
+                            return;
+                        }
+                    }
+
                     if (bindingPosition.HasValue)
                     {
-                        boundComponent = gameObject.GetComponent<ViewComponent>();
+                        boundComponent = gameObject.GetComponent<ViewMonoComponent>();
                         if (boundComponent == null)
                         {
-                            throw new InvalidOperationException("The spawned prefab has no ViewComponent: " + view.CurrentAddress);
+                            boundComponent = gameObject.AddComponent<ViewMonoComponent>();
                         }
 
                         boundComponent.Bind(bindingPosition.Value);
@@ -356,6 +382,7 @@ namespace LGame.Game.Views
                 viewFactory = null;
                 lifecycleVersion = 0;
                 bindingPosition = null;
+                hideOnArrival = false;
                 factory.RecycleResource(this);
             }
 

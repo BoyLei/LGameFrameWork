@@ -21,7 +21,8 @@ namespace LGame.Game.Tests
             previous.OnRetiring = () =>
             {
                 replacement = session.Create<SessionTestEntity>(id, Vector3.one);
-                session.RequestView(id, ViewAddress);
+                modelAddresses[id] = ViewAddress;
+                session.RequestView(id);
             };
 
             Assert.That(session.TryRelease(id), Is.True);
@@ -36,7 +37,8 @@ namespace LGame.Game.Tests
         {
             const long id = 8502;
             ReentrantEntity previous = session.Create<ReentrantEntity>(id, Vector3.zero);
-            session.RequestView(id, ViewAddress);
+            modelAddresses[id] = ViewAddress;
+            session.RequestView(id);
             yield return WaitForRetirementBinding(id);
             Assert.That(session.TryGetView(id, out PrefabView oldView), Is.True);
             previous.OnRetiring = () =>

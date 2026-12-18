@@ -133,20 +133,15 @@ namespace LGame.Game.Tests
             Assert.That(viewFactory.Create<TrackedView>(), Is.SameAs(view));
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void ViewCleanupFailureStillEndsCredentialsAndDoesNotReuseDirtyView(bool submittedEarly)
+        [Test]
+        public void ViewCleanupFailureStillEndsCredentialsAndDoesNotReuseDirtyView()
         {
             TrackedView dirty = viewFactory.Create<TrackedView>();
-            Assert.Throws<InvalidOperationException>(() => recycleFactory.Recycle(dirty));
+            Assert.Throws<InvalidOperationException>(() => recycleFactory.Recycle((Recyclable)dirty));
             Assert.That(dirty.IsInUse, Is.True);
             var resource = new TestResource();
             dirty.Track(resource);
             dirty.FailEnd = true;
-            if (submittedEarly)
-            {
-                recycleFactory.Submit(dirty);
-            }
 
             var error = Assert.Throws<InvalidOperationException>(() => viewFactory.Release(dirty));
 
@@ -211,41 +206,6 @@ namespace LGame.Game.Tests
             Assert.That(ActiveViewCount(viewFactory), Is.Zero);
             Assert.That(reported, Has.Count.EqualTo(1));
             Assert.That(reported[0].Message, Is.EqualTo("test credential failure"));
-        }
-
-        [Test]
-        public void RecycleSubmissionFailureIsNotSwallowed()
-        {
-            TrackedView view = viewFactory.Create<TrackedView>();
-            var resource = new TestResource();
-            view.Track(resource);
-            // 模拟错误的提前提交；工厂再次提交时必须暴露重复归还错误。
-            recycleFactory.Submit(view);
-
-            var error = Assert.Throws<InvalidOperationException>(() => viewFactory.Release(view));
-
-            Assert.That(error.Message, Does.Contain("not in use"));
-            Assert.That(resource.ReleaseCount, Is.EqualTo(1));
-            Assert.That(view.HasOwner, Is.False);
-            Assert.That(ActiveViewCount(viewFactory), Is.Zero);
-            Assert.That(reported, Is.Empty);
-        }
-
-        [Test]
-        public void CredentialErrorWinsWhenRecycleAlsoFails()
-        {
-            TrackedView view = viewFactory.Create<TrackedView>();
-            var resource = new TestResource { Fail = true };
-            view.Track(resource);
-            recycleFactory.Submit(view);
-
-            var error = Assert.Throws<InvalidOperationException>(() => viewFactory.Release(view));
-
-            Assert.That(error.Message, Is.EqualTo("test credential failure"));
-            Assert.That(reported, Has.Count.EqualTo(1));
-            Assert.That(reported[0].Message, Does.Contain("not in use"));
-            Assert.That(resource.ReleaseCount, Is.EqualTo(1));
-            Assert.That(ActiveViewCount(viewFactory), Is.Zero);
         }
 
         [Test]

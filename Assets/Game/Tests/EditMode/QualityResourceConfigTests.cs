@@ -290,7 +290,9 @@ namespace LGame.Game.Tests
 
                 const string resourceAddress = "tests/owned-prefab";
                 app.Resources.ConfigurePool(resourceAddress, 2);
-                Assert.That(pools.Find<GameObject>(resourceAddress), Is.Not.Null);
+                Assert.That(pools.Find<GameObject>(resourceAddress), Is.Null, "资源池不能绕过借用凭证直接 Get / Put");
+                var replacement = new ObjectPool<GameObject>(resourceAddress);
+                Assert.Throws<ArgumentException>(() => pools.RegisterPool(replacement), "键仍必须由资源池持有");
 
                 var unrelatedPool = new ObjectPool<object>("tests/shared-pool");
                 unrelatedPool.Put(new object());
@@ -301,7 +303,8 @@ namespace LGame.Game.Tests
 
                 Object.DestroyImmediate(host);
                 app.Resources.Release();
-                Assert.That(pools.Find<GameObject>(resourceAddress), Is.Null);
+                pools.RegisterPool(replacement);
+                Assert.That(pools.Find<GameObject>(resourceAddress), Is.SameAs(replacement));
                 Assert.That(pools.Find<object>(unrelatedPool.Key), Is.SameAs(unrelatedPool));
                 Assert.That(unrelatedPool.Count, Is.EqualTo(1));
 

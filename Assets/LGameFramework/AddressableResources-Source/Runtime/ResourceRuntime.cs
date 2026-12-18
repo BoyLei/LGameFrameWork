@@ -33,6 +33,8 @@ namespace AddressableResources
 
         internal int ResourceCount => resourceKeys.Count;
 
+        internal IEnumerable<(string Address, Type AssetType)> ResourceKeys => resourceKeys;
+
         internal ResourceRuntime(RecycleFactory recycleFactory)
         {
             this.recycleFactory = recycleFactory;
@@ -49,6 +51,19 @@ namespace AddressableResources
 
             handle = default;
             return false;
+        }
+
+        /// <summary>重试时只摘除原批次零引用的失败条目，不动其他等待者已启动的新加载。</summary>
+        internal bool TryTakeFailedResource((string Address, Type AssetType) key, AsyncOperationHandle failed)
+        {
+            if (!entriesByKey.TryGetValue(key, out IResourceReference entry) ||
+                !entry.Handle.Equals(failed) || entry.RefCount != 0)
+            {
+                return false;
+            }
+
+            TakeResource(resourceKeys.Find(key));
+            return true;
         }
 
         /// <summary>登记已由调用方获取的句柄。调用方负责实际加载与释放 Addressables 句柄。</summary>
@@ -140,14 +155,16 @@ namespace AddressableResources
         }
 
         /// <summary>关闭服务时逐个摘除剩余条目并返还底层句柄。</summary>
-        internal bool TryTakeRemainingResource(out AsyncOperationHandle handle)
+        internal bool TryTakeRemainingResource(out (string Address, Type AssetType) key, out AsyncOperationHandle handle)
         {
             if (resourceKeys.First == null)
             {
+                key = default;
                 handle = default;
                 return false;
             }
 
+            key = resourceKeys.First.Value;
             handle = TakeResource(resourceKeys.First);
             return true;
         }

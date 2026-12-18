@@ -1,0 +1,9 @@
+{
+  "name": "LGame.Game.Tests.Support",
+  "rootNamespace": "LGame.Game.Tests",
+  "includePlatforms": [],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

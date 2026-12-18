@@ -105,7 +105,7 @@ namespace LGame.Game.Tests
         /// <summary>玩家会话使用的具体实体测试类型。</summary>
         public sealed class PlayerTestEntity : Entity
         {
-            protected internal override void OnRelease()
+            protected override void OnRelease()
             {
             }
         }
@@ -113,7 +113,7 @@ namespace LGame.Game.Tests
         /// <summary>AOI 会话使用的具体实体测试类型。</summary>
         public sealed class AoiEntity : Entity
         {
-            protected internal override void OnRelease()
+            protected override void OnRelease()
             {
             }
         }
@@ -121,7 +121,7 @@ namespace LGame.Game.Tests
         /// <summary>场景内容会话使用的具体实体测试类型。</summary>
         public sealed class SceneEntity : Entity
         {
-            protected internal override void OnRelease()
+            protected override void OnRelease()
             {
             }
         }

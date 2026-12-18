@@ -31,6 +31,14 @@ namespace LGame.Game.Bootstrap
             }
         }
 
+        private void LateUpdate()
+        {
+            if (DrivesApplication)
+            {
+                AppMain.Instance.Sessions?.Fx.UpdateActivePose();
+            }
+        }
+
         private void OnApplicationQuit()
         {
             if (DrivesApplication)
