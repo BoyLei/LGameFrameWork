@@ -6,7 +6,7 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 namespace AddressableResources
 {
     /// <summary>维护一个 Prefab 地址的加载句柄、缓存时间及所有已登记实例的借还状态。</summary>
-    internal sealed class PrefabRecord : IResourceReference, IRecycle
+    internal sealed class PrefabRecord : Recyclable, IResourceReference
     {
         private readonly Dictionary<GameObject, (long Id, long BorrowVersion, InstanceState State)> instances =
             new Dictionary<GameObject, (long Id, long BorrowVersion, InstanceState State)>(ObjectReferenceComparer.Instance);
@@ -86,9 +86,7 @@ namespace AddressableResources
             return state.Id;
         }
 
-        bool IRecycle.IsInUse { get; set; }
-
-        void IRecycle.OnRecycle()
+        protected override void OnRecycle()
         {
             instances.Clear();
             Address = null;

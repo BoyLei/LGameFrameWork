@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 
 namespace LGame.Game.Bootstrap
@@ -8,8 +7,6 @@ namespace LGame.Game.Bootstrap
     /// </summary>
     public sealed class UnityAppEntry : MonoBehaviour
     {
-        private static readonly Action<Exception> reportCleanupException = Debug.LogException;
-
         private static UnityAppEntry currentEntry;
 
         private bool DrivesApplication => ReferenceEquals(currentEntry, this) && AppMain.Instance.Resources != null;
@@ -38,7 +35,7 @@ namespace LGame.Game.Bootstrap
         {
             if (DrivesApplication)
             {
-                AppMain.Instance.ProcessEndOfFrame(reportCleanupException);
+                AppMain.Instance.Sessions?.Fx.UpdateActivePose();
             }
         }
 

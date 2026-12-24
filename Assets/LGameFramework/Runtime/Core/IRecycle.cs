@@ -1,12 +1,15 @@
 namespace LGameFramework.Core
 {
-    /// <summary>提供托管对象被回收时的被动回调。</summary>
+    /// <summary>提供回收工厂在对象入池前执行同步清理的被动回调。</summary>
     public interface IRecycle
     {
-        /// <summary>是否仍在借出状态，由回收工厂在借出和提交回收时设置。</summary>
-        bool IsInUse { get; set; }
+        /// <summary>默认未借出。Create 借出后为 true，Recycle 提交时立即变回 false。</summary>
+        bool IsInUse { get; }
 
-        /// <summary>由回收工厂在帧末主动回收时调用；对象在此清理本次使用留下的状态。</summary>
+        /// <summary>
+        /// 回收工厂处理待回收队列、对象入池前同步调用，通常在帧尾执行，关闭时也会处理。
+        /// 实现方在此完成本次使用留下的收尾；接口不要求实现类型提供独立的立即结束钩子。
+        /// </summary>
         void OnRecycle();
     }
 }

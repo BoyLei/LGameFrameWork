@@ -1,6 +1,8 @@
 {
   "enabled": true,
   "rules": {
+    "factorySubmission": { "enabled": true },
+    "entityHookCreation": { "enabled": true },
     "onRelease": {
       "enabled": true,
       "autoFix": true,
@@ -15,36 +17,48 @@
         }
       },
       "cleanupChecks": {
-        "LGameFramework.Core.IRecycle": [
+        "LGameFramework.Core.Recyclable": [
           {
             "members": ["IsInUse"],
             "owner": "LGameFramework.Core.RecycleFactory",
-            "method": "Recycle",
-            "receiver": "item"
+            "method": "Submit",
+            "receiver": "item",
+            "beforeCall": "Enqueue",
+            "beforeOwner": "System.Collections.Generic.Queue`1"
+          }
+        ],
+        "LGameFramework.Core.FactoryObject": [
+          {
+            "members": ["IsEnded"],
+            "owner": "LGameFramework.Core.FactoryBase`1",
+            "method": "ReleaseObject",
+            "receiver": "item",
+            "expectTrue": true,
+            "beforeCall": "ReleaseInFactory",
+            "beforeOwner": "LGameFramework.Core.FactoryObject"
           }
         ],
         "LGame.Game.Entities.Entity": [
           {
             "members": ["EntityId", "Position"],
-            "method": "IFactoryObject.ReleaseInFactory"
+            "method": "FactoryObject.ReleaseInFactory"
+          }
+        ],
+        "LGame.Game.Entities.EntityView": [
+          {
+            "members": ["Owner", "entityId", "entityType", "resources", "views", "addressResolver", "current", "standby", "desiredAddress", "desiredPosition", "initialModelFailed", "presentation"],
+            "method": "FactoryObject.ReleaseInFactory"
           },
           {
-            "members": ["IsEnded"],
-            "method": "IFactoryObject.ReleaseInFactory",
-            "expectTrue": true,
-            "beforeCall": "OnRelease"
+            "members": ["applyingModel"],
+            "method": "ApplyDesiredModel",
+            "scopeFlag": true
           }
         ],
         "LGame.Game.Views.ViewObject": [
           {
             "members": ["Owner"],
-            "method": "IFactoryObject.ReleaseInFactory"
-          },
-          {
-            "members": ["IsEnded"],
-            "method": "IFactoryObject.ReleaseInFactory",
-            "expectTrue": true,
-            "beforeCall": "OnRelease"
+            "method": "FactoryObject.ReleaseInFactory"
           }
         ],
         "LGame.Game.Views.PrefabView.PrefabResourceUsage": [
@@ -60,7 +74,7 @@
             "expectTrue": true
           },
           {
-            "members": ["view", "resources", "viewFactory", "lifecycleVersion", "bindingPosition", "canRecycle"],
+            "members": ["view", "resources", "viewFactory", "lifecycleVersion", "bindingPosition", "hideOnArrival", "canRecycle"],
             "method": "TryRecycle",
             "beforeCall": "RecycleResource",
             "beforeOwner": "LGame.Game.Views.ViewFactory"
@@ -75,7 +89,7 @@
         "AddressableResources.PrefabRecord": [
           {
             "members": ["instances", "Address", "Handle", "IdleSince"],
-            "method": "IRecycle.OnRecycle"
+            "method": "OnRecycle"
           }
         ]
       }

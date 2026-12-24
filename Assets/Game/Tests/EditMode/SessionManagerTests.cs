@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using AddressableResources;
 using LGame.Game.Entities;
 using LGameFramework.Core;
@@ -11,15 +10,14 @@ namespace LGame.Game.Tests
     /// <summary>验证会话管理器的 scope 注册、跨会话查找和关闭隔离。</summary>
     public sealed class SessionManagerTests
     {
-        private readonly List<Exception> reported = new List<Exception>();
         private RecycleFactory recycleFactory;
         private SessionManager manager;
 
         [SetUp]
         public void SetUp()
         {
-            reported.Clear();
-            recycleFactory = RecycleFactory.Init(reported.Add);
+            ExceptionService.Init();
+            recycleFactory = RecycleFactory.Init();
             manager = new SessionManager(new ResourceManager(), recycleFactory);
         }
 
@@ -28,6 +26,7 @@ namespace LGame.Game.Tests
         {
             manager?.Close();
             recycleFactory.Release();
+            ExceptionService.Instance.Release();
         }
 
         [Test]
@@ -106,7 +105,7 @@ namespace LGame.Game.Tests
         /// <summary>玩家会话使用的具体实体测试类型。</summary>
         public sealed class PlayerTestEntity : Entity
         {
-            protected override void OnEnd()
+            protected override void OnRelease()
             {
             }
         }
@@ -114,7 +113,7 @@ namespace LGame.Game.Tests
         /// <summary>AOI 会话使用的具体实体测试类型。</summary>
         public sealed class AoiEntity : Entity
         {
-            protected override void OnEnd()
+            protected override void OnRelease()
             {
             }
         }
@@ -122,7 +121,7 @@ namespace LGame.Game.Tests
         /// <summary>场景内容会话使用的具体实体测试类型。</summary>
         public sealed class SceneEntity : Entity
         {
-            protected override void OnEnd()
+            protected override void OnRelease()
             {
             }
         }

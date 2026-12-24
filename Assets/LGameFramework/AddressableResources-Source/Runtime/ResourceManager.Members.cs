@@ -15,8 +15,8 @@ namespace AddressableResources
             new Dictionary<(string Address, Type AssetType), HashSet<Request>>();
         private readonly Func<(string Address, Type AssetType), bool> hasPendingRequests;
         private readonly HashSet<(string Address, Type AssetType)> startingLoads = new HashSet<(string, Type)>();
-        private readonly List<((string Address, Type AssetType) Key, AsyncOperationHandle Handle)> retiringLoads =
-            new List<((string, Type), AsyncOperationHandle)>();
+        private readonly List<((string Address, Type AssetType) Key, AsyncOperationHandle Handle, int? CompletedFrame)> retiringLoads =
+            new List<((string, Type), AsyncOperationHandle, int?)>();
         private readonly Queue<Action> deferredRetries = new Queue<Action>();
         private readonly Queue<PrewarmRequest> prewarmRequests = new Queue<PrewarmRequest>();
 

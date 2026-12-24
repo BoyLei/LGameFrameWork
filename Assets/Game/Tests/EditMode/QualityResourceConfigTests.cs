@@ -1,10 +1,12 @@
 using System;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using AddressableResources;
 using LGame.Game.Settings;
 using LGameFramework.Core;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
 namespace LGame.Game.Tests
@@ -88,6 +90,161 @@ namespace LGame.Game.Tests
         }
 
         [Test]
+        public void BorrowStateChangesAtCreateAndSubmissionNotAtFrameEnd()
+        {
+            var factory = new RecycleFactory();
+            var neverBorrowed = new SuccessfulRecycle();
+            Assert.That(neverBorrowed.IsInUse, Is.False);
+            Assert.Throws<InvalidOperationException>(() => factory.Recycle(neverBorrowed));
+
+            SuccessfulRecycle item = factory.Create<SuccessfulRecycle>();
+            IRecycle loan = item;
+            Assert.That(loan.IsInUse, Is.True);
+            factory.Recycle(item);
+            Assert.That(loan.IsInUse, Is.False);
+            Assert.That(item.Completed, Is.False);
+            Assert.Throws<InvalidOperationException>(() => factory.Recycle(item));
+            factory.ProcessPendingRecycles();
+            Assert.That(loan.IsInUse, Is.False);
+            Assert.That(item.Completed, Is.True);
+
+            SuccessfulRecycle reused = factory.Create<SuccessfulRecycle>();
+            Assert.That(reused, Is.SameAs(item));
+            Assert.That(reused.IsInUse, Is.True);
+            factory.Recycle(reused);
+            factory.Release();
+        }
+
+        [Test]
+        public void BorrowStateIsReadOnlyAcrossThePublicApi()
+        {
+            Assert.That(typeof(IRecycle).GetProperty(nameof(IRecycle.IsInUse)).CanWrite, Is.False);
+            PropertyInfo state = typeof(Recyclable).GetProperty(nameof(IRecycle.IsInUse));
+            Assert.That(state.GetSetMethod(true).IsAssembly, Is.True);
+            Assert.That(typeof(IRecycle).GetMethods(BindingFlags.NonPublic | BindingFlags.Instance), Is.Empty);
+            Type record = typeof(ResourceManager).Assembly.GetType("AddressableResources.PrefabRecord", true);
+            Type usage = typeof(Views.PrefabView).GetNestedType("PrefabResourceUsage", BindingFlags.NonPublic);
+            foreach (Type type in new[] { typeof(Entities.Entity), typeof(Views.ViewObject), record, usage })
+            {
+                PropertyInfo property = type.GetProperty(nameof(IRecycle.IsInUse));
+                Assert.That(property.DeclaringType, Is.EqualTo(typeof(Recyclable)), type.Name);
+                Assert.That(property.GetSetMethod(), Is.Null, type.Name);
+            }
+        }
+
+        [Test]
+        public void PrefabRecordCanBeReborrowedOnlyAfterFrameEnd()
+        {
+            var factory = new RecycleFactory();
+            Type record = typeof(ResourceManager).Assembly.GetType("AddressableResources.PrefabRecord", true);
+            MethodInfo create = typeof(RecycleFactory).GetMethod(nameof(RecycleFactory.Create)).MakeGenericMethod(record);
+            var first = (Recyclable)create.Invoke(factory, null);
+            Assert.That(first.IsInUse, Is.True);
+            factory.Recycle(first);
+            Assert.That(first.IsInUse, Is.False);
+            var second = (Recyclable)create.Invoke(factory, null);
+            Assert.That(second, Is.Not.SameAs(first));
+            factory.ProcessPendingRecycles();
+            Assert.That(first.IsInUse, Is.False);
+            var reused = (Recyclable)create.Invoke(factory, null);
+            Assert.That(reused, Is.SameAs(first));
+            Assert.That(reused.IsInUse, Is.True);
+            factory.Recycle(second);
+            factory.Recycle(reused);
+            factory.Release();
+        }
+
+        [Test]
+        public void ApplicationReportsFrameAndShutdownErrorsBeforeClosingExceptionService()
+        {
+            var host = new GameObject("Exception service integration host");
+            AppMain app = null;
+            try
+            {
+                Assert.That(AppMain.TryInit(host.transform, out app), Is.True);
+                RecycleFactory factory = RecycleFactory.Instance;
+                factory.Recycle(factory.Create<FailedRecycle>());
+                var next = factory.Create<SuccessfulRecycle>();
+                factory.Recycle(next);
+                LogAssert.Expect(LogType.Exception, new Regex("test failed recycle"));
+                var driver = host.GetComponent<RecycleFrameDriver>();
+                Assert.That(driver, Is.Not.Null);
+                Assert.That(driver.enabled, Is.True);
+                factory.ProcessPendingRecycles();
+                Assert.That(next.Completed, Is.True);
+
+                factory.Recycle(factory.Create<FailedRecycle>());
+                LogAssert.Expect(LogType.Exception, new Regex("test failed recycle"));
+                Object.DestroyImmediate(host);
+                app.Release();
+                ExceptionService.Instance.Report(new Exception("service must already be closed"));
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                if (host != null)
+                {
+                    Object.DestroyImmediate(host);
+                }
+
+                app?.Release();
+            }
+        }
+
+        [Test]
+        public void RecycleFrameDriverIsNotPublicAndOnlyRunsUntilFactoryShutdown()
+        {
+            Assert.That(typeof(RecycleFactory).GetMethod("ProcessPendingRecycles"), Is.Null);
+
+            var host = new GameObject("Recycle frame driver test host");
+            RecycleFactory factory = RecycleFactory.Init(host.transform);
+            try
+            {
+                var driver = host.GetComponent<RecycleFrameDriver>();
+                var first = factory.Create<SuccessfulRecycle>();
+                factory.Recycle(first);
+                var second = factory.Create<SuccessfulRecycle>();
+                Assert.That(first.Completed, Is.False);
+                Assert.That(second, Is.Not.SameAs(first));
+
+                factory.ProcessPendingRecycles();
+                Assert.That(first.Completed, Is.True);
+                Assert.That(factory.Create<SuccessfulRecycle>(), Is.SameAs(first));
+
+                factory.Release();
+                Assert.That(driver.enabled, Is.False);
+                Assert.That(RecycleFactory.Init(host.transform), Is.SameAs(factory));
+                Assert.That(driver.enabled, Is.True);
+                Assert.That(host.GetComponents<RecycleFrameDriver>().Length, Is.EqualTo(1));
+            }
+            finally
+            {
+                factory.Release();
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        /// <summary>模拟帧末回收失败，以验证异常出口和队列继续处理。</summary>
+        public sealed class FailedRecycle : Recyclable
+        {
+            protected override void OnRecycle()
+            {
+                throw new InvalidOperationException("test failed recycle");
+            }
+        }
+
+        /// <summary>记录同一帧的后续对象是否被处理。</summary>
+        public sealed class SuccessfulRecycle : Recyclable
+        {
+            public bool Completed { get; private set; }
+
+            protected override void OnRecycle()
+            {
+                Completed = true;
+            }
+        }
+
+        [Test]
         public void RejectsDuplicatePoolAddressesBeforeCreatingRoots()
         {
             var host = new GameObject("Invalid pool configuration test host");
@@ -99,7 +256,8 @@ namespace LGame.Game.Tests
                 var configuration = new ResourceConfiguration(30f, 0f, 60f, 16, 64, 8, 16, pool, pool);
 
                 pools = PoolManager.Init(configuration.DestroyBudget);
-                factory = RecycleFactory.Init(Debug.LogException);
+                ExceptionService.Init();
+                factory = RecycleFactory.Init();
                 var unrelatedPool = new ObjectPool<object>("tests/unrelated");
                 pools.RegisterPool(unrelatedPool);
 
@@ -113,6 +271,7 @@ namespace LGame.Game.Tests
                 Object.DestroyImmediate(host);
                 pools?.Release();
                 factory?.Release();
+                ExceptionService.Instance.Release();
             }
         }
 
@@ -131,7 +290,9 @@ namespace LGame.Game.Tests
 
                 const string resourceAddress = "tests/owned-prefab";
                 app.Resources.ConfigurePool(resourceAddress, 2);
-                Assert.That(pools.Find<GameObject>(resourceAddress), Is.Not.Null);
+                Assert.That(pools.Find<GameObject>(resourceAddress), Is.Null, "资源池不能绕过借用凭证直接 Get / Put");
+                var replacement = new ObjectPool<GameObject>(resourceAddress);
+                Assert.Throws<ArgumentException>(() => pools.RegisterPool(replacement), "键仍必须由资源池持有");
 
                 var unrelatedPool = new ObjectPool<object>("tests/shared-pool");
                 unrelatedPool.Put(new object());
@@ -142,7 +303,8 @@ namespace LGame.Game.Tests
 
                 Object.DestroyImmediate(host);
                 app.Resources.Release();
-                Assert.That(pools.Find<GameObject>(resourceAddress), Is.Null);
+                pools.RegisterPool(replacement);
+                Assert.That(pools.Find<GameObject>(resourceAddress), Is.SameAs(replacement));
                 Assert.That(pools.Find<object>(unrelatedPool.Key), Is.SameAs(unrelatedPool));
                 Assert.That(unrelatedPool.Count, Is.EqualTo(1));
 

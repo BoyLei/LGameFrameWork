@@ -1,0 +1,15 @@
+{
+  "name": "LGame.Game.Editor",
+  "rootNamespace": "LGame.Game.Editor",
+  "references": [
+    "LGame.Game",
+    "Unity.Addressables",
+    "Unity.Addressables.Editor",
+    "UnityEditor.TestRunner",
+    "UnityEngine.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}

@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
 using AddressableResources;
+using LGame.Game.Views;
 using LGameFramework.Core;
-using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace LGame.Game.Entities
 {
@@ -19,24 +20,51 @@ namespace LGame.Game.Entities
     {
         private readonly ResourceManager resources;
         private readonly RecycleFactory recycleFactory;
+        private readonly EntityViewAddressResolver addressResolver;
         private readonly Dictionary<long, AoiSession> aoiSessions = new Dictionary<long, AoiSession>();
         private readonly Dictionary<string, SceneContentSession> sceneContentSessions =
             new Dictionary<string, SceneContentSession>();
+
+        private readonly Dictionary<SceneContentSession, FxPlayer.WorldSceneScope> sceneFxScopes =
+            new Dictionary<SceneContentSession, FxPlayer.WorldSceneScope>();
 
         private bool isClosed;
 
         /// <summary>创建会话管理器，并建立常驻的玩家会话。</summary>
         /// <param name="resources">宿主已初始化的共享资源服务；管理器不负责关闭。</param>
         /// <param name="recycleFactory">宿主已初始化的共享回收工厂；管理器不负责关闭。</param>
-        public SessionManager(ResourceManager resources, RecycleFactory recycleFactory)
+        /// <param name="addressResolver">表现地址解析器；纯逻辑会话可不传，请求表现时必须提供。</param>
+        /// <param name="pauseParticlesOutsideAoi">本游戏会话的随身粒子在 AOI 外是否暂停；默认暂停。</param>
+        public SessionManager(
+            ResourceManager resources,
+            RecycleFactory recycleFactory,
+            EntityViewAddressResolver addressResolver = null,
+            bool pauseParticlesOutsideAoi = true)
+            : this(resources, recycleFactory, addressResolver, ReadFxTime,
+                pauseParticlesOutsideAoi: pauseParticlesOutsideAoi)
+        {
+        }
+
+        internal SessionManager(ResourceManager resources, RecycleFactory recycleFactory,
+            EntityViewAddressResolver addressResolver, Func<double> readFxTime, UnityEngine.Transform stagingRoot = null,
+            bool pauseParticlesOutsideAoi = true)
         {
             this.resources = resources ?? throw new ArgumentNullException(nameof(resources));
             this.recycleFactory = recycleFactory ?? throw new ArgumentNullException(nameof(recycleFactory));
-            Player = new PlayerSession(resources, recycleFactory);
+            this.addressResolver = addressResolver;
+            Fx = new FxPlayer(resources, recycleFactory, new AddressableFxResourceLoader(resources), readFxTime, stagingRoot,
+                pauseParticlesOutsideAoi);
+            Player = new PlayerSession(resources, recycleFactory, addressResolver, Fx);
         }
+
+        // Unity 在当前帧提供此值；资源交付不依赖 Fx.Tick 的调用先后。
+        private static double ReadFxTime() => UnityEngine.Time.timeAsDouble;
 
         /// <summary>常驻的玩家会话；从创建管理器到关闭管理器期间一直存在。</summary>
         public PlayerSession Player { get; }
+
+        /// <summary>同一个运行上下文的玩家、AOI 和场景内容使用同一个播放器。</summary>
+        public FxPlayer Fx { get; }
 
         /// <summary>按服务器实例 ID 创建 AOI 会话。</summary>
         /// <param name="instanceId">服务器实例或 AOI 作用域 ID，不能为 0。</param>
@@ -50,7 +78,7 @@ namespace LGame.Game.Entities
                 throw new InvalidOperationException("The AOI session already exists for the instance.");
             }
 
-            var session = new AoiSession(instanceId, resources, recycleFactory);
+            var session = new AoiSession(instanceId, resources, recycleFactory, addressResolver, Fx);
             aoiSessions.Add(instanceId, session);
             return session;
         }
@@ -95,7 +123,7 @@ namespace LGame.Game.Entities
                 throw new InvalidOperationException("The scene content session already exists for the key.");
             }
 
-            var session = new SceneContentSession(sceneKey, resources, recycleFactory);
+            var session = new SceneContentSession(sceneKey, resources, recycleFactory, addressResolver, Fx);
             sceneContentSessions.Add(sceneKey, session);
             return session;
         }
@@ -106,6 +134,38 @@ namespace LGame.Game.Entities
         public bool TryGetSceneContentSession(string sceneKey, out SceneContentSession session)
         {
             return sceneContentSessions.TryGetValue(sceneKey, out session);
+        }
+
+        /// <summary>为当前场景会话绑定一次已加载的 Unity Scene。后续调用只能使用同一 Scene。</summary>
+        public FxPlayer.WorldSceneScope GetSceneWorldFx(SceneContentSession session, Scene unityScene)
+        {
+            EnsureOpen();
+            if (session == null || !sceneContentSessions.TryGetValue(session.SceneKey, out var current) ||
+                !ReferenceEquals(current, session))
+            {
+                throw new ArgumentException("The scene content session is not current.", nameof(session));
+            }
+
+            if (!sceneFxScopes.TryGetValue(session, out var scope))
+            {
+                scope = new FxPlayer.WorldSceneScope(Fx, unityScene);
+                sceneFxScopes.Add(session, scope);
+            }
+            else if (!scope.Owns(unityScene))
+            {
+                throw new InvalidOperationException("The content session already belongs to a different or closed Scene.");
+            }
+
+            return scope;
+        }
+
+        private void CloseSceneWorldFx(SceneContentSession session)
+        {
+            if (sceneFxScopes.TryGetValue(session, out var scope))
+            {
+                sceneFxScopes.Remove(session);
+                scope.Close();
+            }
         }
 
         /// <summary>关闭并移除指定 key 的场景内容会话。</summary>
@@ -119,6 +179,7 @@ namespace LGame.Game.Entities
             }
 
             sceneContentSessions.Remove(sceneKey);
+            CloseSceneWorldFx(session);
             session.Close();
             return true;
         }
@@ -155,7 +216,7 @@ namespace LGame.Game.Entities
         }
 
         /// <summary>关闭全部场景内容会话、AOI 会话和玩家会话。可以重复调用。</summary>
-        /// <remarks>只关闭会话，不关闭宿主共享的资源服务和回收工厂。</remarks>
+        /// <remarks>会话退出后关闭共享 FX，但不关闭宿主的资源服务和回收工厂。</remarks>
         public void Close()
         {
             if (isClosed)
@@ -164,9 +225,16 @@ namespace LGame.Game.Entities
             }
 
             isClosed = true;
-            CloseSceneContentSessions();
-            CloseAoiSessions();
-            Player.Close();
+            try
+            {
+                CloseSceneContentSessions();
+                CloseAoiSessions();
+                Player.Close();
+            }
+            finally
+            {
+                Fx.Close();
+            }
         }
 
         private void CloseSceneContentSessions()
@@ -182,11 +250,12 @@ namespace LGame.Game.Entities
             {
                 try
                 {
+                    CloseSceneWorldFx(snapshot[index]);
                     snapshot[index].Close();
                 }
                 catch (Exception exception)
                 {
-                    Debug.LogException(exception);
+                    ExceptionService.Instance.Report(exception);
                 }
             }
         }
@@ -208,7 +277,7 @@ namespace LGame.Game.Entities
                 }
                 catch (Exception exception)
                 {
-                    Debug.LogException(exception);
+                    ExceptionService.Instance.Report(exception);
                 }
             }
         }

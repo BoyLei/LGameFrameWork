@@ -14,22 +14,18 @@ namespace LGame.Game.Views
     /// 结束时先使 View 生命周期失效并摘除活动记录，再执行子类业务清理，
     /// 随后结束所有登记凭证，最后提交托管对象回收。
     /// </remarks>
-    public sealed class ViewFactory
+    public sealed class ViewFactory : FactoryBase<ViewObject>, IFactory<ViewObject>
     {
-        private readonly RecycleFactory recycleFactory;
-        private readonly Action<Exception> reportException;
         private readonly Dictionary<ViewObject, List<IViewResource>> activeViews =
             new Dictionary<ViewObject, List<IViewResource>>();
 
         private bool isClosed;
 
-        /// <summary>绑定托管对象回收工厂和清理异常报告入口。</summary>
+        /// <summary>绑定托管对象回收工厂。</summary>
         /// <param name="recycleFactory">提供 View 对象借还的回收工厂。</param>
-        /// <param name="reportException">清理失败时的异常报告回调；不能为空。</param>
-        public ViewFactory(RecycleFactory recycleFactory, Action<Exception> reportException)
+        public ViewFactory(RecycleFactory recycleFactory)
+            : base(recycleFactory)
         {
-            this.recycleFactory = recycleFactory ?? throw new ArgumentNullException(nameof(recycleFactory));
-            this.reportException = reportException ?? throw new ArgumentNullException(nameof(reportException));
         }
 
         /// <summary>按具体类型借出一个 View 并登记为活动状态。</summary>
@@ -43,56 +39,77 @@ namespace LGame.Game.Views
                 throw new InvalidOperationException("The view factory is closed.");
             }
 
-            TView view = recycleFactory.Create<TView>();
             var resources = new List<IViewResource>();
-            view.Attach(this);
-            activeViews.Add(view, resources);
+            TView view = Borrow<TView>();
+            bool registered = false;
             try
             {
-                view.Begin();
-            }
-            catch (Exception exception)
-            {
-                if (activeViews.Remove(view))
+                activeViews.Add(view, resources);
+                registered = true;
+                view.Begin(this);
+                if (!OwnsRegistration(view, resources))
                 {
-                    CleanUp(view, resources);
+                    throw new InvalidOperationException("The view ended during creation.");
                 }
 
-                ExceptionDispatchInfo.Capture(exception).Throw();
+                return view;
+            }
+            catch
+            {
+                RollbackCreate(view, resources, registered);
                 throw;
             }
-
-            // OnCreate 内重入 Release 后，对象已结束并提交回收，不能再作为活动 View 返回。
-            if (!activeViews.ContainsKey(view))
-            {
-                throw new InvalidOperationException("The view ended during creation.");
-            }
-
-            return view;
         }
 
-        /// <summary>结束指定 View：失效生命周期、执行业务清理、结束凭证并提交回收。</summary>
-        /// <remarks>重复结束时返回 false；首次结束后不得再访问该 View。</remarks>
-        /// <param name="view">当前活动的 View。</param>
-        /// <returns>找到并结束活动 View 时返回 true。</returns>
+        // 只撤销本次登记。重入释放或复借后不能清理下一次借用。
+        private void RollbackCreate(ViewObject view, List<IViewResource> resources, bool registered)
+        {
+            try
+            {
+                if (!registered || (OwnsRegistration(view, resources) && activeViews.Remove(view)))
+                {
+                    ReleaseDetached(view, resources);
+                }
+            }
+            catch (Exception cleanupError)
+            {
+                ExceptionService.Instance.Report(cleanupError);
+            }
+        }
+
+        // 初始化中可能结束自身。即使同一个对象被立即复借，也只认本次凭证列表。
+        private bool OwnsRegistration(ViewObject view, List<IViewResource> resources)
+        {
+            return activeViews.TryGetValue(view, out List<IViewResource> current) && ReferenceEquals(current, resources);
+        }
+
+        /// <summary>摘下本次登记后依次结束 View 和凭证。重复释放或归属不符返回 false。</summary>
         public bool Release(ViewObject view)
         {
-            if (view == null)
+            if (view == null || !ReferenceEquals(view.Owner, this) ||
+                !activeViews.Remove(view, out List<IViewResource> resources))
             {
                 return false;
             }
 
-            if (!activeViews.TryGetValue(view, out List<IViewResource> resources))
-            {
-                return false;
-            }
-
-            activeViews.Remove(view);
-            CleanUp(view, resources);
+            ReleaseDetached(view, resources);
             return true;
         }
 
-        /// <summary>结束全部活动 View 并拒绝后续创建。可以重复调用。</summary>
+        /// <summary>用于已有主异常的回滚或异步通知边界，不让清理异常覆盖原始结果。</summary>
+        internal void ReleaseAndReport(ViewObject view)
+        {
+            try
+            {
+                Release(view);
+            }
+            catch (Exception exception)
+            {
+                ExceptionService.Instance.Report(exception);
+            }
+        }
+
+        /// <summary>拒绝后续创建，尝试结束全部活动 View 后重抛首个异常。可以重复调用。</summary>
         public void Close()
         {
             if (isClosed)
@@ -106,6 +123,7 @@ namespace LGame.Game.Views
                 return;
             }
 
+            Exception firstError = null;
             ViewObject[] snapshot = ArrayPool<ViewObject>.Shared.Rent(activeViews.Count);
             try
             {
@@ -124,7 +142,7 @@ namespace LGame.Game.Views
                     }
                     catch (Exception exception)
                     {
-                        Report(exception);
+                        RecordError(ref firstError, exception);
                     }
                 }
             }
@@ -132,6 +150,28 @@ namespace LGame.Game.Views
             {
                 ArrayPool<ViewObject>.Shared.Return(snapshot, true);
             }
+
+            if (firstError != null)
+            {
+                ExceptionDispatchInfo.Capture(firstError).Throw();
+            }
+        }
+
+        /// <summary>只借出可回收的 View 资源凭证，不向外暴露通用回收工厂。</summary>
+        internal T BorrowResource<T>() where T : Recyclable, IViewResource, new()
+        {
+            if (isClosed)
+            {
+                throw new InvalidOperationException("The view factory is closed.");
+            }
+
+            return Pool.Create<T>();
+        }
+
+        /// <summary>凭证退出所有回调后归还到原池；工厂关闭时也要接收已借出的凭证。</summary>
+        internal void RecycleResource<T>(T resource) where T : Recyclable, IViewResource
+        {
+            Pool.Recycle(resource);
         }
 
         /// <summary>登记一个资源凭证，返回 false 时凭证已经结束。</summary>
@@ -153,7 +193,7 @@ namespace LGame.Game.Views
                 return true;
             }
 
-            EndResource(resource);
+            resource.Release();
             return false;
         }
 
@@ -169,73 +209,58 @@ namespace LGame.Game.Views
                 view.IsLifecycleCurrent(lifecycleVersion) &&
                 resources.Remove(resource))
             {
-                EndResource(resource);
+                resource.Release();
                 return true;
             }
 
             return false;
         }
 
-        private void CleanUp(ViewObject view, List<IViewResource> resources)
+        private void ReleaseDetached(ViewObject view, List<IViewResource> resources)
         {
-            bool isViewClean = true;
+            Exception firstError = null;
             try
             {
-                view.End();
+                ReleaseObject(view);
             }
             catch (Exception exception)
             {
-                isViewClean = false;
-                Report(exception);
+                firstError = exception;
             }
 
-            ReleaseResources(resources);
-
-            if (isViewClean)
-            {
-                RecycleView(view);
-            }
-        }
-
-        private void ReleaseResources(List<IViewResource> resources)
-        {
-            // 活动记录已摘除，登记表不会再被重入修改；直接消耗原列表，避免每次结束都复制数组。
+            // View 自身失败也不妨碍各凭证独立清理。
             while (resources.Count > 0)
             {
                 int lastIndex = resources.Count - 1;
                 IViewResource resource = resources[lastIndex];
                 resources.RemoveAt(lastIndex);
-                EndResource(resource);
+                try
+                {
+                    resource.Release();
+                }
+                catch (Exception exception)
+                {
+                    RecordError(ref firstError, exception);
+                }
+            }
+
+            if (firstError != null)
+            {
+                ExceptionDispatchInfo.Capture(firstError).Throw();
             }
         }
 
-        private void EndResource(IViewResource resource)
+        // 释放一批凭证或 View 时保留首个异常，其他错误单独报告。
+        private static void RecordError(ref Exception firstError, Exception exception)
         {
-            try
+            if (firstError == null)
             {
-                resource.Release();
+                firstError = exception;
             }
-            catch (Exception exception)
+            else
             {
-                Report(exception);
+                ExceptionService.Instance.Report(exception);
             }
-        }
-
-        private void RecycleView(ViewObject view)
-        {
-            try
-            {
-                recycleFactory.Recycle(view);
-            }
-            catch (Exception exception)
-            {
-                Report(exception);
-            }
-        }
-
-        private void Report(Exception exception)
-        {
-            reportException(exception);
         }
     }
 }

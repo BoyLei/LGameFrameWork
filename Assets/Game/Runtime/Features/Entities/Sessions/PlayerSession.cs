@@ -1,4 +1,5 @@
 using AddressableResources;
+using LGame.Game.Views;
 using LGameFramework.Core;
 
 namespace LGame.Game.Entities
@@ -13,8 +14,13 @@ namespace LGame.Game.Entities
         /// <summary>使用宿主共享的资源服务和回收工厂创建玩家会话。</summary>
         /// <param name="resources">宿主已初始化的共享资源服务。</param>
         /// <param name="recycleFactory">宿主已初始化的共享回收工厂。</param>
-        public PlayerSession(ResourceManager resources, RecycleFactory recycleFactory)
-            : base(resources, recycleFactory)
+        /// <param name="addressResolver">表现地址解析器；纯逻辑会话可不传，请求表现时必须提供。</param>
+        /// <param name="fx">运行上下文共享的播放器。</param>
+        public PlayerSession(
+            ResourceManager resources,
+            RecycleFactory recycleFactory,
+            EntityViewAddressResolver addressResolver = null, FxPlayer fx = null)
+            : base(resources, recycleFactory, addressResolver, fx)
         {
         }
     }

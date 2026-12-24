@@ -12,7 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "Tools/RecycleLint/RecycleLint.csproj"
 RULES = "Tools/RecycleLint/rules.json"
 SCOPES = ("Assets/Game/Runtime/", "Assets/LGameFramework/Runtime/",
-          "Assets/LGameFramework/AddressableResources-Source/Runtime/")
+          "Assets/LGameFramework/AddressableResources-Source/Runtime/",
+          "Assets/LGameFramework/Tests/EditMode/", "Assets/Game/Tests/EditMode/",
+          "Assets/Game/Tests/PlayMode/")  # 友元程序集只检查状态写入。
 
 
 def git(*args, stdin=None):

@@ -16,6 +16,16 @@ internal sealed record RuleConfig([property: JsonRequired] bool Enabled, [proper
         RuleConfig config = JsonSerializer.Deserialize<RuleConfig>(stream, options)
             ?? throw new JsonException("必须提供规则配置。");
         LeaseRule rule = config.Rules?.OnRelease ?? throw new JsonException("必须提供 rules.onRelease。");
+        if (config.Rules.EntityHookCreation == null)
+        {
+            throw new JsonException("必须提供 rules.entityHookCreation。");
+        }
+
+        if (config.Rules.FactorySubmission == null)
+        {
+            throw new JsonException("必须提供 rules.factorySubmission。");
+        }
+
         if (rule.Exemptions == null)
         {
             throw new JsonException("onRelease.exemptions 必须是对象；无例外时写 {}。");
@@ -43,7 +53,9 @@ internal sealed record RuleConfig([property: JsonRequired] bool Enabled, [proper
                 check == null || string.IsNullOrWhiteSpace(check.Method) || check.Members == null ||
                 check.Members.Length == 0 || check.Members.Any(name => string.IsNullOrWhiteSpace(name) || name.Contains('*')) ||
                 (check.Owner != null && (string.IsNullOrWhiteSpace(check.Owner) || string.IsNullOrWhiteSpace(check.Receiver))) ||
-                (check.BeforeOwner != null && string.IsNullOrWhiteSpace(check.BeforeCall))) ||
+                (check.BeforeOwner != null && string.IsNullOrWhiteSpace(check.BeforeCall)) ||
+                (check.ScopeFlag && (check.Members.Length != 1 || check.Owner != null || check.Receiver != null ||
+                    check.BeforeCall != null || check.ExpectTrue))) ||
                 checks.SelectMany(check => check.Members).Distinct(StringComparer.Ordinal).Count() !=
                     checks.Sum(check => check.Members.Length) ||
                 (rule.Exemptions.TryGetValue(type, out var exemption) &&
@@ -57,7 +69,11 @@ internal sealed record RuleConfig([property: JsonRequired] bool Enabled, [proper
     }
 }
 
-internal sealed record RuleSet([property: JsonRequired] LeaseRule OnRelease);
+internal sealed record RuleSet(
+    [property: JsonRequired] LeaseRule OnRelease,
+    [property: JsonRequired] RuleSwitch EntityHookCreation,
+    [property: JsonRequired] RuleSwitch FactorySubmission);
+internal sealed record RuleSwitch([property: JsonRequired] bool Enabled);
 internal sealed record LeaseRule(
     [property: JsonRequired] bool Enabled,
     [property: JsonRequired] bool AutoFix,
@@ -72,4 +88,5 @@ internal sealed record CleanupCheck(
     string Receiver,
     string BeforeCall,
     string BeforeOwner,
-    bool ExpectTrue);
+    bool ExpectTrue,
+    bool ScopeFlag);

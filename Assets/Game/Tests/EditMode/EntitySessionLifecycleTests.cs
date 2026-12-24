@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using AddressableResources;
 using LGame.Game.Entities;
+using LGame.Game.Views;
 using LGameFramework.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -13,16 +15,15 @@ namespace LGame.Game.Tests
     /// <summary>验证会话层实体创建、退役和批量关闭；表现装配由 PlayMode 集成用例覆盖。</summary>
     public sealed class EntitySessionLifecycleTests
     {
-        private readonly List<Exception> reported = new List<Exception>();
         private RecycleFactory recycleFactory;
         private EntitySession session;
 
         [SetUp]
         public void SetUp()
         {
-            reported.Clear();
             SessionEntity.Reset();
-            recycleFactory = RecycleFactory.Init(reported.Add);
+            ExceptionService.Init();
+            recycleFactory = RecycleFactory.Init();
             session = new EntitySession(new ResourceManager(), recycleFactory);
         }
 
@@ -31,6 +32,7 @@ namespace LGame.Game.Tests
         {
             session?.Close();
             recycleFactory.Release();
+            ExceptionService.Instance.Release();
             SessionEntity.Reset();
         }
 
@@ -50,15 +52,32 @@ namespace LGame.Game.Tests
         }
 
         [Test]
-        public void RetireRemovesEntityAndEndsItImmediately()
+        public void TryReleaseRemovesEntityAndEndsItImmediately()
         {
             SessionEntity entity = session.Create<SessionEntity>(2001, Vector3.zero);
 
-            Assert.That(session.Retire(2001), Is.True);
+            Assert.That(session.TryRelease(2001), Is.True);
             Assert.That(session.TryGet(2001, out _), Is.False);
             Assert.That(entity.EntityId, Is.Zero);
             Assert.That(entity.EndCount, Is.EqualTo(1));
-            Assert.That(session.Retire(2001), Is.False);
+            Assert.That(session.TryRelease(2001), Is.False);
+        }
+
+        [Test]
+        public void DuplicateViewRequestKeepsTheRegisteredViewAndReleaseKeepsTheEntity()
+        {
+            const long id = 2100;
+            SessionEntity entity = session.Create<SessionEntity>(id, Vector3.zero);
+            EntityView registered = AttachView(id, new ViewFactoryTests.TestResource());
+            var factory = (EntityFactory)typeof(EntitySession).GetField("entities",
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(session);
+
+            Assert.Throws<InvalidOperationException>(() => session.RequestView(id));
+            Assert.That(factory.FindView(id), Is.SameAs(registered));
+            Assert.That(session.ReleaseView(id), Is.True);
+            Assert.That(factory.FindView(id), Is.Null);
+            Assert.That(session.TryGet(id, out SessionEntity active), Is.True);
+            Assert.That(active, Is.SameAs(entity));
         }
 
         [Test]
@@ -70,6 +89,99 @@ namespace LGame.Game.Tests
             Assert.That(session.TryGet(2101, out SessionEntity found), Is.True);
             Assert.That(found, Is.SameAs(entity));
             Assert.That(entity.EntityId, Is.Not.Zero);
+        }
+
+        [Test]
+        public void OffscreenEntityDoesNotQueryAppearanceAndFailedResolutionCanRetry()
+        {
+            const long id = 2150;
+            int reads = 0;
+            string address = "before-entry";
+            var resolver = new EntityViewAddressResolver(entityId =>
+            {
+                Assert.That(entityId, Is.EqualTo(id));
+                reads++;
+                return address;
+            }, new EntityViewAddressCatalog(true, Array.Empty<string>()));
+            var scoped = new EntitySession(new ResourceManager(), recycleFactory, resolver);
+            try
+            {
+                Assert.Throws<InvalidOperationException>(() => scoped.RequestView(id));
+                SessionEntity entity = scoped.Create<SessionEntity>(id, Vector3.zero);
+                Assert.That(reads, Is.Zero);
+                Assert.That(scoped.TryGetView(id, out _), Is.False);
+                address = "on-entry";
+                Assert.That(Assert.Throws<InvalidOperationException>(() => scoped.RequestView(id)).Message,
+                    Does.Contain("on-entry"));
+                address = "retry";
+                Assert.That(Assert.Throws<InvalidOperationException>(() => scoped.RequestView(id)).Message,
+                    Does.Contain("retry"));
+                Assert.That(reads, Is.EqualTo(2));
+                Assert.That(scoped.TryGet(id, out Entity active), Is.True);
+                Assert.That(active, Is.SameAs(entity));
+            }
+            finally
+            {
+                scoped.Close();
+            }
+        }
+
+        [Test]
+        public void LogicalOnlySessionRejectsViewWithoutLosingEntity()
+        {
+            session.Create<SessionEntity>(2153, Vector3.zero);
+            Assert.Throws<InvalidOperationException>(() => session.RequestView(2153));
+            Assert.That(session.ReleaseView(2153), Is.False);
+            Assert.That(session.TryGet(2153, out _), Is.True);
+        }
+
+        [Test]
+        public void ReleaseViewKeepsEntityAndReusesCoordinatorForAnotherId()
+        {
+            const long first = 2151;
+            const long second = 2152;
+            session.Create<SessionEntity>(first, Vector3.zero);
+            session.Create<SessionEntity>(second, Vector3.one);
+            var resource = new ViewFactoryTests.TestResource();
+            EntityView original = AttachView(first, resource);
+            Assert.Throws<InvalidOperationException>(() => session.RequestView(first));
+
+            Assert.That(session.ReleaseView(first), Is.True);
+            Assert.That(session.ReleaseView(first), Is.False);
+            Assert.That(session.TryGet(first, out _), Is.True);
+            Assert.That(resource.ReleaseCount, Is.EqualTo(1));
+            recycleFactory.ProcessPendingRecycles();
+
+            EntityView reused = AttachView(second, new ViewFactoryTests.TestResource());
+            Assert.That(reused, Is.SameAs(original));
+            Assert.That(session.TryRelease(first), Is.True);
+            Assert.That(session.ReleaseView(second), Is.True);
+        }
+
+        [Test]
+        public void MissingViewAddressThrowsBeforeCreatingViewAndKeepsEntity()
+        {
+            var catalog = new EntityViewAddressCatalog(true, Array.Empty<string>());
+            var resolving = new EntitySession(
+                new ResourceManager(), recycleFactory, new EntityViewAddressResolver(_ => "missing/view", catalog));
+            try
+            {
+                SessionEntity entity = resolving.Create<SessionEntity>(2201, Vector3.one);
+
+                Assert.Throws<InvalidOperationException>(() => resolving.RequestView(2201));
+                Assert.That(resolving.ReleaseView(2201), Is.False);
+                Assert.That(resolving.TryGet(2201, out Entity active), Is.True);
+                Assert.That(active, Is.SameAs(entity));
+                Assert.That(entity.EndCount, Is.Zero);
+                Assert.That(resolving.TryGetView(2201, out _), Is.False);
+                Assert.DoesNotThrow(() => resolving.Create<SessionEntity>(2202, Vector3.zero));
+                Assert.That(resolving.TryRelease(2201), Is.True);
+                Assert.That(entity.EndCount, Is.EqualTo(1));
+            }
+            finally
+            {
+                resolving.Close();
+            }
         }
 
         [Test]
@@ -130,12 +242,124 @@ namespace LGame.Game.Tests
         }
 
         [Test]
+        public void CloseReportsOriginalFailureOnceWithoutRewritingIt()
+        {
+            var reports = new List<Exception>();
+            ExceptionService.Init(reports.Add);
+            var failure = new InvalidOperationException("retirement failed");
+            SessionEntity entity = session.Create<SessionEntity>(4010, Vector3.one);
+            entity.EndAction = () => throw failure;
+
+            session.Close();
+
+            Assert.That(reports, Has.Count.EqualTo(1));
+            Assert.That(reports[0], Is.SameAs(failure));
+            Assert.That(failure.StackTrace, Does.Contain("OnRelease"));
+            Assert.That(failure.Data, Is.Empty);
+            Assert.That(entity.EntityId, Is.Zero);
+            Assert.That(session.TryGet(4010, out _), Is.False);
+        }
+
+        [Test]
+        public void TryReleaseQueuesEntityBeforeClosingViewButCannotReuseItUntilFrameEnd()
+        {
+            const long id = 8100;
+            SessionEntity entity = session.Create<SessionEntity>(id, Vector3.one);
+            SessionEntity replacement = null;
+            var replacementResource = new ViewFactoryTests.TestResource();
+            var resource = new ViewFactoryTests.TestResource
+            {
+                OnRelease = () =>
+                {
+                    Assert.That(entity.IsEnded, Is.True);
+                    Assert.That(entity.IsInUse, Is.False);
+                    Assert.That(entity.EntityId, Is.Zero);
+                    replacement = session.Create<SessionEntity>(id, Vector3.zero);
+                    AttachView(id, replacementResource);
+                }
+            };
+            AttachView(id, resource);
+
+            Assert.That(session.TryRelease(id), Is.True);
+            Assert.That(resource.ReleaseCount, Is.EqualTo(1));
+            Assert.That(replacement, Is.Not.SameAs(entity));
+            Assert.That(session.TryGet(id, out Entity active), Is.True);
+            Assert.That(active, Is.SameAs(replacement));
+            Assert.That(replacementResource.ReleaseCount, Is.Zero);
+            Assert.That(session.ReleaseView(id), Is.True);
+            Assert.That(replacementResource.ReleaseCount, Is.EqualTo(1));
+
+            recycleFactory.ProcessPendingRecycles();
+            Assert.That(session.Create<SessionEntity>(id + 1, Vector3.one), Is.SameAs(entity));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TryReleaseKeepsFirstFailureAndStillClosesView(bool failEntity)
+        {
+            var reports = new List<Exception>();
+            ExceptionService.Init(reports.Add);
+            var entityError = new InvalidOperationException("test cleanup failure");
+            var viewError = new InvalidOperationException("test related failure");
+            const long id = 8101;
+            SessionEntity entity = session.Create<SessionEntity>(id, Vector3.one);
+            if (failEntity)
+            {
+                entity.EndAction = () => throw entityError;
+            }
+
+            var resource = new ViewFactoryTests.TestResource { OnRelease = () => throw viewError };
+            AttachView(id, resource);
+
+            var error = Assert.Throws<InvalidOperationException>(() => session.TryRelease(id));
+
+            Assert.That(resource.ReleaseCount, Is.EqualTo(1));
+            Assert.That(session.TryGet(id, out _), Is.False);
+            Assert.That(entity.EndCount, Is.EqualTo(1));
+            Assert.That(entity.IsInUse, Is.False);
+            if (failEntity)
+            {
+                Assert.That(error, Is.SameAs(entityError));
+                Assert.That(error.StackTrace, Does.Contain("OnRelease"));
+                Assert.That(reports, Is.EqualTo(new[] { viewError }));
+            }
+            else
+            {
+                Assert.That(error, Is.SameAs(viewError));
+                Assert.That(reports, Is.Empty);
+            }
+
+            recycleFactory.ProcessPendingRecycles();
+            SessionEntity next = session.Create<SessionEntity>(id, Vector3.zero);
+            Assert.That(ReferenceEquals(next, entity), Is.EqualTo(!failEntity));
+        }
+
+        // 只在测试内接入可控凭证。退役经过真实 EntitySession、EntityView 和 ViewFactory，不改生产入口。
+        private EntityView AttachView(long id, IViewResource resource)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var views = (ViewFactory)typeof(EntitySession).GetField("views", flags).GetValue(session);
+            var factory = (EntityFactory)typeof(EntitySession).GetField("entities", flags).GetValue(session);
+            EntityView record = factory.GetOrCreateView(id, new ResourceManager(), views, null, out _);
+            PrefabView view = views.Create<PrefabView>();
+            Assert.That(views.TrackResource(view, view.LifecycleVersion, resource), Is.True);
+            typeof(EntityView).GetField("current", flags).SetValue(record, view);
+            return record;
+        }
+
+        [Test]
         public void CloseContinuesWhenEntityCleanupReentersClosedSession()
         {
             SessionEntity first = session.Create<SessionEntity>(5001, Vector3.zero);
             SessionEntity reentrant = session.Create<SessionEntity>(5002, Vector3.one);
             SessionEntity last = session.Create<SessionEntity>(5003, Vector3.one * 2f);
-            reentrant.EndAction = () => session.Create<SessionEntity>(5004, Vector3.zero);
+            reentrant.EndAction = () =>
+            {
+                Assert.That(
+                    Assert.Throws<InvalidOperationException>(() => session.RequestView(5003)).Message,
+                    Does.Contain("The entity session is closed"));
+                session.Create<SessionEntity>(5004, Vector3.zero);
+            };
             LogAssert.Expect(LogType.Exception, new Regex("The entity session is closed"));
 
             session.Close();
@@ -180,7 +404,7 @@ namespace LGame.Game.Tests
                 }
             }
 
-            protected override void OnEnd()
+            protected override void OnRelease()
             {
                 EndCount++;
                 Action action = EndAction;

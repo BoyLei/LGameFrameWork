@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LGameFramework.Core;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
@@ -18,11 +19,6 @@ namespace AddressableResources
             staging = new GameObject("Inactive staging").transform;
             staging.SetParent(root, false);
             staging.gameObject.SetActive(false);
-        }
-
-        private void ReportException(Exception exception)
-        {
-            Debug.LogException(exception);
         }
 
         private void EnsureRunning()
@@ -125,7 +121,37 @@ namespace AddressableResources
             // 只留版本凭证，不 Acquire、不再订阅 Completed（会加引用）。
             if (handle.IsValid())
             {
-                retiringLoads.Add((key, handle));
+                retiringLoads.Add((key, handle, handle.IsDone ? (int?)Time.frameCount : null));
+            }
+        }
+
+        /// <summary>已归还的操作只隔离到加载及 SDK 延迟回调收尾，不等其他持有者释放。</summary>
+        private void PruneRetiringLoads()
+        {
+            for (int i = retiringLoads.Count - 1; i >= 0; i--)
+            {
+                var previous = retiringLoads[i];
+                if (!previous.Handle.IsValid())
+                {
+                    retiringLoads.RemoveAt(i);
+                    continue;
+                }
+
+                if (!previous.Handle.IsDone)
+                {
+                    continue;
+                }
+
+                // 可能在本帧 SDK 更新之后才完成。留出下一完整帧；同帧重入 Tick 不推进。
+                if (!previous.CompletedFrame.HasValue)
+                {
+                    previous.CompletedFrame = Time.frameCount;
+                    retiringLoads[i] = previous;
+                }
+                else if (unchecked(Time.frameCount - previous.CompletedFrame.Value) > 1)
+                {
+                    retiringLoads.RemoveAt(i);
+                }
             }
         }
 
@@ -167,7 +193,7 @@ namespace AddressableResources
             requests.Add(request);
             try
             {
-                void Complete(AsyncOperationHandle _) => Process(false);
+                void Complete(AsyncOperationHandle<TAsset> _) => Process(false);
                 void Retry() => Process(true);
 
                 void Process(bool retry)
@@ -234,7 +260,7 @@ namespace AddressableResources
                     }
                     catch (Exception exception)
                     {
-                        ReportException(exception);
+                        ExceptionService.Instance.Report(exception);
                         DeliverResult(request, callback, new Result<T>(default, exception));
                     }
                     finally
@@ -250,8 +276,11 @@ namespace AddressableResources
 
                 void Subscribe()
                 {
-                    request.DetachLoadCompletion = () => handle.Completed -= Complete;
-                    handle.Completed += Complete;
+                    // 1.21.21 的非泛型 Completed 增删各自包装委托，关闭时无法匹配。
+                    AsyncOperationHandle<TAsset> load = handle.Convert<TAsset>();
+                    Action<AsyncOperationHandle<TAsset>> completed = Complete;
+                    request.DetachLoadCompletion = () => load.Completed -= completed;
+                    load.Completed += completed;
                 }
 
                 // 启动中还没有句柄；已失败的句柄也不能直接续订，否则会在原派发中重放旧错误。
@@ -322,19 +351,20 @@ namespace AddressableResources
             if (error == null)
             {
                 error = new InvalidOperationException("Wrong or null asset at " + address);
-                ReportException(error);
+                ExceptionService.Instance.Report(error);
             }
             else if (UnityEngine.ResourceManagement.ResourceManager.ExceptionHandler == null)
             {
                 // 有处理器时，Addressables 已在共享加载失败时报告过该异常。
-                ReportException(error);
+                ExceptionService.Instance.Report(error);
             }
 
             return error;
         }
 
         private void CompleteSpawn(
-            Request pendingRequest, string address, AsyncOperationHandle handle, Action<Result<SpawnedInstance>> callback)
+            Request pendingRequest, string address, AsyncOperationHandle handle,
+            Action<Result<SpawnedInstance>> callback, bool activateOnDelivery)
         {
             Exception error = GetLoadError(handle, address, out GameObject prefab);
             if (error != null)
@@ -357,7 +387,7 @@ namespace AddressableResources
                     }
                 }
 
-                SpawnedInstance value = ActivateBorrowedInstance(instance);
+                SpawnedInstance value = BorrowInstanceForDelivery(instance, activateOnDelivery);
                 // 激活时的业务回调可能取消请求或关闭服务，交付前必须再次确认。
                 if (!pendingRequest.IsValid || runtime == null)
                 {
@@ -369,11 +399,22 @@ namespace AddressableResources
                 if (value.GameObject == null)
                 {
                     InvalidOperationException exception = new InvalidOperationException(
-                        "The spawned instance is unavailable after activation: " + address);
+                        (activateOnDelivery ? "The spawned instance is unavailable after activation: " :
+                            "The spawned inactive instance is unavailable: ") + address);
                     BeginDestroy(runtime, instance);
-                    ReportException(exception);
+                    ExceptionService.Instance.Report(exception);
                     DeliverResult(pendingRequest, callback, new Result<SpawnedInstance>(default, exception));
                     return;
+                }
+
+                if (!activateOnDelivery)
+                {
+                    // 另一条借用路径可能改过同一池实例的根姿态；FX 从美术原始局部姿态装配。
+                    Transform source = prefab.transform;
+                    Transform root = value.GameObject.transform;
+                    root.localPosition = source.localPosition;
+                    root.localRotation = source.localRotation;
+                    root.localScale = source.localScale;
                 }
 
                 DeliverResult(pendingRequest, callback, new Result<SpawnedInstance>(value));
@@ -381,7 +422,7 @@ namespace AddressableResources
             catch (Exception exception)
             {
                 BeginDestroy(runtime, instance);
-                ReportException(exception);
+                ExceptionService.Instance.Report(exception);
                 DeliverResult(pendingRequest, callback, new Result<SpawnedInstance>(default, exception));
             }
         }
@@ -456,7 +497,7 @@ namespace AddressableResources
                 }
                 catch (Exception exception)
                 {
-                    ReportException(exception);
+                    ExceptionService.Instance.Report(exception);
                     DeliverResult(request, prewarm.Callback, new Result<int>(prewarm.CompletedCount, exception));
                 }
                 finally
@@ -512,7 +553,7 @@ namespace AddressableResources
             }
             catch (Exception exception)
             {
-                ReportException(exception);
+                ExceptionService.Instance.Report(exception);
             }
         }
 
@@ -550,9 +591,14 @@ namespace AddressableResources
             }
         }
 
-        private SpawnedInstance ActivateBorrowedInstance(GameObject instance)
+        private SpawnedInstance BorrowInstanceForDelivery(GameObject instance, bool activateOnDelivery)
         {
             SpawnedInstance borrowed = runtime.BorrowInstance(instance);
+            if (!activateOnDelivery && instance.activeSelf)
+            {
+                instance.SetActive(false);
+            }
+
             instance.transform.SetParent(null, false);
             if (runtime == null)
             {
@@ -561,7 +607,11 @@ namespace AddressableResources
 
             // 仅解除父子关系仍可能留在持久化场景，借出时需要明确移入业务场景。
             SceneManager.MoveGameObjectToScene(instance, SceneManager.GetActiveScene());
-            instance.SetActive(true);
+            if (activateOnDelivery)
+            {
+                instance.SetActive(true);
+            }
+
             return borrowed;
         }
 
@@ -677,7 +727,7 @@ namespace AddressableResources
 
             if (retiringLoads.Count != 0)
             {
-                retiringLoads.RemoveAll(previous => !previous.Handle.IsValid());
+                PruneRetiringLoads();
             }
 
             // 只处理进入本轮前已排队的调用方重试，不自动重试，也不依赖资源轮扫预算。

@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.ExceptionServices;
 using AddressableResources;
 using LGame.Game.Entities;
 using LGame.Game.Settings;
@@ -6,12 +7,14 @@ using LGameFramework.Core;
 using UnityEngine;
 
 /// <summary>
-/// 装配项目级服务，调度当帧和帧末工作，并负责关闭所持有的服务。
+/// 装配项目级服务，调度当帧工作，并负责关闭所持有的服务。
 /// </summary>
 public sealed class AppMain : ServiceModule<AppMain>
 {
+    private ExceptionService exceptions;
     private PoolManager pools;
     private RecycleFactory recycleFactory;
+    private GameObject fxStagingRoot;
 
     /// <summary>由应用持有的资源服务，使用启动时的品质配置。</summary>
     public ResourceManager Resources { get; private set; }
@@ -21,48 +24,25 @@ public sealed class AppMain : ServiceModule<AppMain>
 
     private void Initialize(Transform host)
     {
-        ResourceConfiguration configuration = ResConfig.Get(GameQualitySettings.GetQualityLevel());
-        recycleFactory = RecycleFactory.Init(Debug.LogException);
+        exceptions = ExceptionService.Init();
         try
         {
+            ResourceConfiguration configuration = ResConfig.Get(GameQualitySettings.GetQualityLevel());
+            recycleFactory = RecycleFactory.Init(host);
             pools = PoolManager.Init(configuration.DestroyBudget);
             Resources = ResourceManager.Init(host, configuration);
-            Sessions = new SessionManager(Resources, recycleFactory);
+            fxStagingRoot = new GameObject("FX Pending Model (Hidden)");
+            fxStagingRoot.SetActive(false);
+            if (Application.isPlaying)
+            {
+                UnityEngine.Object.DontDestroyOnLoad(fxStagingRoot);
+            }
+
+            Sessions = new SessionManager(Resources, recycleFactory, null, null, fxStagingRoot.transform);
         }
-        catch
+        catch (Exception startupError)
         {
-            SessionManager sessions = Sessions;
-            ResourceManager resources = Resources;
-            PoolManager poolManager = pools;
-            RecycleFactory factory = recycleFactory;
-            Sessions = null;
-            Resources = null;
-            pools = null;
-            recycleFactory = null;
-
-            try
-            {
-                sessions?.Close();
-            }
-            finally
-            {
-                try
-                {
-                    resources?.Release();
-                }
-                finally
-                {
-                    try
-                    {
-                        poolManager?.Release();
-                    }
-                    finally
-                    {
-                        factory.Release();
-                    }
-                }
-            }
-
+            ReleaseServices(startupError);
             throw;
         }
     }
@@ -87,39 +67,87 @@ public sealed class AppMain : ServiceModule<AppMain>
         return true;
     }
 
-    /// <summary>按依赖顺序释放会话、资源服务、池服务和回收工厂。</summary>
+    /// <summary>逆序关闭各模块，最后关闭异常上报。全部尝试后重抛首个异常。</summary>
     public override void Release()
     {
+        ReleaseServices(null);
+    }
+
+    private void ReleaseServices(Exception startupError)
+    {
         SessionManager sessions = Sessions;
+        GameObject stagingRoot = fxStagingRoot;
         ResourceManager resources = Resources;
         PoolManager poolManager = pools;
         RecycleFactory factory = recycleFactory;
+        ExceptionService reports = exceptions;
         Sessions = null;
+        fxStagingRoot = null;
         Resources = null;
         pools = null;
         recycleFactory = null;
+        exceptions = null;
 
-        try
-        {
-            sessions?.Close();
-        }
-        finally
+        // 启动回滚时原异常由 Initialize 重抛，后续清理错误只报告。
+        Exception firstError = startupError;
+        void Close(Action release)
         {
             try
             {
-                resources?.Release();
+                release();
             }
-            finally
+            catch (Exception exception)
             {
-                try
+                if (firstError == null)
                 {
-                    poolManager?.Release();
+                    firstError = exception;
                 }
-                finally
+                else
                 {
-                    factory?.Release();
+                    reports.Report(exception);
                 }
             }
+        }
+
+        if (sessions != null)
+        {
+            Close(sessions.Close);
+        }
+
+        if (stagingRoot != null)
+        {
+            Close(() =>
+            {
+                if (Application.isPlaying)
+                {
+                    UnityEngine.Object.Destroy(stagingRoot);
+                }
+                else
+                {
+                    UnityEngine.Object.DestroyImmediate(stagingRoot);
+                }
+            });
+        }
+
+        if (resources != null)
+        {
+            Close(resources.Release);
+        }
+
+        if (poolManager != null)
+        {
+            Close(poolManager.Release);
+        }
+
+        if (factory != null)
+        {
+            Close(factory.Release);
+        }
+
+        reports?.Release();
+        if (startupError == null && firstError != null)
+        {
+            ExceptionDispatchInfo.Capture(firstError).Throw();
         }
     }
 
@@ -127,10 +155,6 @@ public sealed class AppMain : ServiceModule<AppMain>
     {
         pools.Tick();
         Resources.Tick();
-    }
-
-    internal void ProcessEndOfFrame(Action<Exception> reportException)
-    {
-        recycleFactory.ProcessPendingRecycles(reportException);
+        Sessions?.Fx.Tick(Time.deltaTime);
     }
 }

@@ -126,6 +126,19 @@ namespace AddressableResources
         /// <param name = "owner">仅检查存活，不自动回收实例；销毁或取消后不回调。</param>
         public RequestHandle Spawn(string address, Action<Result<SpawnedInstance>> callback, UObject owner = null)
         {
+            return BeginSpawn(address, callback, owner, activateOnDelivery: true);
+        }
+
+        /// <summary>借出未激活的 Prefab 实例，由调用方在准备完成后决定是否激活。</summary>
+        /// <remarks>仅改变借出时的激活行为；成功后调用方仍负责按原协议 Recycle。</remarks>
+        public RequestHandle SpawnInactive(string address, Action<Result<SpawnedInstance>> callback, UObject owner = null)
+        {
+            return BeginSpawn(address, callback, owner, activateOnDelivery: false);
+        }
+
+        private RequestHandle BeginSpawn(
+            string address, Action<Result<SpawnedInstance>> callback, UObject owner, bool activateOnDelivery)
+        {
             EnsureRunning();
             ValidateAddress(address);
             if (callback == null)
@@ -135,7 +148,7 @@ namespace AddressableResources
 
             var key = (address, typeof(GameObject));
             return BeginLoad<GameObject, SpawnedInstance>(key, owner,
-                (request, handle) => CompleteSpawn(request, address, handle, callback), callback);
+                (request, handle) => CompleteSpawn(request, address, handle, callback, activateOnDelivery), callback);
         }
 
         /// <summary>同步尝试借出池内有效实例，不加载资源或创建实例。</summary>
@@ -153,7 +166,7 @@ namespace AddressableResources
 
             try
             {
-                instance = ActivateBorrowedInstance(gameObject);
+                instance = BorrowInstanceForDelivery(gameObject, activateOnDelivery: true);
                 if (runtime == null || instance.GameObject == null)
                 {
                     BeginDestroy(runtime, gameObject);
@@ -354,7 +367,7 @@ namespace AddressableResources
                 }
                 catch (Exception exception)
                 {
-                    ReportException(exception);
+                    ExceptionService.Instance.Report(exception);
                 }
             }
         }
@@ -375,7 +388,7 @@ namespace AddressableResources
                     }
                     catch (Exception exception)
                     {
-                        ReportException(exception);
+                        ExceptionService.Instance.Report(exception);
                     }
                     finally
                     {

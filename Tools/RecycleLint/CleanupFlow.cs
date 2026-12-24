@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 internal sealed class CleanupFlow(CSharpCompilation compilation, INamedTypeSymbol type, ISymbol member,
-    IParameterSymbol receiver = null, bool expectTrue = false, string beforeCall = null, INamedTypeSymbol beforeOwner = null)
+    ISymbol receiver = null, bool expectTrue = false, string beforeCall = null, INamedTypeSymbol beforeOwner = null)
 {
     private const int Dirty = 1;
     private const int Clean = 2;
@@ -131,7 +131,7 @@ internal sealed class CleanupFlow(CSharpCompilation compilation, INamedTypeSymbo
         if (expression is AssignmentExpressionSyntax assignment)
         {
             state = Apply(assignment.Right, state, model);
-            if (IsMember(assignment.Left, model))
+            if (IsMember(assignment.Left, model) || IsForwardingProperty(assignment.Left, model))
             {
                 return assignment.IsKind(SyntaxKind.SimpleAssignmentExpression) &&
                     (expectTrue ? model.GetConstantValue(assignment.Right) is { HasValue: true, Value: true }
@@ -165,7 +165,7 @@ internal sealed class CleanupFlow(CSharpCompilation compilation, INamedTypeSymbo
             if (model.GetSymbolInfo(invocation).Symbol is IMethodSymbol method)
             {
                 if (beforeCall != null && method.Name == beforeCall &&
-                    SymbolEqualityComparer.Default.Equals(method.ContainingType, beforeOwner))
+                    SymbolEqualityComparer.Default.Equals(method.ContainingType.OriginalDefinition, beforeOwner))
                 {
                     boundaryState |= state;
                     return state;
@@ -238,6 +238,104 @@ internal sealed class CleanupFlow(CSharpCompilation compilation, INamedTypeSymbo
         }
 
         return state;
+    }
+
+    // Branches before setting a stack-local reentrancy flag do not own it.
+    // Require exactly one true/false pair in the declaring type, surrounding one try/finally.
+    internal static bool IsScopedFlag(CSharpCompilation compilation, MethodDeclarationSyntax method, IFieldSymbol field)
+    {
+        var model = compilation.GetSemanticModel(method.SyntaxTree);
+        if (method.Body?.Statements is not [.., ExpressionStatementSyntax enter, TryStatementSyntax scope] ||
+            scope.Finally?.Block.Statements is not [ExpressionStatementSyntax reset] ||
+            enter.Expression is not AssignmentExpressionSyntax set ||
+            reset.Expression is not AssignmentExpressionSyntax clear || field.DeclaringSyntaxReferences.Length != 1 ||
+            field.DeclaringSyntaxReferences[0].GetSyntax() is not VariableDeclaratorSyntax { Initializer: null })
+        {
+            return false;
+        }
+
+        bool Assigns(AssignmentExpressionSyntax statement, bool value) =>
+            statement.IsKind(SyntaxKind.SimpleAssignmentExpression) &&
+            statement.Left is (IdentifierNameSyntax or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax }) &&
+            SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(statement.Left).Symbol, field) &&
+            model.GetConstantValue(statement.Right) is { HasValue: true, Value: bool actual } && actual == value;
+        if (!Assigns(set, true) || !Assigns(clear, false))
+        {
+            return false;
+        }
+
+        // Reject any other write, escaping reference, or writes from another declaration.
+        foreach (SyntaxReference reference in field.ContainingType.DeclaringSyntaxReferences)
+        {
+            var syntax = reference.GetSyntax();
+            var semantic = compilation.GetSemanticModel(syntax.SyntaxTree);
+            foreach (var name in syntax.DescendantNodes().OfType<IdentifierNameSyntax>())
+            {
+                if (!SymbolEqualityComparer.Default.Equals(semantic.GetSymbolInfo(name).Symbol, field))
+                {
+                    continue;
+                }
+
+                if (name.SyntaxTree == method.SyntaxTree &&
+                    (set.Left.Span.Contains(name.Span) || clear.Left.Span.Contains(name.Span)))
+                {
+                    continue;
+                }
+
+                ExpressionSyntax use = name.Parent is MemberAccessExpressionSyntax access && access.Name == name ? access : name;
+                if (use.Parent is PrefixUnaryExpressionSyntax prefix && !prefix.IsKind(SyntaxKind.LogicalNotExpression) ||
+                    use.Parent is PostfixUnaryExpressionSyntax || use.Ancestors().OfType<RefExpressionSyntax>().Any() ||
+                    use.Ancestors().OfType<AssignmentExpressionSyntax>().Any(a => a.Left.Span.Contains(use.Span)) ||
+                    use.Ancestors().OfType<ArgumentSyntax>().Any(a => !a.RefKindKeyword.IsKind(SyntaxKind.None)))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    // A non-virtual setter may forward directly to this exact field and notify only
+    // through a null-conditional call on that same field. Writing null cannot invoke it.
+    private bool IsForwardingProperty(ExpressionSyntax left, SemanticModel model)
+    {
+        if (receiver != null || member is not IFieldSymbol { Type.IsReferenceType: true } field ||
+            left is not (IdentifierNameSyntax or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax }) ||
+            model.GetSymbolInfo(left).Symbol is not IPropertySymbol { IsStatic: false, IsVirtual: false, IsOverride: false } property ||
+            !SymbolEqualityComparer.Default.Equals(property.ContainingType, field.ContainingType) ||
+            !SymbolEqualityComparer.Default.Equals(property.Type, field.Type) ||
+            property.SetMethod is not { } setter ||
+            setter.DeclaringSyntaxReferences.Select(x => x.GetSyntax()).OfType<AccessorDeclarationSyntax>()
+                .SingleOrDefault() is not { Body.Statements: [ExpressionStatementSyntax first, ..] } syntax ||
+            first.Expression is not AssignmentExpressionSyntax forwarded ||
+            !forwarded.IsKind(SyntaxKind.SimpleAssignmentExpression))
+        {
+            return false;
+        }
+
+        var source = compilation.GetSemanticModel(syntax.SyntaxTree);
+        if (!IsMember(forwarded.Left, source) || forwarded.Right is not IdentifierNameSyntax ||
+            !SymbolEqualityComparer.Default.Equals(source.GetSymbolInfo(forwarded.Right).Symbol, setter.Parameters[0]))
+        {
+            return false;
+        }
+
+        foreach (var statement in syntax.Body.Statements.Skip(1))
+        {
+            if (statement is not IfStatementSyntax { Condition: IdentifierNameSyntax condition, Else: null,
+                    Statement: BlockSyntax { Statements: [ExpressionStatementSyntax statementInside] } } ||
+                source.GetSymbolInfo(condition).Symbol is not IFieldSymbol { IsStatic: false, Type.SpecialType: SpecialType.System_Boolean } flag ||
+                !SymbolEqualityComparer.Default.Equals(flag.ContainingType, field.ContainingType) ||
+                statementInside.Expression is not ConditionalAccessExpressionSyntax access ||
+                !IsMember(access.Expression, source) || access.WhenNotNull is not InvocationExpressionSyntax
+                    { Expression: MemberBindingExpressionSyntax })
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private bool IsMember(ExpressionSyntax expression, SemanticModel model)
