@@ -16,7 +16,7 @@ namespace LGame.Game.Entities
     /// 实体 ID 由调用方保证全局唯一；本类按 ID 跨会话查询，不生成或改写 ID。
     /// 场景加载、AOI 消息和玩法逻辑不在本类内，由各自系统创建和关闭对应会话。
     /// </remarks>
-    public sealed class SessionManager
+    public sealed partial class SessionManager
     {
         private readonly ResourceManager resources;
         private readonly RecycleFactory recycleFactory;
@@ -101,8 +101,16 @@ namespace LGame.Game.Entities
                 return false;
             }
 
+            EnsureSpatialContextCanClose(instanceId);
             aoiSessions.Remove(instanceId);
-            session.Close();
+            try
+            {
+                CloseSpatialContext(instanceId);
+            }
+            finally
+            {
+                session.Close();
+            }
             return true;
         }
 
@@ -178,6 +186,7 @@ namespace LGame.Game.Entities
                 return false;
             }
 
+            StageSpatialSceneClose(session);
             sceneContentSessions.Remove(sceneKey);
             CloseSceneWorldFx(session);
             session.Close();
@@ -224,6 +233,7 @@ namespace LGame.Game.Entities
                 return;
             }
 
+            EnsureSpatialContextsCanClose();
             isClosed = true;
             try
             {
@@ -273,7 +283,14 @@ namespace LGame.Game.Entities
             {
                 try
                 {
-                    snapshot[index].Close();
+                    try
+                    {
+                        CloseSpatialContext(snapshot[index].InstanceId);
+                    }
+                    finally
+                    {
+                        snapshot[index].Close();
+                    }
                 }
                 catch (Exception exception)
                 {
