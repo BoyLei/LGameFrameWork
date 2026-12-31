@@ -55,6 +55,7 @@ Tools/                        仓库检查、构建辅助脚本
 - 新目录在有实际内容时建立，不提前堆积模块骨架。
 - 业务优先按功能组织，不在根层建立不断增长的 Managers、Utils、Common。确有复用再提取，注明职责和使用方。
 - 同一功能内按需要区分逻辑与表现，不要求每个功能都复制相同的多层目录。
+- 新模块的类设计和文件结构可参考 `Assets/Game/Runtime/Features/Entities/Motion`：按职责拆小类、目录清晰、命名体现所有权；不强制统一模板。
 - 不把游戏角色、技能规则、关卡配置等业务塞进框架。
 - 当前维持一个游戏 Runtime 程序集；依赖或编译隔离出现实际需要时再拆分，禁止循环引用。
 - `Game/Editor` 的编译边界以当前 checkout 中的 asmdef 为准。存在 `LGame.Game.Editor.asmdef` 时，`LGame.Game.Editor` 限定为 Editor 平台，变更时核对引用。
@@ -64,7 +65,7 @@ Tools/                        仓库检查、构建辅助脚本
 
 - Unity 加载构建设置中的首个场景。对于启动时激活的场景对象，Unity 在同一对象上先调用 `Awake`，再调用启用组件的 `OnEnable`。不同对象之间的这些回调没有默认先后保证。Unity 在场景对象的启动回调 `Awake`、`OnEnable` 完成后发出 `SceneManager.sceneLoaded`，随后调用已启用组件的 `Start`。 [Unity 2022.3 执行顺序](https://docs.unity3d.com/2022.3/Documentation/Manual/ExecutionOrder.html#FirstSceneLoad)
 - `UnityAppEntry` 是启动场景上的 Unity 生命周期适配器。它负责必须先于游戏启动的 Unity 或平台设置，在 `Awake` 启动 `AppMain`，在后续帧转发生命周期回调。当前没有额外的启动前设置。首场景 `SampleScene` 中的入口根对象跨场景保留，只有实际启动 `AppMain` 的入口负责关闭。
-- `AppMain` 由 Unity 入口初始化。它读取全局品质后，依次调用 `RecycleFactory`、`PoolManager` 和 `ResourceManager` 的 `Init`。Unity 的 `Update` 推进池和资源服务，`LateUpdate` 调度回收工厂。业务停用后，`AppMain.Release()` 按相反顺序释放各服务的内部资源。
+- `AppMain` 由 Unity 入口初始化。它先启动 `ExceptionService`，读取全局品质后依次启动 `RecycleFactory`、`PoolManager` 和 `ResourceManager`，最后创建 `SessionManager`。Unity 的 `Update` 推进池和资源服务，`LateUpdate` 调度回收工厂。业务停用后，`AppMain.Release()` 按相反顺序释放各服务的内部资源。
 - 自有全局单例服务继承 Core 的 `ServiceModule<T>`。`ServiceModule<T>` 继承 `Module` 的释放入口，并提供 Stars 的 `CheckSingleton()` 供子类调用。基类在首次访问 `Instance` 时用 `new T()` 创建实例。宿主在使用服务前调用各自的 `Init`，每次重新初始化前先调用 `Release()`。`Release()` 由各服务实现，负责清理内部资源，保留实例供下次 `Init` 复用。
 - 已纳入 `AppMain` 的全局服务不得另设自动启动器或独立帧驱动。静态访问入口用于访问服务，启动、帧更新和关闭的所有权属于项目启动入口。
 - 框架的独立示例和测试由自身启动入口显式装配并驱动所需服务。

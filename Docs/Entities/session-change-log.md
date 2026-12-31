@@ -104,7 +104,7 @@ Docs/Entities/session-change-log.md
 ## 4. 行为与所有权
 
 - `SessionManager` 只引用宿主共享的 `ResourceManager` 和 `RecycleFactory`，不关闭它们。
-- 每个 `EntitySession` 仍持有自己的 `EntityFactory`、`ViewFactory` 和 `mainViews`，保证 `Close` 只影响本会话。
+- 每个 `EntitySession` 仍持有自己的 `EntityFactory`、`ViewFactory` 和 `viewSets`（`EntityViewSet`），保证 `Close` 只影响本会话。
 - 实体 ID 由调用方保证全局唯一；`SessionManager.TryGetEntity` 当前按玩家 → AOI → 场景内容顺序线性查找，不维护额外全局索引。
 - 一个实体只属于一个 Session；没有 Session 间转移 API。
 - 场景卸载但 AOI 实体仍存活时，使用 `AoiSession.ReleaseView` / `RequestView`，不调用 `Retire`。

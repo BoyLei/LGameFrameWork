@@ -11,11 +11,12 @@
 | 主题 | Stars 入口 | Project3D 状态 |
 | --- | --- | --- |
 | [实体与 View 分析交接](entity-and-view-analysis.md) | 实体继承、NPCEntityBase 职责、View 类别、资源与生命周期边界 | 分析引导；已确认方向和暂定事项分别记录，实施状态见实体模块交接 |
-| [资源路径清单与回退](#资源路径清单与回退) | `AssetsToDefine`、`IsPathContains`、`GetReadPath`、`ViewFactory` 保底参数 | 已核对；Project3D 未实现 |
+| [资源路径清单与回退](#资源路径清单与回退) | `AssetsToDefine`、`IsPathContains`、`GetReadPath`、`ViewFactory` 保底参数 | 已核对；Project3D 已有清单/解析器骨架，配置开关和配置表未接 |
 | [模型挂点与动态跟随](#模型挂点与动态跟随) | `ModelOffLineData`、`BindDummyPos`、编辑器烘焙 | 已核对；Project3D 未实现 |
 | [View 根节点](#view-根节点) | `EntityRoot.RemoveRoot` / `DotRemoveRoot`、`ViewFactory.Init` | 已核对；Project3D 未实现 |
 | [模块和单例服务](#模块和单例服务) | `Module`、`ServiceModule<T>` | 已落地，按项目启动约定使用 |
 | [实体工厂与 View 分离](#实体工厂与-view-分离) | `EntityFactory`、`EntityObject`、`ViewFactory`、`ViewObject` | 基础通用化已实现；最新验证、工作区基线和下一模型接手步骤见[实体模块交接](../Entities/README.md)；Unity 集成尚未验收 |
+| [业务释放与入池](#业务释放与入池) | `IRecyclableObject`、`ReleaseInFactory`、`Recycler.Push` / `Release` | 已核对 Stars 源码；Project3D 的 `OnRecycle` 职责待确认 |
 
 ## 模块和单例服务
 
@@ -61,9 +62,18 @@ Stars 源码入口是 `Assets/Scripts/StarFramework/Module/Framework/Module.cs` 
 
 Project3D 的 `RecycleFactory` 按具体 `Type` 复用托管对象；提交归还后由现有 `LateUpdate` 驱动帧末清理及入池。`EntityFactory` 按外部 ID 创建具体派生实体，退役先摘索引并立即执行业务清理，再结束关联表现和处理托管回收。
 
-通用 `ViewObject` 与 `ViewFactory` 是不依赖实体或资源模块的托管生命周期层。具体 `PrefabResourceView` 自行调用资源服务，以资源模块无关的 `IViewResource` 凭证交给工厂统一结束；具体适配方处理 `RequestHandle`、`SpawnedInstance` 与归还，通用工厂不执行资源加载。登记/注销携带借出版本，防止旧生命周期操作污染复借对象。`EntityModelView` 对接 Prefab 上原 `EntityView` 组件，`EntitySession` 只管理实体与主模型的关系；通用 View 可以没有 Entity。
+`ViewObject` 和 `ViewFactory` 管理托管生命周期。`PrefabView` 调用资源服务，通过 `IViewResource` 向工厂登记凭证，实现请求取消和实例归还。登记和注销核对借出版本。`EntityView` 协调实体主模型和换模，`PrefabView.LoadBound` 绑定通用 `ViewMono`。纯表现可直接借出 `PrefabView` 并调用 `Load`。
 
 2026-12-07 的 `job-tj_bv8v3` 已完成六项返工及后续登记拒绝分支的源码核对。最新托管测试记录、实际源码基线、关键场景证据和下一模型接手步骤统一维护在 [实体模块交接](../Entities/README.md)；Unity 集成仍未编译/运行。此处不重复维护最新测试计数，避免与模块入口冲突。[首轮迁移记录](entity-view-migration-plan.md#首轮落地与验收)仅保留为历史，不代表当前验证。
+
+## 业务释放与入池
+
+Stars `766727b` 的 `IRecyclableObject` 定义在 `Assets/Scripts/StarGame/Game/Entity/Factory/Recycler.cs`，只有 `GetRecycleType()` 和 `Dispose()`。普通 `Recycler.Push()` 读取分组键并入栈。`Recycler.Release()` 清空库存时才对库存对象调用 `Dispose()`，其中 `EntityObject.Dispose()` 为空，`ViewObject.Dispose()` 销毁其 GameObject。具体工厂关闭时也会对仍在用的对象执行最终销毁流程。
+
+- 逻辑实体：`EntityFactory.ReleaseEntity()` → `EntityObject.ReleaseInFactory()` → 子类 `Release()`，成功后标记 `IsReleased`。`AOIEntityObject.Release()` 在此时注销属性监听并清除业务回调。随后 `GameManager.EnterFixLaterFrame()` 调用 `EntityFactory.ClearReleasedObjects()`，把已标记的实体从工厂列表移入库存。
+- 表现对象：`ViewFactory.ReleaseView()` 当场摘除实体与 View 的映射，调用子类 `Release()`，停用 GameObject 后直接 `Push()`。`ViewModel.Release()` 在此时归还其持有的模型并清除回调。
+
+Project3D 的 `IRecycle.OnRecycle()` 是额外的入池前回调。`RecycleFactory` 在帧尾处理待回收队列时调用它，关闭时也处理当前队列。Stars 可借鉴的是业务清理和常规入池的职责划分，具体的 Project3D 子类约定仍待确认。
 
 ## 资源路径清单与回退
 
@@ -89,7 +99,7 @@ Project3D 的 `RecycleFactory` 按具体 `Type` 复用托管对象；提交归�
 
 ### 保底 Prefab
 
-旧版 `ViewFactory.CreateView` / `CreateViewAddressables` 接收 `resDefaultPath`：主路径加载结果为空时，用保底路径再走一次 `RecursionLoadGameObject`；两者都为空时返回 null，调用方不创建 View，也不抛异常。当前 `CreateViewAsync` 的签名没有保底参数，保底主要留在旧链路中。Project3D 的约定不同：主地址和保底都不存在时同步抛异常、不加载 View，逻辑实体保留。
+旧版 `ViewFactory.CreateView` / `CreateViewAddressables` 接收 `resDefaultPath`：主路径加载结果为空时，用保底路径再走一次 `RecursionLoadGameObject`；两者都为空时返回 null，调用方不创建 View，也不抛异常。当前 `CreateViewAsync` 的签名没有保底参数，保底主要留在旧链路中。Project3D 的约定不同：主地址和保底都不存在时同步抛异常、不加载 View，逻辑实体保留；清单、按类型保底表和解析器已实现，`AppMain` 尚未接校验开关。
 
 源码入口：
 

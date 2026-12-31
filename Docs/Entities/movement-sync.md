@@ -71,7 +71,7 @@
 
 ### 3.3 当前未引用 M4 的现有模块
 
-`Entity`、`EntitySession`、`EntityView`、`ViewComponent`、`PrefabView`、`ViewFactory`、`ViewObject` 均未引用上述 M4 类型（代码检索无外部引用）。M4 属于**已迁入、未集成**；接入点见 §8。
+`Entity`、`EntitySession`、`EntityView`、`ViewMonoComponent`、`PrefabView`、`ViewFactory`、`ViewObject` 均未引用上述 M4 类型（代码检索无外部引用）。M4 属于**已迁入、未集成**；接入点见 §8。
 
 ### 3.4 关键入口与调用链
 
@@ -210,7 +210,7 @@ classDiagram
 - `SkillOrigin`：技能消息携带的施法坐标，是事件值，不混进连续快照。
 - `ClientPosition`：客户端模拟结果，XZ 来自移动，Y 来自地形。
 - `VisualPosition`：当前渲染位置，不是终点；`VisualOffset = VisualPosition - ClientPosition`。
-- `MovementController` 通过私有 `IClientPositionWriter` 令牌写 `ClientPosition`；`ViewSync` 只写 `VisualPosition`；`ViewComponent`/View 不写逻辑位置。
+- `MovementController` 通过私有 `IClientPositionWriter` 令牌写 `ClientPosition`；`ViewSync` 只写 `VisualPosition`；`ViewMonoComponent`/View 不写逻辑位置。
 
 ### 4.2 协议顺序与 index 语义
 
@@ -279,7 +279,7 @@ classDiagram
 
 ## 6. 关键不变量（Code Review 门禁）
 
-- 只有 `MovementController` 写 `ClientPosition`；`ViewSync` 只写 `VisualPosition`；View/ViewComponent 没有位置写回。
+- 只有 `MovementController` 写 `ClientPosition`；`ViewSync` 只写 `VisualPosition`；View/ViewMonoComponent 没有位置写回。
 - `index` 是当前目标点；首次进入落服务器坐标、目标 `points[index]`；路径先到只缓存，index 到达再应用；`index = -1` 停止。
 - 同路径 index 前进只裁剪已消费点；不 kill 当前段、不瞬移。
 - 重规划入口只许向前；无前方入口时保持当前段，安全点再接入；不切弯、不倒退。

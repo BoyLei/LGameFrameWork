@@ -1,0 +1,2 @@
+# Next
+When authorized on Mac, read current AGENTS and confirm runtime namespace/assembly, add matching .meta for visible paths and run existing Project3D Unity EditMode. Connect the actual entity pose producer and lifecycle only after authoritative entry verification. FxPlayer needs separate registration/borrow/display phases and borrow-attempt identity before external AOI can cancel/retry. Preview handling requires proof that Prewarm(address, 0) retains the same key across target interval with no clone and correct idle eviction; no production preview claimed.

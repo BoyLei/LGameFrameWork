@@ -50,6 +50,11 @@
 3. 可运行 `python3 Tools/validate_framework.py` 检查现有静态契约；此脚本不是 Unity 编译或通用架构分析器。架构批准变更后同步更新检查。
 4. 资源生命周期可在 Unity EditMode 运行 `ResourceServiceTests`；`Tools/test_resource_lifecycle.py` 使用替身验证，不能替代 Unity、Bundle 或 Player 验收。
 5. 交付说明修改文件、验证结果、未验证内容和遗留 TODO；涉及约定变化时同步文档，避免出现多个相互冲突的规则来源。
+6. 涉及纯 C# `IRecycle` 时先运行回收检查。只读检查和代码评审用 `python3 Tools/recycle_lint.py --check`。已授权的新增或修改用 `python3 Tools/recycle_lint.py` 补齐安全漏项并重查，核对差异。提交沿用暂存区检查，未通过不得提交。Prefab 实例与 Mono 组件仍由 ResourceManager 管理。详见[回收对象提交检查](Docs/Entities/recycle-lint.md)。
+
+## 沟通约定
+
+- 阿飞和协作助手在语音与文字中都不要说「你等我就好」「等我一下」「不用担心」「不要担心」「很快就好」「马上就好」或类似的安抚、催等套话。直接回答问题；任务未完成时，只说实际进度、已验证的结果或具体阻塞。没有依据时不承诺时间，不重复填充。
 
 ## 跨模型交接
 

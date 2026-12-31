@@ -11,7 +11,7 @@
 | 编号 | 优先级／接入状态 | 条件、可观察后果和代码证据 |
 |---|---|---|
 | R1 | **P1，已接入** | 池中实例被外部销毁，`TrySpawn` 取池时移出假 null 节点，但账本仍为 Pooled；轮转确认前关闭，清池后残留记录用旧地址索引空字典，可抛 `KeyNotFoundException`，打断剩余 Addressables 句柄释放。依据：`Res/GameObjectPool.cs:39–51`、`ResourceManager.cs:143–152,335–349`、`ResourceManager.Operations.cs:469–479,525–538`、`ResourceRuntime.cs:225–236`。不是普遍泄漏，也不是实测线上事故。 |
-| R2 | **P2，已接入；触发未从业务确认** | 本地 diff 移除了 `RequestView` 的 `EnsureOpen()`。关闭先设 closed，再逐个退役；A 的同步 `OnEnd` 若给尚未退役、没有 View 的 B 请求模型，能创建新资源请求。依据：`Ent/EntitySession.cs:80–103,149–169`、`Ent/EntityFactory.cs:128–145`、`View/PrefabView.cs:221–228`。之后 B 退役一般会取消交付，不能据此判永久泄漏。 |
+| R2 | **P2，已接入；触发未从业务确认** | 本地 diff 移除了 `RequestView` 的 `EnsureOpen()`。关闭先设 closed，再逐个退役；A 的同步 `OnEnd` 若给尚未退役、没有 View 的 B 请求模型，能创建新资源请求。依据：`Ent/EntitySession.cs:80–103,149–169`、`Ent/EntityFactory.cs:128–145`、`View/PrefabResourceView.cs:221–228`。之后 B 退役一般会取消交付，不能据此判永久泄漏。 |
 | M1 | **P1，M4 接线前** | 上锁 → 路径 → index=-1 → 解锁，旧路径可复活；只收到首次路径、尚无 index，解锁也可能提前启动。依据：`Ent/Motion/MovementController.cs:178–187,224–239,616–619`、`PathFollower.cs:238–272`。 |
 | M2 | **P1，M4 接线前** | Forced/击退期间普通坐标 X=2 进入 pending → 未上锁时强同步 X=20 → 下次空上锁/解锁把人拉回 2。依据：`MovementController.cs:140–175,341–345,498–512,609–619`。 |
 | M3 | **P2，M4 接线前** | 到安全点应用延后路径时，已有 index 保存在局部，但清字段后又读字段，接入从 0 开始而非从新路径保存的有效 index 往后选。依据：`PathFollower.cs:188–193,493–523`。 |

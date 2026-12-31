@@ -1,0 +1,912 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Project3D · 资源管理层评审与双图</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:0 2.6%;max-width:1360px;background:#f4f7fb;color:#20334a;font:16px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}header{padding:35px 3% 30px;background:#142d4b;color:white;border-radius:0 0 20px 20px}header small{color:#92dbd3;letter-spacing:.08em}h1{line-height:1.25;font-size:clamp(26px,4vw,40px);margin:12px 0}header p{color:#d4e3f5;margin:9px 0}nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}a{color:#c5ebff;text-decoration:none;border:1px solid #53708e;padding:5px 14px;border-radius:24px}a:hover{background:#295879}section,article{margin:22px 0;padding:18px 2%;background:white;border-radius:16px;border:1px solid #d9e4ee}h2{margin:8px 0 16px;color:#163655;line-height:1.45}article h2:not(:first-child){padding-top:22px;border-top:1px solid #d8e6ee}h3{color:#08685d;margin:28px 0 8px;line-height:1.5}article p,article li{max-width:92ch}article p{margin:8px 0}strong{color:#16466f}summary{cursor:pointer;color:#106964;font-weight:600;padding:10px 0}.scroll,pre{overflow:auto}svg{display:block;width:100%;height:auto;min-width:1000px}.chart{background:#f6f9fd;border-radius:9px}pre{padding:15px;background:#f3f7fc;line-height:1.5}table{width:100%;min-width:665px;border-collapse:collapse;font-size:15px}td,th{padding:9px 11px;text-align:left;vertical-align:top;border:1px solid #d8e3ed}th{background:#e8f3f6}td:first-child{min-width:95px}article{padding:26px 4%}article h3:first-of-type,article h3:nth-of-type(2){color:#9c401d}footer{color:#4f6780;text-align:center;padding:12px 10px 28px}code{background:#edf2f9;padding:1px 4px}@media(max-width:640px){body{font-size:15px}section{padding:12px}article{padding:18px}h2{font-size:21px}header{padding:20px}a{font-size:14px;padding:5px 10px}ul,ol{padding-left:22px}}@media print{body{background:white}nav,details{display:none}svg{min-width:0}section{break-before:page;break-inside:avoid}h3{break-after:avoid}table{min-width:0}}
+</style></head><body><header><small>PROJECT 3D　/　ENGINEERING REVIEW　 ·　旺财</small>
+<h1>资源管理层评审与双图</h1><p>保留请求保护、实例计数和普通交付计数的分工。优先处理关闭时的账本不一致，以及失败重试命中旧句柄。</p><p>本地 main · 89d1c81 + 工作区　/　2026-12-13　/　源码与托管验证，未跑 Unity 或设备测试。</p>
+<nav><a href="#view-architecture">架构图</a><a href="#view-classes">类图</a><a href="#review">评审与修法</a><a href="#evidence">验证记录</a><a href="#next">验收顺序</a></nav></header>
+<section><h2 id="view-architecture">01　从加载到归还</h2><div class="scroll chart"><svg id="architecture" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 1134" width="1220" height="1134" role="img" aria-labelledby="architecture-title architecture-desc" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title id="architecture-title">资源从哪里来，最后由谁归还？</title><desc id="architecture-desc">从入口、会话、表现使用凭证到资源服务、SDK、池、账本与两条释放路径。</desc><defs>
+<marker id="architecturearrow" orient="auto-start-reverse" viewBox="0 0 18 14" refX="14" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse"><path d="M 3 2 L 14 7 L 3 12 Z" fill="#59738e" stroke="#59738e" stroke-width="1.6"/></marker>
+<marker id="architecturetriangle" orient="auto-start-reverse" viewBox="0 0 18 14" refX="15" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse"><path d="M 2 1 L 15 7 L 2 13 Z" fill="white" stroke="#59738e" stroke-width="1.6"/></marker>
+<marker id="architecturediamond" orient="auto-start-reverse" viewBox="0 0 18 14" refX="17" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse"><path d="M 1 7 L 9 2 L 17 7 L 9 12 Z" fill="#59738e" stroke="#59738e" stroke-width="1.6"/></marker>
+<marker id="architecturehollow" orient="auto-start-reverse" viewBox="0 0 18 14" refX="17" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse"><path d="M 1 7 L 9 2 L 17 7 L 9 12 Z" fill="white" stroke="#59738e" stroke-width="1.6"/></marker>
+</defs>
+<rect x="0" y="0" width="1220" height="1134" rx="0" fill="#f6f9fd" stroke="none"/>
+<rect x="0" y="0" width="1220" height="100" rx="0" fill="#152e4e" stroke="none"/>
+<text x="35" y="37" font-size="14" font-weight="650" text-anchor="start" fill="#a3d9d7">01  /  ARCHITECTURE   /   PROJECT 3D      +      RESOURCE MANAGEMENT</text>
+<text x="35" y="76" font-size="29" font-weight="700" text-anchor="start" fill="#ffffff">资源从哪里来，最后由谁归还？</text>
+<text x="1184" y="42" font-size="15" font-weight="620" text-anchor="end" fill="#def0fe">89d1c81  +  WORKTREE</text>
+<text x="1184" y="74" font-size="16" font-weight="540" text-anchor="end" fill="#c0d3e7">旺财  ·  2026.12.13</text>
+<text x="36" y="131" font-size="16" font-weight="530" text-anchor="start" fill="#50657d">主线从上往下读。箭头表示调用或依赖；虚线表示配置与辅助关系。</text>
+<rect x="36" y="154" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="37" y="155" width="324" height="43" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="37" y="188" width="324" height="10" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="53" y="183" font-size="20" font-weight="690" text-anchor="start" fill="#203353" data-fits="298">UnityAppEntry</text>
+<text x="53" y="227" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">Awake / Update / LateUpdate</text>
+<text x="53" y="253" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">退出时触发 AppMain.Release</text>
+<rect x="447" y="154" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="448" y="155" width="324" height="43" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="448" y="188" width="324" height="10" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="464" y="183" font-size="20" font-weight="690" text-anchor="start" fill="#203353" data-fits="298">AppMain</text>
+<text x="464" y="227" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">初始化、逐帧驱动、逆序关闭</text>
+<text x="464" y="253" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">先结束会话，再停资源、池与工厂</text>
+<rect x="858" y="154" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="859" y="155" width="324" height="43" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="859" y="188" width="324" height="10" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="875" y="183" font-size="16.5" font-weight="690" text-anchor="start" fill="#203353" data-fits="298">GameQualitySettings + ResConfig</text>
+<text x="875" y="227" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">按启动品质选 ResourceConfiguration</text>
+<text x="875" y="253" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">三档当前相同，预热地址表为空</text>
+<rect x="36" y="346" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="37" y="347" width="324" height="43" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="37" y="380" width="324" height="10" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="53" y="375" font-size="18" font-weight="690" text-anchor="start" fill="#1559a0" data-fits="298">SessionManager / EntitySession</text>
+<text x="53" y="419" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">RequestView → EntityView</text>
+<text x="53" y="445" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">创建或替换时请求 PrefabView 绑定</text>
+<rect x="447" y="346" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="448" y="347" width="324" height="43" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="448" y="380" width="324" height="10" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="464" y="375" font-size="16.5" font-weight="690" text-anchor="start" fill="#1559a0" data-fits="298">PrefabView / PrefabResourceUsage</text>
+<text x="464" y="419" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">未交付：取消本次请求</text>
+<text x="464" y="445" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">已交付：解绑后归还实例</text>
+<rect x="858" y="346" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="859" y="347" width="324" height="43" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="859" y="380" width="324" height="10" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="875" y="375" font-size="20" font-weight="690" text-anchor="start" fill="#1559a0" data-fits="298">ViewFactory</text>
+<text x="875" y="419" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">登记 IViewResource，视图结束时清理</text>
+<text x="875" y="445" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">托管凭证与 Unity 克隆分开归还</text>
+<rect x="36" y="543" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="37" y="544" width="324" height="43" rx="10" fill="#f4effb" stroke="none"/>
+<rect x="37" y="577" width="324" height="10" rx="0" fill="#f4effb" stroke="none"/>
+<text x="53" y="572" font-size="18" font-weight="690" text-anchor="start" fill="#6a478e" data-fits="298">Unity Addressables  1.21.21</text>
+<text x="53" y="616" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">LoadAssetAsync → Completed</text>
+<text x="53" y="642" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">持有的是加载句柄，不是实例句柄</text>
+<rect x="447" y="543" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="448" y="544" width="324" height="43" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="448" y="577" width="324" height="10" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="464" y="572" font-size="20" font-weight="690" text-anchor="start" fill="#086a60" data-fits="298">ResourceManager</text>
+<text x="464" y="616" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">Spawn / TrySpawn / Recycle</text>
+<text x="464" y="642" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">Load / Release / Prewarm / Tick</text>
+<rect x="858" y="543" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="859" y="544" width="324" height="43" rx="10" fill="#f4effb" stroke="none"/>
+<rect x="859" y="577" width="324" height="10" rx="0" fill="#f4effb" stroke="none"/>
+<text x="875" y="572" font-size="20" font-weight="690" text-anchor="start" fill="#6a478e" data-fits="298">UnityEngine</text>
+<text x="875" y="616" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">Instantiate → 激活 → 禁用 / Destroy</text>
+<text x="875" y="642" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">借出时移入活动场景</text>
+<rect x="36" y="740" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="37" y="741" width="324" height="43" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="37" y="774" width="324" height="10" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="53" y="769" font-size="20" font-weight="690" text-anchor="start" fill="#086a60" data-fits="298">Request / RequestHandle</text>
+<text x="53" y="813" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">版本、取消、owner 和交付保护</text>
+<text x="53" y="839" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">同键共享加载，但分别决定交付</text>
+<rect x="447" y="740" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="448" y="741" width="324" height="43" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="448" y="774" width="324" height="10" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="464" y="769" font-size="20" font-weight="690" text-anchor="start" fill="#086a60" data-fits="298">ResourceRuntime</text>
+<text x="464" y="813" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">地址 + 类型 → IResourceReference</text>
+<text x="464" y="839" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">维护实例索引、普通交付记录与轮扫</text>
+<rect x="858" y="740" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="859" y="741" width="324" height="43" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="859" y="774" width="324" height="10" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="875" y="769" font-size="16.5" font-weight="690" text-anchor="start" fill="#086a60" data-fits="298">GameObjectPool / PoolManager</text>
+<text x="875" y="813" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">前者保存每地址空闲库存与摘除队列</text>
+<text x="875" y="839" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">后者全局登记；资源服务自己筛库存</text>
+<rect x="36" y="933" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="37" y="934" width="324" height="43" rx="10" fill="#fff1da" stroke="none"/>
+<rect x="37" y="967" width="324" height="10" rx="0" fill="#fff1da" stroke="none"/>
+<text x="53" y="962" font-size="20" font-weight="690" text-anchor="start" fill="#905417" data-fits="298">AssetEntry  ·  普通资源</text>
+<text x="53" y="1006" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">按成功交付次数计数，Release 减一</text>
+<text x="53" y="1032" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">零引用缓存 0 秒，仍需等轮扫</text>
+<rect x="447" y="933" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="448" y="934" width="324" height="43" rx="10" fill="#fff1da" stroke="none"/>
+<rect x="448" y="967" width="324" height="10" rx="0" fill="#fff1da" stroke="none"/>
+<text x="464" y="962" font-size="20" font-weight="690" text-anchor="start" fill="#905417" data-fits="298">PrefabRecord  ·  克隆账本</text>
+<text x="464" y="1006" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">计入借出、空闲和待销毁的登记克隆</text>
+<text x="464" y="1032" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">最后一份确认销毁后缓存 30 秒</text>
+<rect x="858" y="933" width="326" height="117" rx="12" fill="#ffffff" stroke="#c8d6e2"/>
+<rect x="859" y="934" width="324" height="43" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="859" y="967" width="324" height="10" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="875" y="962" font-size="20" font-weight="690" text-anchor="start" fill="#203353" data-fits="298">RecycleFactory  ·  仅托管对象</text>
+<text x="875" y="1006" font-size="16.5" font-weight="480" text-anchor="start" fill="#172e4b" data-fits="298">复用 PrefabRecord、View 和使用凭证</text>
+<text x="875" y="1032" font-size="16" font-weight="460" text-anchor="start" fill="#50657d" data-fits="298">LateUpdate 处理已提交的托管回收</text>
+<path d="M362 213 H447" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)"/>
+<rect x="376.5" y="183" width="55" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="404" y="200" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="53">驱动</text>
+<path d="M858 213 H773" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)" stroke-dasharray="6 5"/>
+<rect x="780" y="183" width="72" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="816" y="200" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="70">启动配置</text>
+<path d="M547 271 V288 H199 V346" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)"/>
+<rect x="322.5" y="276" width="85" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="365" y="293" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="83">创建会话</text>
+<path d="M705 271 V316 H818 V522 H712 V543" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)"/>
+<rect x="594.5" y="304" width="197" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="693" y="321" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="195">Init  /  Tick  /  Release</text>
+<path d="M362 404 H447" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)"/>
+<rect x="366.5" y="373" width="75" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="404" y="390" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="73">绑定加载</text>
+<path d="M858 405 H825 C825 395 811 395 811 405 H773" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)"/>
+<rect x="773" y="369" width="38" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="792" y="386" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="36">登记</text>
+<path d="M610 463 V543" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)"/>
+<rect x="534.5" y="489" width="151" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="610" y="506" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="149">Spawn  /  Recycle</text>
+<path d="M447 601 H362" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)"/>
+<rect x="367.5" y="569" width="75" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="405" y="586" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="73">加载释放</text>
+<path d="M773 601 H858" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)"/>
+<rect x="778.5" y="569" width="75" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="816" y="586" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="73">操作实例</text>
+<path d="M518 660 V701 H199 V740" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)"/>
+<rect x="305.5" y="689" width="83" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="347" y="706" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="81">登记请求</text>
+<path d="M610 660 V740" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)"/>
+<rect x="563.5" y="689" width="93" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="610" y="706" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="91">登记 / 轮扫</text>
+<path d="M704 660 V701 H1021 V740" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)"/>
+<rect x="818.5" y="689" width="109" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="873" y="706" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="107">登记与借还</text>
+<path d="M517 857 V894 H199 V933" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)"/>
+<rect x="308" y="882" width="98" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="357" y="899" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="96">普通资源</text>
+<path d="M610 857 V933" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)"/>
+<rect x="572.5" y="882" width="75" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="610" y="899" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="73">Prefab</text>
+<path d="M701 857 V894 H1021 V933" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#architecturearrow)" stroke-dasharray="6 5"/>
+<rect x="817" y="882" width="102" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="868" y="899" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="100">借还记录</text>
+<rect x="36" y="1073" width="1148" height="40" rx="9" fill="#e6edf6" stroke="none"/>
+<text x="51" y="1099" font-size="16" font-weight="530" text-anchor="start" fill="#264562" data-fits="1120">关服例外：提交销毁后统一归还句柄，不等待轮扫。普通错误经 ExceptionService 报告；旧 ResourceScope 不在这条路径上。</text>
+</svg></div><details><summary>查看 Mermaid 关系源图</summary><pre>flowchart TB
+    subgraph Game[&quot;Game · 驱动与业务所有权&quot;]
+        U[&quot;UnityAppEntry&lt;br/&gt;Awake / Update / LateUpdate / Quit&quot;] --&gt;|驱动| A[&quot;AppMain&lt;br/&gt;初始化、Tick、逆序关闭&quot;]
+        Q[&quot;GameQualitySettings + ResConfig&lt;br/&gt;ResourceConfiguration&quot;] --&gt;|启动配置| A
+        A --&gt;|创建| S[&quot;SessionManager / EntitySession&lt;br/&gt;RequestView → EntityView&quot;]
+        S --&gt;|LoadBound| V[&quot;PrefabView / PrefabResourceUsage&lt;br/&gt;请求期 Cancel · 交付后 Recycle&quot;]
+        F[&quot;ViewFactory&lt;br/&gt;登记与结束 IViewResource&quot;] --&gt;|持有凭证| V
+        S --&gt;|创建与释放 View| F
+    end
+    subgraph Service[&quot;AddressableResources.Runtime · 运行中&quot;]
+        M[&quot;ResourceManager&lt;br/&gt;Spawn / TrySpawn / Recycle&lt;br/&gt;Load / Release · Prewarm / Tick&quot;]
+        R[&quot;Request + RequestHandle&lt;br/&gt;版本、owner、取消、pending&quot;]
+        T[&quot;ResourceRuntime&lt;br/&gt;键 → 句柄 · 实例与普通交付索引&quot;]
+        P[&quot;GameObjectPool&lt;br/&gt;每地址空闲库存与摘除队列&quot;]
+        N[&quot;PrefabRecord&lt;br/&gt;RefCount = 未确认销毁的登记克隆数&quot;]
+        E[&quot;AssetEntry&lt;br/&gt;RefCount = 成功交付 − 有效归还&quot;]
+        M --&gt;|借出请求、挂完成事件| R
+        M --&gt;|登记、借还、轮扫| T
+        M --&gt;|入池、取出、清理| P
+        T --&gt;|普通资源| E
+        T --&gt;|Prefab| N
+    end
+    A --&gt;|Init / Tick / Release| M
+    V --&gt;|Spawn / Recycle| M
+    M --&gt;|LoadAssetAsync / Release| B[&quot;Unity Addressables 1.21.21&quot;]
+    M --&gt;|Instantiate / SetActive / Destroy| O[&quot;UnityEngine · 场景与对象&quot;]
+    M --&gt;|登记和注销池| K[&quot;Core · PoolManager&quot;]
+    K --&gt;|登记引用| P
+    T --&gt;|借还 PrefabRecord| C[&quot;Core · RecycleFactory&quot;]
+    F --&gt;|借还 View 与托管凭证| C
+    A --&gt;|LateUpdate 驱动帧末回收| C
+    M -.-&gt;|异常报告| X[&quot;Core · ExceptionService&quot;]
+</pre></details></section><section><h2 id="view-classes">02　关键类与所有权</h2><div class="scroll chart"><svg id="classes" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1377 1439" width="1377" height="1439" role="img" aria-labelledby="classes-title classes-desc" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title id="classes-title">资源管理类图：谁持有谁，谁能改变状态？</title><desc id="classes-desc">按服务请求、库存与账本、表现与回收三组绘制核心类；节点中的方法省略完整签名。</desc><defs>
+<marker id="classesarrow" orient="auto-start-reverse" viewBox="0 0 18 14" refX="14" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse"><path d="M 3 2 L 14 7 L 3 12 Z" fill="#59738e" stroke="#59738e" stroke-width="1.6"/></marker>
+<marker id="classestriangle" orient="auto-start-reverse" viewBox="0 0 18 14" refX="15" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse"><path d="M 2 1 L 15 7 L 2 13 Z" fill="white" stroke="#59738e" stroke-width="1.6"/></marker>
+<marker id="classesdiamond" orient="auto-start-reverse" viewBox="0 0 18 14" refX="17" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse"><path d="M 1 7 L 9 2 L 17 7 L 9 12 Z" fill="#59738e" stroke="#59738e" stroke-width="1.6"/></marker>
+<marker id="classeshollow" orient="auto-start-reverse" viewBox="0 0 18 14" refX="17" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse"><path d="M 1 7 L 9 2 L 17 7 L 9 12 Z" fill="white" stroke="#59738e" stroke-width="1.6"/></marker>
+</defs>
+<rect x="0" y="0" width="1377" height="1439" rx="0" fill="#f6f9fd" stroke="none"/>
+<rect x="0" y="0" width="1377" height="100" rx="0" fill="#152e4e" stroke="none"/>
+<text x="35" y="37" font-size="14" font-weight="650" text-anchor="start" fill="#a3d9d7">02  /  CLASS RELATIONS   /   PROJECT 3D      +      RESOURCE MANAGEMENT</text>
+<text x="35" y="76" font-size="29" font-weight="700" text-anchor="start" fill="#ffffff">资源管理类图：谁持有谁，谁能改变状态？</text>
+<text x="1341" y="42" font-size="15" font-weight="620" text-anchor="end" fill="#def0fe">89d1c81  +  WORKTREE</text>
+<text x="1341" y="74" font-size="16" font-weight="540" text-anchor="end" fill="#c0d3e7">旺财  ·  2026.12.13</text>
+<text x="34" y="132" font-size="15" font-weight="700" text-anchor="start" fill="#172e4b">关系</text>
+<path d="M94 126 H148" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)"/>
+<text x="159" y="132" font-size="15" font-weight="450" text-anchor="start" fill="#172e4b">继承</text>
+<path d="M236 126 H290" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)" stroke-dasharray="6 5"/>
+<text x="300" y="132" font-size="15" font-weight="450" text-anchor="start" fill="#172e4b">实现接口</text>
+<path d="M418 126 H478" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classesdiamond)"/>
+<text x="490" y="132" font-size="15" font-weight="450" text-anchor="start" fill="#172e4b">组合</text>
+<path d="M566 126 H626" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classeshollow)"/>
+<text x="638" y="132" font-size="15" font-weight="450" text-anchor="start" fill="#172e4b">聚合</text>
+<path d="M721 126 H781" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<text x="793" y="132" font-size="15" font-weight="450" text-anchor="start" fill="#172e4b">引用 / 调用</text>
+<path d="M930 126 H990" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)" stroke-dasharray="6 5"/>
+<text x="1001" y="132" font-size="15" font-weight="450" text-anchor="start" fill="#172e4b">依赖 / 弱引用</text>
+<text x="1343" y="132" font-size="15" font-weight="480" text-anchor="end" fill="#50657d">同名节点为同一类型</text>
+<rect x="32" y="159" width="35" height="32" rx="8" fill="#173e61" stroke="none"/>
+<text x="49.5" y="181" font-size="16" font-weight="670" text-anchor="middle" fill="white">A</text>
+<text x="82" y="183" font-size="21" font-weight="680" text-anchor="start" fill="#172e4b">服务与请求</text>
+<text x="1345" y="183" font-size="16" font-weight="510" text-anchor="end" fill="#50657d" data-fits="955">ResourceManager 的三个 partial 文件是同一个类；RequestHandle 只管交付前。</text>
+<rect x="32" y="213" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="33" y="214" width="273" height="41" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="33" y="244" width="273" height="11" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="45" y="241" font-size="18" font-weight="720" text-anchor="start" fill="#203353" data-fits="252">ServiceModule&lt;T&gt;</text>
+<text x="45" y="279" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">基类：Module</text>
+<text x="45" y="304" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Instance / Release()</text>
+<text x="45" y="329" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">T = ResourceManager</text>
+<rect x="378" y="213" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="379" y="214" width="273" height="41" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="379" y="244" width="273" height="11" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="391" y="241" font-size="18" font-weight="720" text-anchor="start" fill="#086a60" data-fits="252">ResourceManager</text>
+<text x="391" y="279" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">runtime / pendingRequests</text>
+<text x="391" y="304" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Spawn / Load / Prewarm</text>
+<text x="391" y="329" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">TrySpawn / Recycle / Tick</text>
+<rect x="724" y="213" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="725" y="214" width="273" height="41" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="725" y="244" width="273" height="11" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="737" y="241" font-size="18" font-weight="720" text-anchor="start" fill="#086a60" data-fits="252">ResourceRuntime</text>
+<text x="737" y="279" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">entriesByKey / instancesById</text>
+<text x="737" y="304" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">BorrowInstance()</text>
+<text x="737" y="329" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">TryTakeEvictableResource()</text>
+<rect x="1070" y="213" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="1071" y="214" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="1071" y="244" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="1083" y="241" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">SpawnedInstance</text>
+<text x="1083" y="279" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">struct · ID + borrowVersion</text>
+<text x="1083" y="304" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">GameObject / TryBeginReturn</text>
+<text x="1083" y="329" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">以弱引用查询当前借出状态</text>
+<path d="M378 283 H307" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)"/>
+<rect x="309.5" y="251" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="342.5" y="268" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">继承</text>
+<path d="M653 283 H724" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classesdiamond)"/>
+<rect x="655.5" y="251" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688.5" y="268" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">0..1</text>
+<path d="M1070 283 H999" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)" stroke-dasharray="6 5"/>
+<rect x="1001.5" y="251" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1034.5" y="268" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">弱引用</text>
+<rect x="32" y="408" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="33" y="409" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="33" y="439" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="45" y="436" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">RequestHandle</text>
+<text x="45" y="474" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">struct · request + version</text>
+<text x="45" y="499" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">IsDone / Cancel()</text>
+<text x="45" y="524" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">旧版本不影响新请求</text>
+<rect x="378" y="408" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="379" y="409" width="273" height="41" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="379" y="439" width="273" height="11" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="391" y="436" font-size="18" font-weight="720" text-anchor="start" fill="#086a60" data-fits="252">Request</text>
+<text x="391" y="474" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Version / Owner / IsValid</text>
+<text x="391" y="499" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Begin / Finish / ClearForPool</text>
+<text x="391" y="524" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">IsProcessing / IsProtected</text>
+<rect x="724" y="408" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="725" y="409" width="273" height="41" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="725" y="439" width="273" height="11" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="737" y="436" font-size="18" font-weight="720" text-anchor="start" fill="#086a60" data-fits="252">PrewarmRequest</text>
+<text x="737" y="474" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Request / Key / Prefab</text>
+<text x="737" y="499" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Count / CompletedCount</text>
+<text x="737" y="524" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">ResourceManager 内部类</text>
+<rect x="1070" y="408" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="1071" y="409" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="1071" y="439" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="1083" y="436" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">Result&lt;T&gt;</text>
+<text x="1083" y="474" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">struct · Value / Error</text>
+<text x="1083" y="499" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Success = Error 为空</text>
+<text x="1083" y="524" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">T 还可以是普通资源或 int</text>
+<path d="M307 478 H378" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="309.5" y="446" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="342.5" y="463" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">版本</text>
+<path d="M724 478 H653" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="655.5" y="446" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688.5" y="463" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">Request</text>
+<path d="M515.5 345 V408" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classesdiamond)"/>
+<rect x="462.5" y="365" width="106" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="515.5" y="382" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="104">池与待处理表</text>
+<path d="M620 345 V377 H861 V408" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classesdiamond)"/>
+<rect x="698" y="365" width="96" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="746" y="382" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="94">预热队列</text>
+<path d="M1207 408 V345" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)" stroke-dasharray="6 5"/>
+<rect x="1152" y="365" width="110" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1207" y="382" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="108">Spawn 的 T</text>
+<rect x="32" y="575" width="35" height="32" rx="8" fill="#173e61" stroke="none"/>
+<text x="49.5" y="597" font-size="16" font-weight="670" text-anchor="middle" fill="white">B</text>
+<text x="82" y="599" font-size="21" font-weight="680" text-anchor="start" fill="#172e4b">资源条目与实例池</text>
+<text x="1345" y="599" font-size="16" font-weight="510" text-anchor="end" fill="#50657d" data-fits="955">ResourceRuntime.entriesByKey 聚合两种条目；库存只保留空闲实例，绝不等于 RefCount。</text>
+<rect x="32" y="629" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="33" y="630" width="273" height="41" rx="10" fill="#fff1da" stroke="none"/>
+<rect x="33" y="660" width="273" height="11" rx="0" fill="#fff1da" stroke="none"/>
+<text x="45" y="657" font-size="18" font-weight="720" text-anchor="start" fill="#905417" data-fits="252">AssetEntry</text>
+<text x="45" y="695" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Handle / RefCount / IdleSince</text>
+<text x="45" y="720" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">RefCount = 尚未归还交付数</text>
+<text x="45" y="745" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">assetDeliveries 按对象扣账</text>
+<rect x="378" y="629" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="379" y="630" width="273" height="41" rx="10" fill="#fff1da" stroke="none"/>
+<rect x="379" y="660" width="273" height="11" rx="0" fill="#fff1da" stroke="none"/>
+<text x="391" y="657" font-size="18" font-weight="720" text-anchor="start" fill="#905417" data-fits="252">IResourceReference</text>
+<text x="391" y="695" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">«interface»  Handle</text>
+<text x="391" y="720" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">RefCount / IdleSince</text>
+<text x="391" y="745" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">统一判断条目何时可淘汰</text>
+<rect x="724" y="629" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="725" y="630" width="273" height="41" rx="10" fill="#fff1da" stroke="none"/>
+<rect x="725" y="660" width="273" height="11" rx="0" fill="#fff1da" stroke="none"/>
+<text x="737" y="657" font-size="18" font-weight="720" text-anchor="start" fill="#905417" data-fits="252">PrefabRecord</text>
+<text x="737" y="695" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Recyclable · instances</text>
+<text x="737" y="720" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Borrow / TryBeginReturn</text>
+<text x="737" y="745" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">RefCount = instances.Count</text>
+<rect x="1070" y="629" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="1071" y="630" width="273" height="41" rx="10" fill="#f4effb" stroke="none"/>
+<rect x="1071" y="660" width="273" height="11" rx="0" fill="#f4effb" stroke="none"/>
+<text x="1083" y="657" font-size="18" font-weight="720" text-anchor="start" fill="#6a478e" data-fits="252">InstanceState</text>
+<text x="1083" y="695" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">«enum»  Reserved / Pooled</text>
+<text x="1083" y="720" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Borrowed / Destroying</text>
+<text x="1083" y="745" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">每个登记克隆一份状态</text>
+<path d="M307 699 H378" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)" stroke-dasharray="6 5"/>
+<rect x="309.5" y="667" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="342.5" y="684" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">实现</text>
+<path d="M724 699 H653" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)" stroke-dasharray="6 5"/>
+<rect x="655.5" y="667" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688.5" y="684" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">实现</text>
+<path d="M999 699 H1070" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="1001.5" y="667" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1034.5" y="684" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">记录</text>
+<rect x="32" y="824" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="33" y="825" width="273" height="41" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="33" y="855" width="273" height="11" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="45" y="852" font-size="18" font-weight="720" text-anchor="start" fill="#203353" data-fits="252">PoolManager</text>
+<text x="45" y="890" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">pools · 全局按键登记</text>
+<text x="45" y="915" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">RegisterPool / Find&lt;T&gt;</text>
+<text x="45" y="940" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">并非资源清理预算的执行者</text>
+<rect x="378" y="824" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="379" y="825" width="273" height="41" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="379" y="855" width="273" height="11" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="391" y="852" font-size="16.5" font-weight="720" text-anchor="start" fill="#203353" data-fits="252">IObjectPool&lt;GameObject&gt;</text>
+<text x="391" y="890" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">«interface»  继承 IObjectPool</text>
+<text x="391" y="915" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Key / Count / Release</text>
+<text x="391" y="940" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">Get() / Put(item)</text>
+<rect x="724" y="824" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="725" y="825" width="273" height="41" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="725" y="855" width="273" height="11" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="737" y="852" font-size="18" font-weight="720" text-anchor="start" fill="#086a60" data-fits="252">GameObjectPool</text>
+<text x="737" y="890" font-size="14" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">idleInstances / pendingReleases</text>
+<text x="737" y="915" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Get / Put / Release</text>
+<text x="737" y="940" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">TryTakeEvictable()</text>
+<rect x="1070" y="824" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="1071" y="825" width="273" height="41" rx="10" fill="#dff6ef" stroke="none"/>
+<rect x="1071" y="855" width="273" height="11" rx="0" fill="#dff6ef" stroke="none"/>
+<text x="1083" y="852" font-size="18" font-weight="720" text-anchor="start" fill="#086a60" data-fits="252">ResourceManager</text>
+<text x="1083" y="890" font-size="14" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">resourcePools / poolCleanupOrder</text>
+<text x="1083" y="915" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">ConfigurePool / ReleasePool</text>
+<text x="1083" y="940" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">ProcessPoolCleanup()</text>
+<path d="M307 894 H378" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classeshollow)"/>
+<rect x="309.5" y="862" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="342.5" y="879" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">登记</text>
+<path d="M724 894 H653" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)" stroke-dasharray="6 5"/>
+<rect x="655.5" y="862" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688.5" y="879" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">实现</text>
+<path d="M1070 894 H999" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classesdiamond)"/>
+<rect x="1001.5" y="862" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1034.5" y="879" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">按地址</text>
+<path d="M1199 956 V980 H168 V956" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="600.5" y="968" width="175" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688" y="985" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="173">登记与注销资源池</text>
+<rect x="32" y="994" width="35" height="32" rx="8" fill="#173e61" stroke="none"/>
+<text x="49.5" y="1016" font-size="16" font-weight="670" text-anchor="middle" fill="white">C</text>
+<text x="82" y="1018" font-size="21" font-weight="680" text-anchor="start" fill="#172e4b">表现凭证与托管回收</text>
+<text x="1345" y="1018" font-size="16" font-weight="510" text-anchor="end" fill="#50657d" data-fits="955">PrefabResourceUsage 持有请求与实例两种凭证；PrefabRecord 同样继承 Recyclable。</text>
+<rect x="32" y="1048" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="33" y="1049" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="33" y="1079" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="45" y="1076" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">ViewFactory</text>
+<text x="45" y="1114" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">FactoryBase&lt;ViewObject&gt;</text>
+<text x="45" y="1139" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">TrackResource / Release</text>
+<text x="45" y="1164" font-size="14" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">BorrowResource / RecycleResource</text>
+<rect x="378" y="1048" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="379" y="1049" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="379" y="1079" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="391" y="1076" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">IViewResource</text>
+<text x="391" y="1114" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">«interface»  Release()</text>
+<text x="391" y="1139" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">登记在 activeViews 列表中</text>
+<text x="391" y="1164" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">视图结束后统一清理</text>
+<rect x="724" y="1048" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="725" y="1049" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="725" y="1079" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="737" y="1076" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">PrefabResourceUsage</text>
+<text x="737" y="1114" font-size="14" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">RequestHandle / SpawnedInstance</text>
+<text x="737" y="1139" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Start / OnSpawned / Release</text>
+<text x="737" y="1164" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">调资源服务 Spawn 和 Recycle</text>
+<rect x="1070" y="1048" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="1071" y="1049" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="1071" y="1079" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="1083" y="1076" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">PrefabView</text>
+<text x="1083" y="1114" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">currentUsage / CurrentAddress</text>
+<text x="1083" y="1139" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Load / LoadBound / OnRelease</text>
+<text x="1083" y="1164" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">继承 ViewObject</text>
+<path d="M307 1118 H378" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-start="url(#classeshollow)"/>
+<rect x="309.5" y="1086" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="342.5" y="1103" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">登记</text>
+<path d="M724 1118 H653" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)" stroke-dasharray="6 5"/>
+<rect x="655.5" y="1086" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688.5" y="1103" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">实现</text>
+<path d="M1070 1118 H999" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="1001.5" y="1086" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1034.5" y="1103" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">0..1</text>
+<rect x="32" y="1243" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="33" y="1244" width="273" height="41" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="33" y="1274" width="273" height="11" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="45" y="1271" font-size="18" font-weight="720" text-anchor="start" fill="#203353" data-fits="252">RecycleFactory</text>
+<text x="45" y="1309" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Create / Recycle</text>
+<text x="45" y="1334" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">ProcessPendingRecycles()</text>
+<text x="45" y="1359" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">提交后失效，帧末清理再复用</text>
+<rect x="378" y="1243" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="379" y="1244" width="273" height="41" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="379" y="1274" width="273" height="11" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="391" y="1271" font-size="18" font-weight="720" text-anchor="start" fill="#203353" data-fits="252">IRecycle</text>
+<text x="391" y="1309" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">«interface»  IsInUse</text>
+<text x="391" y="1334" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">OnRecycle()</text>
+<text x="391" y="1359" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">只用于托管对象</text>
+<rect x="724" y="1243" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="725" y="1244" width="273" height="41" rx="10" fill="#e6edf7" stroke="none"/>
+<rect x="725" y="1274" width="273" height="11" rx="0" fill="#e6edf7" stroke="none"/>
+<text x="737" y="1271" font-size="18" font-weight="720" text-anchor="start" fill="#203353" data-fits="252">Recyclable</text>
+<text x="737" y="1309" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">«abstract»  IsInUse</text>
+<text x="737" y="1334" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">OnRecycle()</text>
+<text x="737" y="1359" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">项目内由 RecycleFactory 改状态</text>
+<rect x="1070" y="1243" width="275" height="132" rx="10" fill="white" stroke="#b4c8db"/>
+<rect x="1071" y="1244" width="273" height="41" rx="10" fill="#eaf3ff" stroke="none"/>
+<rect x="1071" y="1274" width="273" height="11" rx="0" fill="#eaf3ff" stroke="none"/>
+<text x="1083" y="1271" font-size="18" font-weight="720" text-anchor="start" fill="#1559a0" data-fits="252">ViewObject</text>
+<text x="1083" y="1309" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Recyclable + IFactoryObject</text>
+<text x="1083" y="1334" font-size="15.5" font-weight="450" text-anchor="start" fill="#172e4b" data-fits="253">Owner / LifecycleVersion</text>
+<text x="1083" y="1359" font-size="15.5" font-weight="520" text-anchor="start" fill="#50657d" data-fits="253">TrackResource / EndResource</text>
+<path d="M169.5 1180 V1243" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="122" y="1200" width="95" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="169.5" y="1217" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="93">构造时传入</text>
+<path d="M861.5 1180 V1243" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)"/>
+<rect x="814" y="1200" width="95" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="861.5" y="1217" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="93">继承</text>
+<path d="M1207.5 1180 V1243" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)"/>
+<rect x="1160" y="1200" width="95" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1207.5" y="1217" font-size="14" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="93">继承</text>
+<path d="M307 1313 H378" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classesarrow)"/>
+<rect x="309.5" y="1281" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="342.5" y="1298" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">清理</text>
+<path d="M724 1313 H653" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)" stroke-dasharray="6 5"/>
+<rect x="655.5" y="1281" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="688.5" y="1298" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">实现</text>
+<path d="M1070 1313 H999" stroke="#59738e" stroke-width="1.9" fill="none" stroke-linejoin="round" marker-end="url(#classestriangle)"/>
+<rect x="1001.5" y="1281" width="66" height="23" rx="5" fill="#f6f9fd" stroke="none"/>
+<text x="1034.5" y="1298" font-size="13.5" font-weight="580" text-anchor="middle" fill="#415f79" data-fits="64">继承</text>
+<text x="33" y="1414" font-size="15" font-weight="500" text-anchor="start" fill="#50657d" data-fits="1310">阅读版省略泛型约束、完整参数及部分跨区连线。关键跨区关系：ResourceRuntime → RecycleFactory 借还 PrefabRecord；PrefabResourceUsage → ResourceManager。</text>
+</svg></div><details><summary>查看 Mermaid 关系源图</summary><pre>classDiagram
+    direction TB
+    class Module {
+        +Release()
+    }
+    class ServiceModule~T~ {
+        +Instance T
+    }
+    class ResourceManager {
+        -ResourceRuntime runtime
+        -ObjectPool~Request~ requestPool
+        -pendingRequests
+        -prewarmRequests
+        -resourcePools
+        +Init(host, configuration)
+        +Spawn(address, callback, owner) RequestHandle
+        +TrySpawn(address, instance) bool
+        +Recycle(instance) bool
+        +Load(address, callback, owner) RequestHandle
+        +Release(asset) bool
+        +Release()
+        +Prewarm(address, count, callback, owner) RequestHandle
+        +ConfigurePool(address, capacity, ttlSeconds)
+        +ReleasePool(address)
+        +Tick()
+    }
+    class ResourceConfiguration {
+        +ScanBudget
+        +DestroyBudget
+        +EntryBudget
+        +Pools
+    }
+    class RequestHandle {
+        &lt;&lt;struct&gt;&gt;
+        -version
+        +IsDone
+        +Cancel()
+    }
+    class Request {
+        ~Version
+        ~Owner
+        ~IsValid
+        ~IsProcessing
+        ~IsProtected
+        ~Begin(owner)
+        ~Finish()
+        ~ClearForPool()
+    }
+    class PrewarmRequest {
+        +Key
+        +Count
+        ~CompletedCount
+    }
+    class Result~T~ {
+        &lt;&lt;struct&gt;&gt;
+        +Value
+        +Error
+        +Success
+    }
+    class SpawnedInstance {
+        &lt;&lt;struct&gt;&gt;
+        -instanceId
+        -borrowVersion
+        +GameObject
+        ~TryBeginReturn(runtime, instance, address)
+    }
+    class ResourceRuntime {
+        -entriesByKey
+        -assetDeliveries
+        -nodesByInstance
+        -instancesById
+        ~RegisterResource(key, handle, now)
+        ~RegisterAssetDelivery(key, asset)
+        ~ReleaseAssetDelivery(asset, now)
+        ~BorrowInstance(instance)
+        ~ConfirmDestroyedInstance(instance, now)
+        ~TryTakeEvictableResource()
+    }
+    class IResourceReference {
+        &lt;&lt;interface&gt;&gt;
+        +Handle
+        +RefCount
+        +IdleSince
+    }
+    class AssetEntry {
+        +RefCount
+        +IdleSince
+    }
+    class PrefabRecord {
+        -instances
+        +RefCount
+        ~RegisterInstance(instance, id)
+        ~Borrow(instance)
+        ~TryBeginReturn(instance, version)
+        ~TryMarkDestroying(instance, wasPooled)
+        #OnRecycle()
+    }
+    class InstanceState {
+        &lt;&lt;enumeration&gt;&gt;
+        Reserved
+        Pooled
+        Borrowed
+        Destroying
+    }
+    class GameObjectPool {
+        -idleInstances
+        -idleNodes
+        -pendingReleases
+        +Put(item)
+        +Get()
+        +Release()
+        ~TryTakeEvictable(cutoff, instance)
+    }
+    class IObjectPool {
+        &lt;&lt;interface&gt;&gt;
+        +Key
+        +Count
+        +Release()
+    }
+    class TypedPool[&quot;IObjectPool&lt;GameObject&gt;&quot;] {
+        &lt;&lt;interface&gt;&gt;
+        +Get()
+        +Put(item)
+    }
+    class PoolManager {
+        +RegisterPool(pool)
+        +Find(key)
+        +ReleaseAndUnregisterPools(pools)
+    }
+    class RecycleFactory {
+        +Create()
+        +Recycle(item)
+        +ProcessPendingRecycles()
+    }
+    class Recyclable {
+        &lt;&lt;abstract&gt;&gt;
+        +IsInUse
+        #OnRecycle()
+    }
+    class IRecycle {
+        &lt;&lt;interface&gt;&gt;
+        +IsInUse
+        +OnRecycle()
+    }
+    class IViewResource {
+        &lt;&lt;interface&gt;&gt;
+        +Release()
+    }
+    class PrefabView {
+        +Load(address)
+        +LoadBound(address, position)
+        #OnRelease()
+    }
+    class PrefabResourceUsage {
+        -activeCalls
+        -boundComponent
+        ~Start(address)
+        -OnSpawned(result)
+        +Release()
+        -EndInstance()
+    }
+    class ViewFactory {
+        +Create()
+        +Release(view)
+        ~TrackResource()
+        ~BorrowResource()
+        ~RecycleResource()
+    }
+    Module &lt;|-- ServiceModule
+    ServiceModule &lt;|-- ResourceManager
+    ServiceModule &lt;|-- PoolManager
+    ServiceModule &lt;|-- RecycleFactory
+    AppMain --&gt; ResourceManager : Init / Tick / Release
+    ResourceManager ..&gt; ResourceConfiguration : Init
+    ResourceManager *-- &quot;0..1&quot; ResourceRuntime : runtime
+    ResourceManager *-- &quot;*&quot; Request : requestPool / pending
+    ResourceManager *-- &quot;*&quot; PrewarmRequest : queue
+    PrewarmRequest --&gt; Request
+    RequestHandle --&gt; Request : version
+    ResourceManager ..&gt; Result : callback
+    ResourceManager ..&gt; Addressables : LoadAssetAsync / Release
+    ResourceManager ..&gt; ExceptionService : Report
+    ResourceManager --&gt; PoolManager : register
+    ResourceManager *-- &quot;*&quot; GameObjectPool : resourcePools
+    PoolManager o-- &quot;*&quot; IObjectPool : pools
+    IObjectPool &lt;|-- TypedPool
+    TypedPool &lt;|.. GameObjectPool
+    ResourceRuntime o-- &quot;*&quot; IResourceReference : entriesByKey
+    IResourceReference &lt;|.. PrefabRecord
+    IResourceReference &lt;|.. AssetEntry
+    IResourceReference --&gt; AsyncOperationHandle : Handle
+    ResourceRuntime --&gt; AssetEntry : assetDeliveries
+    ResourceRuntime --&gt; PrefabRecord : nodesByInstance
+    PrefabRecord --&gt; InstanceState : per clone
+    ResourceRuntime ..&gt; RecycleFactory : PrefabRecord
+    SpawnedInstance ..&gt; ResourceRuntime : WeakReference
+    IRecycle &lt;|.. Recyclable
+    Recyclable &lt;|-- PrefabRecord
+    Recyclable &lt;|-- ViewObject
+    ViewObject &lt;|-- PrefabView
+    Recyclable &lt;|-- PrefabResourceUsage
+    IViewResource &lt;|.. PrefabResourceUsage
+    EntityView ..&gt; PrefabView : LoadBound
+    FactoryBase &lt;|-- ViewFactory
+    ViewFactory --&gt; RecycleFactory : injected Pool
+    ViewFactory o-- &quot;*&quot; IViewResource : activeViews
+    PrefabView --&gt; &quot;0..1&quot; PrefabResourceUsage : currentUsage
+    PrefabResourceUsage --&gt; RequestHandle : handle
+    PrefabResourceUsage --&gt; SpawnedInstance : instance
+    PrefabResourceUsage --&gt; ResourceManager : Spawn / Recycle
+</pre></details></section>
+<article id="review"><h2>03　评审结论</h2><p><strong>建议保留现有主干，先修关闭与失败重试，再收紧池入口。</strong> 这套设计最值得保留的是把“请求还在等”“实例还活着”“业务还在用”分开记账。最危险的地方是同一实例的<strong>库存状态与资源账本可以短暂不一致</strong>，但关服代码假定二者已经完全一致。另一个问题是每个请求直接订阅底层完成事件，把重试和退订语义交给了 SDK。</p>
+<p>本轮只评审，不改生产代码。以下 P1 指已复现可中断清理或在特定调用方式下阻塞主线程的路径，P2 指受调用边界或负载限制的风险，P3 指违反前置约定才触发的隐患。复现使用工作区源码和本机 SDK 的托管事件实现，<strong>不是 Unity PlayMode 或设备实测</strong>。位置均按工作区行号；快照与范围。</p>
+<h2>先确定是哪一套代码</h2>
+<ul>
+<li><strong>游戏路径</strong>：UnityAppEntry → AppMain → ResourceManager。启动先开异常服务，再选档、启动托管回收工厂、池和资源服务，最后创建 SessionManager。Update 调池和资源 Tick，LateUpdate 处理托管回收；关闭反序，先结束会话。</li>
+<li><strong>当前 Prefab 消费点</strong>：EntitySession.RequestView → EntityView.Load → PrefabView.LoadBound → 内部 PrefabResourceUsage.Start → Spawn。凭证自己保存 RequestHandle / SpawnedInstance；未交付 Cancel，已交付先解绑再 Recycle。换装用新旧两个 View，绑定成功后再释放旧 View，失败保留旧表现。这里没有把 Unity owner 当自动回收器。</li>
+<li><strong>能力不等于接入</strong>：普通 Load、TrySpawn 和手动 Prewarm 是公开能力，本次未在 Game/Runtime 找到对应资源业务调用；当前启动配置 pools 为空。AppMain.cs:33 未传地址解析器，SessionManager.cs:32–40 默认 null；新生成地址清单为空。没有依据说正式分组、真实游戏资源或跨场景回登录清池已跑通。</li>
+<li><strong>不是主干</strong>：旧 ResourceService / ResourceScope / IResourceBackend 仍用于 ResourceDemo 与旧测试。旧版 Task、Scope、下载依赖、InstantiateAsync / ReleaseInstance 不能算作当前 ResourceManager 的能力。当前 Prefab 使用 LoadAssetAsync + 手动 Instantiate / Destroy + 释放加载句柄。</li>
+</ul>
+<h2>评审发现（按优先级）</h2>
+<h3>R1 · P1　关闭前池中死对象已被跳过，可能中断整个资源清理</h3>
+<p><strong>触发</strong>：某个已归还克隆被外部销毁。借同地址时 Get 摘掉该失效节点并跳过，但账本尚未轮扫到它，仍标为 Pooled。此时在下一次确认之前调用服务 Release。无需业务绕过资源 API；例如实例在借出期已被安排 Destroy、同帧归还，下一帧先 TrySpawn 再关闭。外部销毁正是该设计声明要容忍的场景。</p>
+<p><strong>源码</strong>：GameObjectPool.cs:39–51 只摘库存；ResourceManager.cs:326–350 先把 runtime 置空并清池，再处理账本剩余项；Operations.cs:465–475、521–535 已清空 resourcePools，却仍按 pooledAddress 索引它。PrefabRecord.cs:67–78 以旧状态判定 wasPooled。</p>
+<p><strong>结果</strong>：隔离复现抛 KeyNotFoundException（Operations:525），后面的根节点与句柄清理被跳过；重复 Release 因 runtime 已空直接返回。对照：先执行一次能扫到该实例的 Tick，再关闭，底层释放调用从 0 变 1。AppMain 会继续关其他服务，但不能替资源层补回句柄。</p>
+<p><strong>最小修法</strong>：关服时先完成剩余实例的销毁提交和账本注销，再清空池地址索引；或在已整体摘池的关闭路径不再反查池。不要用宽泛 catch 吞掉异常。运行中的普通摘池仍保留一致性检查。验收须有一个正常的第二地址，证明前一个坏节点不会阻断其清理。</p>
+<h3>R2 · P1　同键失败回调内重试，会重放旧失败而不发起新加载</h3>
+<p><strong>触发</strong>：Load / Spawn 失败，回调中立即请求同一个键。当前 EntityView.HandleFailed 是释放，不是自动重试；风险在通用 API，未声称线上已卡死。</p>
+<p><strong>源码</strong>：Operations.cs:66–85、105–142 只问是否存在句柄，不区分已失败；ResourceRuntime.cs:42–51、122–139 直到轮扫、无待交付请求才摘除。1.21.21 的 AsyncOperationBase.cs:307–316、393–399 先追加委托，再派发并清表；DelegateList.cs:27–33、62–84 沿链表读 Next，能继续处理回调期间新追加的节点。</p>
+<p><strong>结果</strong>：隔离复现设重试上限为三次总调用，<strong>同一轮派发得到 3 个失败回调，底层 LoadAssetAsync 只有 1 次</strong>。即便退出回调，清扫前再请求也仍命中旧失败。若业务写成无上限的失败即重试，派发循环可能长时间不返回；未执行无界测试。轮扫摘除后再请求才出现第 2 次底层调用。</p>
+<p><strong>最小修法</strong>：失败回调内的新同键请求不要再挂旧失败事件。将这批请求延后至原批次结束，再摘除并释放旧句柄，下一次 Tick 合并重发一次；仍允许单个取消。只等一帧并不保证轮扫已到该键。不要在首个失败回调里提前释放其他等待者仍使用的句柄，也不要由框架替业务无限重试。</p>
+<h3>R3 · P2　全局池暴露原始 Get / Put，可绕过实例租约</h3>
+<p><strong>源码</strong>：PoolManager.cs:30–40、IObjectPool.cs:16–25、Operations.cs:444–455、PrefabRecord.cs:39–45。GameObjectPool 虽然 internal，但通过公开 Find&lt;GameObject&gt;(地址) 可拿到可写接口。当前 Game/Runtime 未发现这样做的业务；QualityResourceConfigTests.cs:257 只验证能找到。</p>
+<p><strong>结果</strong>：原始 Get 拿走克隆后没有租约，账本仍是 Pooled，显式清池也找不到它，模拟 240 秒仍无销毁或释放调用，关服可再触发 R1。反方向，原始 Put 塞入仍借出的对象，再 TrySpawn 可把同一个对象借第二次，前一份凭证立即失效。不是普通 Recycle 重复归还失守。</p>
+<p><strong>最小修法</strong>：保留 PoolManager 的登记、统计与释放职责，但不要从全局 Find 暴露资源池的可写泛型接口。可让资源池仅实现非泛型 IObjectPool，Get / Put 限资源程序集内部，用只读查询替换测试中的可写查找。同步调整现有查找契约；只加 Borrow 状态判断挡不住 Get 拿走库存。</p>
+<h3>R4 · P2　无类型 Completed 的退订没有真正移除监听</h3>
+<p>Operations.cs:141–142 保存无类型句柄的退订操作，ResourceManager.cs:362–391 关闭时执行。当前包 AsyncOperationHandle.cs:387–391 转到 CompletedTypeless；AsyncOperationBase.cs:330–334 在 add / remove 分别创建包装委托，DelegateList.cs:35–59 按委托相等删除。</p>
+<p><strong>结果</strong>：本地包托管事件对照中，同一个委托先加后减，派发后无类型回调仍命中 1 次，泛型为 0。关服后旧操作也剩 1 个监听；但 Request.IsCurrent 和版本检查正确挡住了旧业务交付。风险是未结束操作可能继续持有闭包、业务回调及其引用，<strong>不是已证实永久泄漏、重复交付或重复释放</strong>。</p>
+<p><strong>最小修法</strong>：按加载资源类型订阅 AsyncOperationHandle&lt;TAsset&gt;.Completed，保存同一委托供退订；区分 GameObject 加载类型与 SpawnedInstance / int 的回调结果类型。保留版本校验。普通 Cancel 只标记取消是现有契约，和关闭时退订失效是两件事。</p>
+<h3>R5 · P2　预算只限清理步数，不能防止同帧集中实例化</h3>
+<p>Operations.cs:225–236、295–350、493–519、547–573：Spawn 在完成事件里直接建实例；预热按就绪请求数循环，每个请求每次 Tick 最多一个，不是全局一个。12 个并发预热各要 2 个，两次 Tick 分别创建 12 / 12；24 个同键 Spawn、空池、都保留实例时，一轮派发创建 24 个。<strong>这是调用次数，不是帧耗时或真机卡顿证据。</strong></p>
+<p>先按业务优先级限制同帧发起的预热和远景表现数并做设备采样。若仍超预算，再引入共享的每帧新增克隆上限或耗时预算；池命中不排队，排队期间仍可取消。GameObjectPool.cs:32–36 每次入池分配链表节点，108–125 超容量可能扫描库存；不要把“按步骤”理解成恒定 CPU 时间或零 GC。</p>
+<h3>R6 · P3　绕过宿主连续 Init 会覆盖旧账本</h3>
+<p>ResourceManager.cs:22–47 直接替换 runtime；隔离调用公开 Init 两次、中间不 Release，旧加载的释放调用为 0。AppMain.TryInit 已防重复，且这违反先 Release 再 Init 的项目约定，<strong>不是现有启动路径缺陷</strong>。若要支持独立模块复用，在替换前拒绝重复 Init 即可，不建议静默全量清理。</p>
+<h2>设计优点与取舍</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>值得保留</th>
+<th>成本与边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>同键并发</td>
+<td>按地址和实际类型共用一个加载句柄，Spawn / Prewarm 均用 GameObject。每个请求有独立版本，单个取消不影响其他人。</td>
+<td>每个请求仍有完成委托和保护记录。Cancel 只令外部 IsDone 立即为真；加载完成或预热推进前仍可能持有请求和闭包。owner 被禁用不等于销毁。</td>
+</tr>
+<tr>
+<td>Prefab</td>
+<td>SpawnedInstance 是弱引用解析器 + 实例 ID + 借出版本。归还先切 Reserved 再禁用，旧凭证不能归还新一轮对象。借出、库存和待销毁均计入 RefCount。</td>
+<td>轮扫有延迟，且要求库存与账本最终一致。普通 ReleasePool 只摘空闲节点，不撤销借出、也不阻止未来再入池。</td>
+</tr>
+<tr>
+<td>普通资源</td>
+<td>Load 拒绝 Object、GameObject、Component；成功交付才计数，同一对象多次成功交付分别归还。托管身份比较允许对象呈 Unity 假 null 后仍定位账本。</td>
+<td>ResourceRuntime.cs:78–113 按对象后进先出扣账，不能识别谁重复 Release；A 多归还可能扣掉 B 的份额。这是已知 API 取舍。未有强需求前无需给所有资源加 Scope。</td>
+</tr>
+<tr>
+<td>异常与重入</td>
+<td>交付前 Finish，退出回调后才撤请求保护；异常服务隔离回调异常。PrefabView.cs:295–335 绑定或 ready 抛错会清理实例并尝试失败通知。</td>
+<td>通用回调异常只报告，不自动撤销交付。直接使用者先保存凭证，再执行业务；捕获到本地失败应自行归还。正常淘汰先摘账后调用 Addressables.Release，若后者抛错不会自动补偿；本次未证实合法句柄下真实 SDK 抛错。</td>
+</tr>
+<tr>
+<td>生命周期</td>
+<td>托管的 PrefabRecord / PrefabResourceUsage 走 RecycleFactory；请求走 ObjectPool&lt;Request&gt;；Unity 克隆只走资源池。</td>
+<td>阶段不同，不能互相替代。当前池对象和清理顺序列表持续保留至服务关闭；大量一次性地址会扩大空池轮转范围，是否影响设备需实测。</td>
+</tr>
+</tbody>
+</table></div>
+<h3>三种“释放”不能混用</h3>
+<ol>
+<li><strong>普通资源 Release(asset)</strong>：只减一次成功交付记录。零引用后仍需操作完成、无请求保护且轮扫到期，才归还底层句柄。</li>
+<li><strong>实例 Recycle / 清池</strong>：Recycle 通常只是入池；容量 0 时提交销毁。普通清池先摘库存，后续按预算提交 Destroy；轮扫确认最后一个克隆已销毁才开始计时。显式立即清理可绕过步骤预算，不绕过普通销毁确认。</li>
+<li><strong>整个服务 Release()</strong>：先停业务，终结待交付请求、提交全部销毁并归还服务持有句柄，不等待逐帧确认。这是退出路径，不等同于切场景或退回登录。按业务范围保留预热/共享资源仍是待定策略。</li>
+</ol>
+<p>当前三档 ResConfig.cs:10–37 一致：空闲实例 60 秒、默认每地址 16 个，Prefab 归零再缓存 30 秒，普通资源 0 秒；每 Tick 实例扫描 64、池检查 8、资源项检查 16。只剩最后一个实例，既未复用又没超容量、未主动清池时，通常要经历 <strong>60 秒 + 销毁确认 + 30 秒 + 轮扫等待</strong>；不是 60 秒立即卸载，更不等于纹理或 Bundle 当帧释放。</p>
+</article>
+<article id="evidence"><h2>04　验证记录</h2><h2>在哪里跑、什么是真的</h2>
+<ul>
+<li>在本机独立临时目录使用 .NET SDK 10.0.404，编译工作区 AddressableResources-Source/Runtime/*.cs 与框架 Core 源码（除 AssemblyInfo）。引用本机工程的 Unity.ResourceManager.dll，SHA-256 为 <code>7994a60ab30ce34d996b770db727ad41ac0a20daccc98a03d59e2a16dbaba067</code>。Unity 包目录为 Library/PackageCache/com.unity.addressables@1.21.21。</li>
+<li>派生可控 AsyncOperationBase&lt;T&gt;，由验证夹具设置结果和状态，调用包内原始 InvokeCompletionEvent。使用真实泛型 / 无类型 AsyncOperationHandle 和其委托实现。Unity 对象的假 null、创建、销毁与时间均为替身；Addressables.LoadAssetAsync 和 Release 为可计数替身。故能证明所测 C# 分支和 SDK 监听机制，<strong>不能证明引擎完整调度、资源实际卸载或设备耗时</strong>。未修改 SDK 或使用正式资产。</li>
+<li><code>python3 Tools/recycle_lint.py --check</code> 只读执行：6 类、0 诊断、0 自动补齐；不覆盖实例账本一致性。构建时有系统 CSSM_ModuleLoad 提示，构建成功，0 警告、0 错误。</li>
+<li>下方是 16 个有界观察点（含缺陷与正常对照），不是“16 个产品验收全部通过”。每组独立释放和重建服务；除特意验证的重复 Init，均按规范初始化。当前配置：30 / 0 / 60 秒，池容量 16，预算 64 / 8 / 16。</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>输入与操作</th>
+<th>观察结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>同一底层操作分别用泛型及无类型句柄加减相同委托，再派发</td>
+<td>无类型仍被调 1 次，泛型 0 次；剩 1 个监听</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Load 后关闭、重新初始化、新 Load，旧请求 Cancel，再派发旧、新结果</td>
+<td>关服后原操作有 1 个监听；旧业务 0 次，新业务 1 次，总计 2 次底层释放调用</td>
+</tr>
+<tr>
+<td>3</td>
+<td>失败回调内再 Load 同一键，最多总计 3 次</td>
+<td>一次派发中收到 3 个失败回调，底层加载仅 1 次</td>
+</tr>
+<tr>
+<td>4</td>
+<td>上例结束后、清扫前再 Load；待该次派发完毕、Tick 后再 Load</td>
+<td>之前总加载次数仍为 1，之后为 2</td>
+</tr>
+<tr>
+<td>5</td>
+<td>同键 Spawn A、B，A 取消，B 归还两次，再 TrySpawn</td>
+<td>一次加载，A/B 收到 0/1 次；归还 true/false，新借出成功，旧凭证失效</td>
+</tr>
+<tr>
+<td>6</td>
+<td>全局 Find 获取可写池，Put 仍在借出的物体，再 TrySpawn</td>
+<td>同一对象被再次借出，旧凭证失效且不能归还</td>
+</tr>
+<tr>
+<td>7</td>
+<td>正常归还后全局池 Get，ReleaseAllPools 并推进模拟时间 240 秒</td>
+<td>库存为 0，克隆销毁及句柄释放调用均为 0</td>
+</tr>
+<tr>
+<td>8</td>
+<td>在 #7 的状态下 Release 整个服务</td>
+<td>Operations.cs:525 抛 KeyNotFoundException，底层释放 0 次</td>
+</tr>
+<tr>
+<td>9</td>
+<td>外部 Destroy → 同帧 Recycle → 对象模拟失效 → TrySpawn 未命中 → 轮扫前 Release</td>
+<td>不借助全局池越权也可到达相同异常，底层释放 0 次</td>
+</tr>
+<tr>
+<td>10</td>
+<td>#9 的唯一区别：关服前加一次能确认该实例的 Tick</td>
+<td>关闭无此异常，底层释放 1 次</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Recycle → ReleasePool → 推进 90 秒、仍未模拟死亡 → 确认死亡后分别等 29 / 30 秒</td>
+<td>已提交 Destroy；确认前、确认后 +29 / +30 秒累计底层释放为 0 / 0 / 1</td>
+</tr>
+<tr>
+<td>12</td>
+<td>两次成功交付同一普通资源，首个回调抛异常；归还三次并轮扫</td>
+<td>回调 2 次、报告 1 次；三次归还 true/true/false，底层首归还后 0 次、次归还后 1 次</td>
+</tr>
+<tr>
+<td>13</td>
+<td>同地址 12 次 Prewarm，每次 2 个，统一完成后推进两次 Tick</td>
+<td>新增克隆 12 / 12；回调 12 次；底层加载 1 次，超出容量后提交 8 次 Destroy</td>
+</tr>
+<tr>
+<td>14</td>
+<td>空池同键 24 次 Spawn，完成时都不归还</td>
+<td>一次底层加载，一轮派发创建并交付 24 个</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Spawn 后关闭，随后派发迟到结果</td>
+<td>业务回调 0 次，实例化 0 次，底层释放调用 1 次</td>
+</tr>
+<tr>
+<td>16</td>
+<td>非标准调用：绕过 AppMain 连续两次 Init，中间保留一次已交付 Spawn 且未关闭旧服务</td>
+<td>关闭后旧句柄底层释放调用 0 次</td>
+</tr>
+</tbody>
+</table></div>
+<h2>可复核的引擎与工程边界</h2>
+<ul>
+<li>SDK 的源文件相对上述包目录 Runtime/ResourceManager/：AsyncOperations/AsyncOperationHandle.cs:387–391、AsyncOperations/AsyncOperationBase.cs:307–316、330–334、393–399 和 Util/DelegateList.cs:27–59、62–99。SDK 行为只对这一版本和本机 DLL 作结论。</li>
+<li>已检查而未重复运行：EntitySessionTests.cs:322–554 有共享取消、失败、请求复用、在途关闭、回调内关闭等测试；QualityResourceConfigTests.cs:209–273 检查配置与登记隔离。旧 ResourceServiceTests 不是当前游戏主链的验收。</li>
+<li>未启动 Unity、未跑 EditMode / PlayMode、未打包、未接远程内容或做设备内存与 GC 采样。没有把模拟秒数、调用次数换算成帧耗时或物理内存。复现用临时程序，不是已并入工程的回归测试。</li>
+</ul>
+<details><summary>工作区版本与审查范围</summary><p><strong>目标</strong>：判断 Project3D 现役资源层能否可靠地合并请求、分离所有权、处理取消/复用/退出，并给出可核对的架构图、类图与修复顺序。这里的“完成”只指评审，不指问题已修复。</p>
+<h2>快照</h2>
+<p>2026-12-13，本地 main，HEAD 为 <code>89d1c81822e25d115b74c5b31e465051f90cf4fd</code>，检查时较本地 origin/main 跟踪引用领先 7 个提交；未拉取远端。基于当时磁盘内容，<strong>不能只用 git show HEAD 还原</strong>。Unity 2022.3.62f3c1，Addressables 1.21.21，以 ProjectVersion.txt、Packages/manifest.json、包锁与本机包目录为准。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>涉及工作区差异</th>
+<th>Git 内容哈希前 10 位 / 说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AddressableResources-Source/Runtime/PrefabRecord.cs</td>
+<td>d3c1e42c78，改继承 Recyclable</td>
+</tr>
+<tr>
+<td>同目录 ResourceManager.cs / ResourceManager.Operations.cs</td>
+<td>8a578b794e / f07c797eff，改接 ExceptionService</td>
+</tr>
+<tr>
+<td>Game/Runtime/Features/Views/PrefabView.cs / ViewFactory.cs / ViewObject.cs</td>
+<td>7c088dc00d / 0fd69cbbc4 / d67fa640e4，托管借还、凭证与异常出口</td>
+</tr>
+<tr>
+<td>LGameFramework/Runtime/Core/Recyclable.cs / RecycleFactory.cs</td>
+<td>8737301433（未跟踪） / 2f2c81a38e；一并按本地 IRecycle、FactoryBase 读取</td>
+</tr>
+</tbody>
+</table></div>
+<p>实体、部分测试、地址生成文件也有本地变化。新 EntityViewAddresses.Generated.cs 的数组为空。未以无关项目设置、外部库、旧验收或设计稿代替实际代码；未把未接入的 ViewScheduling 设想画成现役资源调度。旧版 ResourceService 评审 和 原模块交接 保持不变。</p>
+<h2>分区与验收</h2>
+<ul>
+<li>[x] 装配：核对入口、Game 消费点、配置和会话退出；区别游戏路径与示例路径。</li>
+<li>[x] 请求：检查共享句柄、完成事件、owner、取消、重入、退订、迟到和异常报告。用有限次数重试观察事件循环，不做无界压测。</li>
+<li>[x] 资源：核对两种 RefCount、借出版本、缓存与销毁时序、池接口；验证典型正常路径和反例。</li>
+<li>[x] 交付：源码定位、影响、最小修法、测试边界、双图与下一轮验收清单。</li>
+<li>不改生产代码、配置、原文档、Unity 资产或仓库状态；不启动/占用 Editor，不提交。设备、正式 Bundle、远程内容和内存验证不在本轮实测范围内。</li>
+</ul>
+</details></article>
+<article id="next"><h2>05　下一轮验收顺序</h2><p>这些是建议，不是已经批准或执行的改动。先补确定性反例，再讨论是否扩 API；不建议直接引入全局 Scope、新资源框架或每资源一个管理器。</p>
+<ol>
+<li><strong>R1，先修关闭</strong>。PlayMode：两个地址，一份进入外部销毁后留有 Pooled 账本，借出跳过死节点后在扫描前关闭。确认无异常、两个加载句柄各释放一次、根节点销毁已提交、再次关闭幂等，重开可用。对照组先扫描再关闭；常规清池仍等真实销毁。</li>
+<li><strong>R2，重试和合并</strong>。可控提供器首次失败。两个原始等待者都只收到一次失败，失败回调里两人都再次请求，其中一人取消。旧派发内不递归交付；下次推进只发一次新加载，另一人仅收到新结果。再测 EntryBudget 为 1、键数很多、回调内关服。</li>
+<li><strong>R3，限制库存入口</strong>。先确认是否要保留 Find&lt;GameObject&gt; 的外部可写契约。若改为内部借还，替换原登记测试中的可写查找；普通对象池保持可用，业务不能拿到可写资源池。重借后旧凭证无效。</li>
+<li><strong>R4，稳定退订</strong>。按实际加载类型保留泛型句柄和同一委托。分别对 Spawn、Prewarm、Load 执行挂起 → 关闭 → 重开 → 原操作完成；独立旁路监听仍正常，关闭对象的委托已移除，旧回调不交付，新请求不受干扰。</li>
+<li><strong>R5，先量后限</strong>。真实目标设备，空池与热池各测一轮同帧集中到达、跨地址预热和频繁归还。记录每帧 Instantiate、SetActive、GC.Alloc 和主线程峰值。按表现延迟要求决定全局创建预算，不用本次模拟次数猜默认阈值。</li>
+<li><strong>R6，按需加入口约束</strong>。若模块允许独立启动，重复 Init 应在覆盖旧账本前明确失败。原服务仍能使用和关闭；规范的 Release → Init 不受影响。</li>
+</ol>
+<p>仍待项目决定：普通资源是否需要可辨别调用方的单次凭证；切回登录时哪些池按业务清理、哪些跨会话保留。当前约定不因此改变。</p>
+</article>
+<footer>Project3D　·　Docs/ResourceSystem/review-89d1c81/　·　离线阅读版</footer></body></html>

@@ -42,7 +42,7 @@ UI、网络和流程等模块未来按职责加入 Runtime。
 
 Stars 中已评估或已迁移的设计见 [Stars 设计参考](Docs/Stars/README.md)。
 
-继续实体工厂与 View 的工作时，先读 [实体模块交接](Docs/Entities/README.md)。
+继续实体工厂与 View 的工作时，先读 [实体模块交接](Docs/Entities/README.md)。会话分层、实体/AOI/场景内容作用域和接入点见 [会话分层设计与交接](Docs/Entities/session-architecture.md)。移动/同步相关的设计与实现先读 [移动同步设计与实现交接](Docs/Entities/movement-sync.md)。
 
 ## 本地快速体验
 
