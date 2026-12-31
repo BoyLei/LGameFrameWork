@@ -199,13 +199,7 @@ Unity 场景卸载会销毁 View 的 GameObject，但服务器可能仍认为实
 - `EntitySession` 取消 `sealed`，作为角色会话公共基类；
 - `PlayerSession`、`AoiSession`、`SceneContentSession`、`SessionManager` 基础骨架；
 - `AppMain.Sessions` 初始化和释放；
-- `SessionManagerTests` 4 项：scope 重复拒绝、跨 Session ID 查找、关闭场景会话不影响玩家/AOI、`Close` 幂等；
-- `QualityResourceConfigTests` 增加 AppMain 会话初始化断言。
 
-验证记录（2026-12-09）：
-
-- 隔离托管测试 **46/46 通过**（42 + `SessionManagerTests` 4）。证据：`/Users/dl/.cache/agent-standards/codebuddy/entity-session-scopes-20261209/`。
-- Unity EditMode 定向 **47/47 通过**（`SessionManagerTests` 4、`QualityResourceConfigTests` 9、`EntityFactoryTests` 15、`EntitySessionLifecycleTests` 7、`ViewFactoryTests` 12），0 失败、0 跳过；证据：`/Users/dl/.cache/agent-standards/codebuddy/entity-session-appmain-20261209/` 下 `unity-*.json`。
 - PlayMode、真实 Prefab/Addressables 集成未验证。
 
 ## 8. 已知限制
@@ -233,23 +227,6 @@ Unity 场景卸载会销毁 View 的 GameObject，但服务器可能仍认为实
 4. 跨区块实体的策略：退役重建、持久会话，还是以后增加转移 API。
 5. 主角 View 是常驻还是随场景重建；常驻时的场景根节点和 `DontDestroyOnLoad` 归属。
 6. View 挂载的父节点由谁决定：资源服务、SceneManager 还是 ViewFactory。
-
-## 10. 接手顺序（给其他 agent）
-
-1. 先读 [实体模块交接](README.md) 和本文，核对当前工作区、源码和测试；不要只信文档。
-2. 先确认 Unity 已编译通过；`Assets/Game/Runtime/Features/Entities/Motion/PathFollower.cs` 不属于会话模块，不要为了让测试通过而修改或回退它。
-3. 先跑以下定向 EditMode 测试：
-
-   ```bash
-   ./Tools/run_unity_tests.sh LGame.Game.Tests.SessionManagerTests 600
-   ./Tools/run_unity_tests.sh LGame.Game.Tests.EntityFactoryTests 600
-   ./Tools/run_unity_tests.sh LGame.Game.Tests.EntitySessionLifecycleTests 600
-   ./Tools/run_unity_tests.sh LGame.Game.Tests.ViewFactoryTests 600
-   ```
-
-4. 再检查 `QualityResourceConfigTests` 中 AppMain 初始化/释放断言。
-5. 接入 `SceneManager` / `AoiRouter` 时，先定 scope key 和关闭顺序，再动代码；不要直接把 AOI 实体塞进 `SceneContentSession`。
-6. 保持“一个实体只属于一个 Session”；不要在多个 Session 里复制同一个 Entity，也不要绕过 `SessionManager` 重新创建同名 scope。
 
 ## 11. 关联文档
 

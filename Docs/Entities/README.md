@@ -2,7 +2,7 @@
 
 最近交接核对：2026-12-14。本文是实体与通用 View 模块的持续交接入口，后续模型维护同一份文档。[项目协作规则](../../AGENTS.md)
 
-> 本文记录实际源码入口、已确认契约和现有验证证据。Stars 分析文档只用于分析引导；具体细节仍须核对代码、调用方及当前工作区。**托管测试通过不代表 Unity 编译、PlayMode 或真实 Addressables 集成通过。**
+> 此处按本地设计稿整理，未同步运行时代码。Stars 分析文档只用于分析引导；具体细节仍须核对代码、调用方及当前工作区。**托管测试通过不代表 Unity 编译、PlayMode 或真实 Addressables 集成通过。**
 
 ## 2026-12-14 视野与实体表现：本轮确定的边界
 
@@ -118,25 +118,23 @@ aoi.RequestView(entityId); // 重进，再读一次
 - 同日通过已打开的 Editor 与 `Tools/run_unity_tests.sh` 运行 EditMode 定向测试：`EntityFactoryTests` 15/15、`EntitySessionLifecycleTests` 7/7、`ViewFactoryTests` 12/12，合计 34/34 通过，0 失败、0 跳过；Unity 已完成脚本编译。证据：`/Users/dl/.cache/agent-standards/codebuddy/entity-onrecycle-20261209/` 下 `unity-*.json`。
 - 未启动第二个 Unity 实例，未运行 PlayMode；`SessionTestEntity.OnEnd` 仍只做静态核对。`python3 Tools/validate_framework.py` 仍因既有 `Assets/Game/Editor/LGame.Game.Editor.asmdef` 引用 `UnityEditor.TestRunner`/`UnityEngine.TestRunner` 报未知程序集，与本轮改动无关。
 
-## 2026-12-09 会话分层骨架
+示例：同一只怪物在视野外从 10 级红色哥布林变成 20 级屎壳郎黄金骷髅怪，进视野时直接加载当前模型。装配示意（`getCurrentAddress` 由表现侧提供，类型为 `Func<long, string>`）：
 
-- 新增 [Sessions](../../Assets/Game/Runtime/Features/Entities/Sessions/SessionManager.cs) 下的 `SessionManager`、`PlayerSession`、`AoiSession`、`SceneContentSession`；`EntitySession` 取消 `sealed`，作为三种角色会话的公共基类。
-- `SessionManager` 持有常驻 `PlayerSession`；按服务器实例 ID 创建/查询/关闭 `AoiSession`，按场景/区块 key 创建/查询/关闭 `SceneContentSession`；`TryGetEntity` 跨会话按全局 ID 查找；`Close` 先场景、再 AOI、最后玩家，幂等。只引用宿主共享的 `ResourceManager` 和 `RecycleFactory`，不关闭它们。
-- `AoiSession` 对应服务器 AOI 生命周期，`SceneContentSession` 只管理客户端场景内容实体，`PlayerSession` 跨场景常驻。
-- [AppMain](../../Assets/Game/Runtime/Bootstrap/AppMain.cs) 已接入：初始化资源服务后创建 `SessionManager` 并暴露 `Sessions` 属性；释放时先关闭会话，再释放资源、池和回收工厂。`SceneManager`、`AoiRouter` 仍未实现，场景加载和 AOI 消息由后续逻辑接入。
-- 新增 `SessionManagerTests` 4 项：scope 重复拒绝、跨会话 ID 查找、关闭场景会话不影响玩家/AOI、`Close` 幂等。
-- 隔离托管测试 **46/46 通过**（42 + 4），证据：`/Users/dl/.cache/agent-standards/codebuddy/entity-session-scopes-20261209/`（`test.log`、`session-scopes.trx`）。Unity EditMode 定向 **47/47 通过**（`SessionManagerTests` 4、`QualityResourceConfigTests` 9、`EntityFactoryTests` 15、`EntitySessionLifecycleTests` 7、`ViewFactoryTests` 12），0 失败、0 跳过；证据：`/Users/dl/.cache/agent-standards/codebuddy/entity-session-appmain-20261209/` 下 `unity-*.json`。
-- 详细的类型职责、接入点和 agent 接手顺序见 [会话分层设计与交接](session-architecture.md)。
+```csharp
+var resolver = new EntityViewAddressResolver(getCurrentAddress);
+var sessions = new SessionManager(resources, recycleFactory, resolver);
+var aoi = sessions.CreateAoiSession(instanceId);
+// 实体已由所属业务创建。进视野才读当前外观。
+aoi.RequestView(entityId);
+aoi.ReleaseView(entityId); // 只移除表现
+aoi.RequestView(entityId); // 重进，再读一次
+```
 
-## 2026-12-08 实体释放钩子改名与生产区测试污染清理
+生产场景尚无正式怪物、等级表或模型源。无解析器时允许纯逻辑会话，首次请求表现明确报错，不猜地址。同步选址失败不退役实体；异步失败释放失败的模型，允许重试。
 
-- `Entity` 的立即业务结束钩子改为 `protected abstract void OnRelease`（原为空实现的 `protected virtual`）；`End`/`Release`、`isEnded`、`IsInUse`、退役顺序和帧末不重复清理均未改变。`OnCreate` 与 `ViewObject.OnEnd` 未改名。
-- 同步 EditMode/PlayMode 派生测试、Entity 注释与本文。抽象基类要求具体实体提供或从基类继承实现，不要求每一层都重写。
-- 生产区测试污染审查：删除 `ResourceManager.LiveInstanceCount` 公开探针（内部 `ResourceRuntime.LiveInstanceCount` 仍供生产清理）；`LGameFramework.Runtime.Core` 的 `InternalsVisibleTo` 就地标记为测试专用，供 Editor 测试通过 internal 后端接口与构造注入替身。其余候选与分类见下方「生产区测试污染审查」。
-- 复用 `job-tj_bv8v3` 证据工程定向运行 `EntityFactoryTests` 与 `EntitySessionLifecycleTests`：22/22 通过，0 失败、0 跳过；覆盖退役立即执行一次、帧末不重复、初始化失败清理、异常清理不回池、复借后再次释放和多层派生。证据：`/Users/dl/.cache/agent-standards/codebuddy/job-tj_bv8v3/evidence/review-1/entity-onrelease-audit-test.log`、`TestResults/entity-onrelease-audit.trx`。
-- 本次未启动 Unity；PlayMode 测试文件有改动但未经过 Unity 编译或运行。
+## 2026-12-13 Prefab 根组件改名
 
-## 2026-12-08 验收返工：删除 View 测试观测接口
+`ViewComponent` 改为 [ViewMonoComponent](../../Assets/Game/Runtime/Features/Views/ViewMonoComponent.cs)，脚本 GUID 不变。下方历史记录保留当时名称。`PrefabView.Load` 仍允许无组件的普通 Prefab；`LoadBound` 和地址清单生成器只检查根节点。
 
 - 删除 `PrefabResourceView.HasInstance`、`PrefabResourceUsage.HasInstance` 和 `ViewFactory.ActiveCount`。三者没有生产读取，属于仅测试观察出口；内部 `hasInstance` 字段与 `activeViews` 集合仍是生产状态，未删除。
 - 仓库 EditMode/PlayMode 与外部 `ReviewTests` 改用测试派生 View 重写既有 `OnInstanceReady`/`OnInstanceReleasing` 观察实例交付和归还；私有 `activeViews`、`currentUsage` 只在测试文件使用局部反射辅助读取，不新增 Runtime 公共或内部入口。
@@ -144,39 +142,42 @@ aoi.RequestView(entityId); // 重进，再读一次
 - 复用证据工程定向运行 `ViewFactoryTests` 与 `ReviewTests`：20/20 通过（12 + 8），0 失败、0 跳过。证据：`/Users/dl/.cache/agent-standards/codebuddy/job-tj_bv8v3/evidence/review-1/view-observe-cleanup-test.log`、`TestResults/view-observe-cleanup.trx`。
 - PlayMode 仅做调用与派生类的静态核对，未经过 Unity 编译或运行；本次未启动 Unity、未跑全量。
 
-## 2026-12-07 测试接口清理补充
+下一轮接口收敛以[已确认的工厂设计](factory-lifecycle.md#已确认的下一轮设计工厂只暴露创建和释放)为准；下面是现有实现记录。
 
-- 删除仅供测试使用的 `Entity.IsEnded`，实体测试改查身份清除、活动索引及测试派生类已有的结束计数；没有新增 Runtime 测试接口。
-- 私有 `isEnded` 仍保证立即结束、重入及帧末 `Release` 不会重复执行 `OnRelease`；`IsInUse` 由回收工厂在提交归还时维护，二者转换时机不同。
-- 复用既有 `ReviewManagedTests.csproj`，按 `EntityFactoryTests` 与 `EntitySessionLifecycleTests` 筛选：22/22 托管测试通过，0 失败、0 跳过。证据：`/Users/dl/.cache/agent-standards/codebuddy/job-tj_bv8v3/evidence/review-1/TestResults/entity-test-api-removal.trx`。
-- 此次未运行 Unity 编译、PlayMode、Addressables 或 Player 验收。以下 44 项结果仍是历史证据，不代表本次全量复跑。
+`FactoryBase.Borrow<T>()` 只向子工厂提供无参借出并将 `IsEnded` 置 false。实体带 ID 和位置创建，由 `EntityFactory` 调用 `Initialize`，成功后登记；没有公开的裸实体借出入口。`ViewFactory` 实现 `IFactory<ViewObject>` 的无参 `Create<T>()`，登记后调用 `Begin`。两个工厂对外都只用 `Release` 归还。会话调用 `TryRelease(id)`，先摘下旧表现，再由 `EntityFactory.Release(entity)` 核实归属并摘索引，调用 `FactoryBase.ReleaseAndRecycle`，最后关闭旧表现。实体清理成功进入正常待回收队列；实体或 View 自身清理抛错则进入原池的隔离队列，View 仍继续释放凭证。两种情况下借用权都已结束（`IsInUse = false`）；只有正常对象帧末校验成功才可复借。基类不接受清理回调、不写异常上下文。详见[创建和释放接口](factory-lifecycle.md#创建和释放接口)。
 
-## 接手摘要
+## 2026-12-13 退役与创建重入
 
-| 项目 | 当前交付状态 |
-| --- | --- |
-| 实现 | 已完成抽象实体/泛型工厂、外部 ID、租借关闭快照、通用托管 View、具体 View 自行加载、资源凭证接管，以及实体主模型协调。正式玩法尚未装配。 |
-| 最近源码审阅 | `job-tj_bv8v3 review-1` 的六项返工及后续“登记被拒绝时显式失败”已核对；44 项验收对应当时源码；后续测试接口清理、2026-12-08 释放钩子改名、View 测试观测接口删除及 2026-12-09 生命周期表面简化与回收命名统一见下方更新，当前源码已不再与该历史快照一致。 |
-| 最新可执行证据 | 2026-12-09 Unity EditMode 定向 **47/47 通过**（`SessionManagerTests` 4、`QualityResourceConfigTests` 9、`EntityFactoryTests` 15、`EntitySessionLifecycleTests` 7、`ViewFactoryTests` 12，已真实编译）；隔离托管测试 46/46（含 `ReviewTests`）。 |
-| 未完成验收 | **16 项 PlayMode 用例尚未经过 Unity 编译或运行**；真实 Prefab、Addressables、Bundle、Player 均未在本次交付中验证。整体集成验收仍未完成。 |
-| 已知环境阻塞 | 先前 Unity 报 `No valid Unity Editor license found`；隔离验收工程还存在旧资源测试的 CS 编译错误。本次未获得新的恢复证据，未重启该失败路径。 |
-| 本次交接工作 | 2026-12-09 执行生命周期表面简化、回收 API 命名统一，新增 `SessionManager` / `PlayerSession` / `AoiSession` / `SceneContentSession` 会话骨架，并接入 `AppMain.Sessions`；隔离托管 46/46、Unity EditMode 47/47 通过。未运行 PlayMode、未处理许可证、未跑全量。 |
+业务不在实体 `OnCreate` / `OnRelease` 里创建实体，配置查询不受影响，[P3D003](recycle-lint.md) 负责静态检查。底层防御测试通过外部回调模拟同 ID 重建，确保新实体只接管自己的表现。View 在创建时自释放，正常重建会得到另一个对象；测试强制复借同一对象时，外层创建也不得返回或回滚下一次借用。顺序与异常边界见[工厂生命周期](factory-lifecycle.md#回调重入)。回归入口：[实体退役 PlayMode](../../Assets/Game/Tests/PlayMode/EntitySessionTests.Retirement.cs) 和 [View 工厂 EditMode](../../Assets/Game/Tests/EditMode/ViewFactoryTests.cs) 中的 `CreateCannotReturnOrRollBackAReborrowedView`。
 
-## 源码基线与工作区
+## 2026-12-12 实体与表现工厂借还状态
 
-- 目标工程：`/Users/dl/unity/Project3D`。当前 Git HEAD 为 `5bd4b7c84d91ddf24471532f88e73e40b3fcfc6a`，**实际交付还包含当前未提交工作区，不能只凭该提交复现本模块**。
-- 实体、Views、相关测试与交接文档中存在未跟踪文件。换机器或 checkout 接手时，需要一并取得这些源码及 `.meta`；仅切换分支或拉取 HEAD 不足以取得本次实现。不要使用清理/重置命令丢弃它们。
-- 工作区另有资源请求模块、资源设计文档、规范入口、README 和静态检查工具等既有修改及删除项；不要将它们误认成本次交接可以回退的文件。
-- Unity 版本以 `ProjectSettings/ProjectVersion.txt` 为准：当前记录 `2022.3.62f3c1`，修订 `1623fc0bbb97`；包版本仍以 manifest 与锁文件为准，接手不自动升级。
-- Stars 对照提交为 `766727b6a6fa3bf7d4b0fd86695895fe16dc7963`，本机 checkout 为 `/Users/dl/Code/WorkSpace/Stars`；其他机器按自己的 checkout 定位。Stars 本身有既有工作区修改，分析前也需检查状态。
-- 先读本项目 AGENTS.md 和 `Docs/Standards/` 中工程、C# 与资源规范，再读本文、[Stars 分析引导](../Stars/entity-and-view-analysis.md)和实际源码。根 README 已链接本文，无需另建交接入口。
+当前释放顺序和类图见[工厂生命周期](factory-lifecycle.md)。[Recyclable](../../Assets/LGameFramework/Runtime/Core/Recyclable.cs) 统一保存借用状态，只有回收工厂能写，程序集内部写入权限由 [Roslyn 提交检查](recycle-lint.md) 约束。`IRecycle.IsInUse` 对外只读，默认 false，`Create` 借出时置 true，`Recycle` 提交时立即置 false。业务结束、提交回收和帧末复用是三个不同的时点。
 
+## 2026-12-12 异常上报与 View 凭证边界
+
+- [ExceptionService](../../Assets/LGameFramework/Runtime/Core/ExceptionService.cs) 属于 Framework。宿主在 Unity 主线程最先 `Init()`、最后 `Release()`。默认写入 Unity 日志；启动时可指定一个出口，不附带远程 SDK。上报回调重入不会再次转发，关闭后断开旧回调。服务不改变业务异常传播规则。
+- `AppMain` 管理上报、回收、对象池、资源和会话的启动与逆序关闭。初始化失败仍逆序清理并保留原异常。托管回收由框架内部 `RecycleFrameDriver.LateUpdate()` 驱动，游戏程序集不能主动排空 `PendingRecycle`。
+- `ViewFactory` 不提供通用池访问器。只有继承 `Recyclable` 并实现 `IViewResource` 的凭证可通过内部 `BorrowResource<T>()` / `RecycleResource<T>()` 借还。`PrefabResourceUsage` 记住原 View 工厂，回调退出后清空引用并归还原池；不另取全局单例。关闭后拒绝借出，允许收尾归还。
+
+## 2026-12-12 业务工厂统一释放契约
+
+- [FactoryBase](../../Assets/LGameFramework/Runtime/Core/FactoryBase.cs) 只管理继承 `FactoryObject` 的对象。`FactoryObject` 继承 `Recyclable` 并实现 [IFactoryObject](../../Assets/LGameFramework/Runtime/Core/IFactoryObject.cs)；接口继承 `IRecycle`，反向不成立。`PrefabResourceUsage` 和 `PrefabRecord` 也继承 `Recyclable`，但不实现 `IFactoryObject`。Prefab 实例与 Mono 组件仍由 ResourceManager 管理。
+- **对象清自己的字段。** 具体工厂先摘活动记录，工厂基类将 `IsEnded` 置 true 后调用一次显式接口 `ReleaseInFactory()`。对象再调子类 `OnRelease()`。无论子类是否抛错，`Entity` 在自己的 `finally` 清 ID 和位置，`ViewObject` 在自己的 `finally` 清 `Owner`。详见[回收对象提交检查](recycle-lint.md)。
+- **清理失败不阻断后续释放。** 实体清理失败仍关闭退役前摘下的旧表现，不再按 ID 查询；View 清理失败仍尝试所有凭证。只有本对象清理成功才提交回收，关联对象失败不连带丢弃本对象。提交后，帧末 `IRecycle.OnRecycle()` 校验成功才允许复借。
+- **同步工厂先收尾，再重抛首个异常。** `EntitySession.TryRelease`、`ViewFactory.Release` 和 `ViewFactory.Close` 保留首个异常的原始堆栈，次级错误交给 `ExceptionService.Instance.Report`。创建失败仍抛原创建异常，回滚错误只报告。会话批量关闭时逐个捕获并记录，不打断其余实体退出。
+- **表现与逻辑分开。** `RequestView` 同步失败向业务调用方抛出，调用方在单次表现请求处捕获即可继续处理其他实体。异步失败用回调释放失败的 View，不退役逻辑实体；替换失败保留旧模型，替换成功后旧 View 释放异常只报告，不撤销新绑定。关闭表现时，待替换 View 释放失败也会尝试释放当前 View。
+
+## 2026-12-12 简化 Prefab 表现层
+
+- `PrefabResourceView` 与 `ViewInstance` 合并为 [PrefabView](../../Assets/Game/Runtime/Features/Views/PrefabView.cs)，直接继承 `ViewObject`。`EntityView` 保留实体 ID 和换模，`ViewComponent` 保留原 GUID。
+- 纯表现调用方通过 `ViewFactory.Create<PrefabView>()`、`SetResources`、`Load` 加载普通 Prefab，并决定何时 `ViewFactory.Release`。实体主模型通过 `LoadBound` 在根节点绑定 `ViewComponent`。
+- 绑定位置和完成回调属于单次资源凭证。重载与退出在归还实例前解绑；过期请求的结果由原凭证处理。
+- `PrefabResourceUsage` 由现有 `RecycleFactory` 按类型复用。解除绑定、归还实例或取消请求后，凭证等加载入口和交付回调退出才提交帧尾回收。取消后的交付由 `ResourceManager` 的请求版本和取消状态屏蔽。
 
 ## 当前实现
 
 实体模块已具备单个业务会话内的创建、查询、主模型表现和退役。`EntitySession` 目前由测试装配，正式启动场景尚未接入实体玩法。服务器实体、AOI、网络同步和角色玩法待设计。
-
-2026-12-09 已迁入 M4 移动仲裁原型核心：纯 C# 的 [Motion](../../Assets/Game/Runtime/Features/Entities/Motion)（`EntityMotion`、`MovementController`、`PathFollower`、`ServerCorrectionBuffer`、`Vec3`、地形接口、`Diagnostics`）、[Views/Motion](../../Assets/Game/Runtime/Features/Views/Motion)（`ViewSync`）和 [Bullets](../../Assets/Game/Runtime/Features/Bullets)。19 个场景测试在 [Tests/EditMode/MovementArbitration](../../Assets/Game/Tests/EditMode/MovementArbitration)。2026-12-09 18:24:23 在打开 Editor 内通过 `Tools/run_unity_tests.sh`：NUnit pass=1、fail=0，单用例内部 19 个场景全过（含 PathFollower 重规划前方守卫与 index 目标语义 S16–S19）。index 结论：`index` 是服务器当前目标点，`index+1` 是下一点；首次进入落在服务器坐标后走向 `points[index]`；路径先到只缓存，index 到达再应用；`index=-1` 停止。移动/同步的完整设计、实现和接手顺序见 [移动同步设计与实现交接](movement-sync.md)；记录见 [Unity EditMode 测试报告](unity-test-report.md)。尚未接入 `EntitySession` / `AppMain`，未运行 PlayMode、真实 Prefab/Addressables、网络/AOI 或性能验收。原 `Compare/` 四个参考实现已移到工程外备份 `/Users/dl/unity/Project3D-backups/entity-view-driving-v1-20261209/`，不参与 Unity 编译、不进入 git；M4 优化接手入口见 [实体与表现驱动交接](entity-view-driving-handoff.md)。
 
 创建入口显式接收最终 ID：正数来自服务器，负数由客户端本地分配，`0` 表示未初始化或已清理。工厂不自增 ID；`ClientEntityIdAllocator` 由业务宿主创建并持有，同一实体索引的全部本地创建共享同一实例。
 
@@ -412,7 +413,7 @@ Stars 的具体类、方法和调用入口见 [Stars 设计参考](../Stars/READ
 - 逻辑驱动表现的文档入口：
   - [实体与表现驱动设计](entity-view-driving-design.md)：规则、Stars 分析、移动/技能/子弹设计。
   - [实现计划](entity-view-driving-implementation-plan.md)：阶段、文件、测试矩阵和审查检查点。
-  - [交接计划](entity-view-driving-handoff.md)：当前状态、未决问题和接手顺序。
+  - [交接计划](entity-view-driving-handoff.md)：已确认的方向和未决问题。
   三者均为设计/计划，未实施。
 
 上述内容是分析方向，不代表已实现或已经通过运行验收。

@@ -1,6 +1,6 @@
 # Project3D 资源系统交接
 
-## 新对话入口
+## 设计入口
 
 [现行类图、生命周期图与架构图](current-design.md) · [归档 1.0](../旧版本设计/资源管理/1.0版本/README.md) · [归档 1.1](../旧版本设计/资源管理/1.1版本/README.md) · [运行时设计](../../Assets/LGameFramework/AddressableResources-Source/DESIGN.md)
 
@@ -25,13 +25,13 @@
 
 业务配对 `Spawn / Recycle` 和 `Load<T> / Release`，退出业务时取消未交付请求并归还已交付资源。旧 `IResourceService`、`ResourceScope` 仍供独立示例和对应测试使用。详细行为以源码和 [资源模块设计](../../Assets/LGameFramework/AddressableResources-Source/DESIGN.md) 为准，独立迁移及更早验证见 [模块迁移说明](../../Assets/LGameFramework/AddressableResources-Source/HANDOFF.md)。
 
-## 后续对话需要保留的边界
+## 业务边界
 
-- 被踢下线、回登录属于业务切换，资源服务继续运行。用户希望按业务范围清池，保留需要复用的启动预热和公共资源。具体怎样识别、保留和清理这几类资源，待用户继续确认。不要把切回登录接到全量 `Release()`。
+- 被踢下线、回登录属于业务切换，资源服务继续运行。按业务范围清池，保留需要复用的启动预热和公共资源。具体怎样识别、保留和清理这几类资源，尚待确定。不要把切回登录接到全量 `Release()`。
 - 应用整体退出时 `Release()` 直接提交清理。进程强杀由操作系统决定能执行多久，无需为它添加等待完成状态或无帧补救机制。应用退出时的全量清理和运行中的常规淘汰是不同路径。
 - 策划 JSON 统一放 `Assets/Game/Config`。`ResourceQuality.json` 经工具生成 `ResConfig.cs`，低、中、高三档各缓存一份配置。 `GameQualitySettings` 提供全局读写入口，`AppMain` 启动时读取。现有运行中改档只更新设置值，资源配置在下次启动时生效。运行中重配和设置界面待后续要求。 [配置与生成说明](resource-config.md)
 
-## 验证与历史记录
+## 设计边界
 
 旧 `module-*.md` 对应旧 ResourceService；`review-89d1c81/` 和 `chat-diagrams/` 根目录两图为历史快照。关服顺序、失败重请、重开隔离、池入口和退订以现行设计及源码为准，旧评审中的原始现象仅描述当时版本。普通资源的逐次凭证、全局创建预算和职责拆分未定，不属于本次接口改动。
 

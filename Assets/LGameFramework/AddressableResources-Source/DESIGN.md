@@ -1,6 +1,6 @@
 # Unity Addressables 资源框架设计
 
-版本 0.3.0。目标 Unity 2022.3 / Addressables 1.x，已验证组合和迁入方式见 [HANDOFF.md](HANDOFF.md)。
+版本 0.3.0。目标 Unity 2022.3 / Addressables 1.x，迁入方式见 [HANDOFF.md](HANDOFF.md)。
 
 ## 1. 决策与职责
 

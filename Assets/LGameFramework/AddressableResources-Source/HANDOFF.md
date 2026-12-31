@@ -4,7 +4,7 @@
 
 接手时先读本文的「迁入目标工程」和「对象池与清理」，再从 [DESIGN.md](DESIGN.md) 核对现有契约。
 
-Project3D 新窗口续谈入口见 [资源管理设计交接](../../../Docs/ResourceSystem/next-round.md)。用户已确认本模块的 `ResourceManager`（resManager）用于后续资源管理。Project3D 已在 `AppMain` 装配并驱动该服务，配置维护方式见 [全局品质与资源配置](../../../Docs/ResourceSystem/resource-config.md)。本文下方的测试结果记录此前的验证。
+项目装配和配置见[设计交接](../../../Docs/ResourceSystem/next-round.md)及[全局品质与资源配置](../../../Docs/ResourceSystem/resource-config.md)。
 
 ## 迁入目标工程
 
@@ -44,17 +44,7 @@ Project3D 新窗口续谈入口见 [资源管理设计交接](../../../Docs/Reso
 - ReleasePool 和 ReleaseAllPools 调用池的 Release，当场摘除空闲库存。ResourceManager 后续按预算取走节点并提交销毁，确认实例已销毁后才通知 ResourceRuntime 注销记录并扣减 Prefab 引用。关闭时当次提交已排队和剩余实例的销毁，并统一归还持有的句柄。
 - `SpawnedInstance` 代表一次借出。归还后旧值的 GameObject 返回 null，再次归还会被拒绝。需要比较两次借出的 Unity 对象时，在第一次归还之前读取 GameObject。
 
-## 验证基线与验收重点
-
-原维护目录使用 Unity **2022.3.62f3c1** 和 Addressables **1.22.3**，曾通过 8 项 PlayMode 测试。本轮以目标版本 Unity **2022.3.62f3c1**、Addressables **1.21.21** 编译模块。在工作区外的临时 Unity 工程用真实 Addressables 和 Asset Database Fast Mode 运行 5 项 PlayMode 测试，覆盖 Spawn 与归还复用、共享加载中的单次取消、普通资源在回调中归还、逐帧预热和带未交付请求的关闭。5 项全部通过。完整目标工程编译、打包后的 Addressables 内容、远程加载和原生内存释放仍待验证。
-
-回收工厂接入后在同一个独立工程复跑已有用例并补充 4 项回归，9 项全部通过。新增验证覆盖工厂归属校验和清理失败、实例记录及链表节点复用、外部销毁与待提交队列交错、Prefab 条目跨地址复用和句柄单次归还、零实例引用时的回调保护。既有借还用例还检查了旧凭证失效。
-
-回收工厂移入框架 Core 后，在同一工程中以独立测试程序集调用公开的 `RecycleFactory.Shared`、`IRecycle`、创建和归还入口，确认实际复用以及 `ResourceManager` 使用同一实例。上述回归一并通过，共 10 项。
-
-旧版使用独立帧末驱动时，在同一独立工程筛选运行 11 项资源模块回归及 1 项无 ResourceManager 的驱动用例，全部通过。覆盖提交后等待 `LateUpdate`、重复归还拒绝、清理异常隔离、清理期间新提交的对象下一轮处理，以及原资源生命周期契约。
-
-通用对象池迁入框架 Core 后，在独立测试程序集运行 3 项 EditMode 用例，验证后进先出、空池、计数、清空及参数校验，全部通过。同一独立工程的 12 项 PlayMode 回归也全部通过。
+## 验收重点
 
 | 后续验证 | 检查点 |
 | --- | --- |
