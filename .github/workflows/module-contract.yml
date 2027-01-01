@@ -1,0 +1,51 @@
+name: Module contract
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+
+permissions:
+  contents: read
+
+jobs:
+  module-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run ModuleCI fixture tests
+        run: python3 -m unittest discover -s Tools/ModuleCI -p 'test_*.py' -v
+
+      - name: Evaluate module contract
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          mode=push
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            mode=pr
+          fi
+          python3 Tools/ModuleCI/module_contract.py --repo "$GITHUB_WORKSPACE" --mode "$mode" --base "$BASE_SHA" --head "$HEAD_SHA" --output "$RUNNER_TEMP/module-contract.json"
+
+      - name: Upload review manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: module-contract
+          path: ${{ runner.temp }}/module-contract.json
+          if-no-files-found: ignore
+          retention-days: 7
