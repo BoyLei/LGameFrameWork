@@ -5,6 +5,7 @@
 - 工程结构、程序集、启动流程或架构决策见[工程规范草案](Docs/Standards/ProjectConventions.md)。
 - C# 编写、修改和评审见 [C# 代码规范](Docs/Standards/CSharpStyle.md) 和 `.editorconfig`。
 - 资源目录、Addressables 和分包见[资源目录规范](Docs/Standards/ResourceStructure.md)。
+- 模块导航、统一交付契约及增量门禁见 [模块索引](Docs/Engineering/MODULES.md) 与 [模块交付规范](Docs/Engineering/MODULE_DELIVERY.md)。按本次受影响模块读取，不重扫全项目。
 - 涉及具体模块时查该模块现有文档。实体、View 与移动从[实体模块交接](Docs/Entities/README.md)定位，资源系统从[资源交接](Docs/ResourceSystem/next-round.md)定位。
 
 ## 项目目标与当前范围

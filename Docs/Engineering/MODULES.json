@@ -1,0 +1,430 @@
+{
+  "schemaVersion": 1,
+  "modules": [
+    {
+      "id": "game-bootstrap",
+      "title": "Game 启动与程序集入口",
+      "sourcePaths": [
+        "Assets/Game/Runtime/Bootstrap/**",
+        "Assets/Game/Runtime/LGame.Game.asmdef",
+        "Assets/Game/Runtime/AssemblyInfo.cs"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/Bootstrap.md"
+      ],
+      "testPaths": [],
+      "status": "legacy",
+      "dependencies": [
+        "game-settings",
+        "game-entities",
+        "game-views",
+        "framework-core",
+        "framework-resource"
+      ]
+    },
+    {
+      "id": "game-arttools",
+      "title": "美术运行时工具与编辑器工具",
+      "sourcePaths": [
+        "Assets/Game/Runtime/ArtTools/**",
+        "Assets/Editor/ArtTools/*.cs",
+        "Assets/Editor/ArtTools/*.asmref"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/ArtTools.md",
+        "Assets/Editor/ArtTools/README.md",
+        "Assets/Editor/ArtTools/MIGRATION-TODO.md"
+      ],
+      "testPaths": [],
+      "status": "legacy",
+      "dependencies": [
+        "game-views"
+      ]
+    },
+    {
+      "id": "game-settings",
+      "title": "全局品质与资源配置",
+      "sourcePaths": [
+        "Assets/Game/Runtime/Settings/**",
+        "Assets/Game/Config/ResourceQuality.json"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/Settings.md",
+        "Docs/ResourceSystem/resource-config.md"
+      ],
+      "testPaths": [
+        "Assets/Game/Tests/EditMode/QualityResourceConfigTests.cs"
+      ],
+      "status": "legacy",
+      "dependencies": [
+        "framework-resource"
+      ]
+    },
+    {
+      "id": "game-animation",
+      "title": "角色动画播放器与 Animancer 适配",
+      "sourcePaths": [
+        "Assets/Game/Runtime/Features/Animation/**"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/Animation.md",
+        "Docs/Animation/stars-animation-reference.md",
+        "Docs/Animation/animation-player-design.md",
+        "Docs/Animation/animation-plugin-research.md",
+        "Docs/Animation/animation-player-validation.md"
+      ],
+      "testPaths": [],
+      "status": "legacy",
+      "dependencies": [
+        "game-entities",
+        "game-views"
+      ]
+    },
+    {
+      "id": "game-aoi",
+      "title": "AOI 与 C2 空间会话",
+      "sourcePaths": [
+        "Assets/Game/Runtime/Features/AOI/**"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/AOI.md",
+        "Docs/Entities/client-aoi-v1/next-round.md",
+        "Docs/Entities/client-aoi-v1/module-plan.md",
+        "Docs/Entities/client-aoi-v1/module-changes.md",
+        "Docs/Entities/client-aoi-v1/module-review.md",
+        "Docs/Entities/client-aoi-v1/module-tests.md"
+      ],
+      "testPaths": [
+        "Assets/Game/Tests/EditMode/C2SpatialSessionTests.cs",
+        "Assets/Game/Tests/EditMode/ClientAoiTests.cs"
+      ],
+      "status": "legacy",
+      "dependencies": [
+        "game-entities"
+      ]
+    },
+    {
+      "id": "game-audio",
+      "title": "通用音频中间层",
+      "sourcePaths": [
+        "Assets/Game/Runtime/Features/Audio/**"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/Audio.md",
+        "Docs/Audio/audio-player-requirements.md",
+        "Docs/Audio/audio-player-design.md",
+        "Docs/Audio/wwise-integration.md",
+        "Docs/Audio/Verification/README.md"
+      ],
+      "testPaths": [],
+      "status": "legacy",
+      "dependencies": []
+    },
+    {
+      "id": "game-bullets",
+      "title": "子弹注册表与运行时",
+      "sourcePaths": [
+        "Assets/Game/Runtime/Features/Bullets/**"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/Bullets.md"
+      ],
+      "testPaths": [
+        "Assets/Game/Tests/EditMode/MovementArbitration/S10BulletDestroy.cs"
+      ],
+      "status": "pilot",
+      "dependencies": [
+        "game-entities"
+      ]
+    },
+    {
+      "id": "game-camera",
+      "title": "相机临时位移播放器",
+      "sourcePaths": [
+        "Assets/Game/Runtime/Features/Camera/**"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/Camera.md",
+        "Docs/Camera/stars-reference.md",
+        "Docs/Camera/requirements.md"
+      ],
+      "testPaths": [],
+      "status": "legacy",
+      "dependencies": []
+    },
+    {
+      "id": "game-entities",
+      "title": "实体、移动仲裁与会话",
+      "sourcePaths": [
+        "Assets/Game/Runtime/Features/Entities/**"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/Entities.md",
+        "Docs/Entities/README.md",
+        "Docs/Entities/factory-lifecycle.md",
+        "Docs/Entities/factory-diagrams/factory-diagrams.md",
+        "Docs/Entities/entity-view-address-and-swap-handoff.md",
+        "Docs/Entities/movement-sync.md",
+        "Docs/Entities/session-architecture.md",
+        "Docs/Entities/session-change-log.md",
+        "Docs/Entities/entity-view-driving-design.md",
+        "Docs/Entities/entity-view-driving-implementation-plan.md",
+        "Docs/Entities/entity-view-driving-handoff.md",
+        "Docs/Entities/unity-test-report.md"
+      ],
+      "testPaths": [
+        "Assets/Game/Tests/EditMode/ClientEntityIdAllocatorTests.cs",
+        "Assets/Game/Tests/EditMode/EntityFactoryTests.cs",
+        "Assets/Game/Tests/EditMode/EntitySessionLifecycleTests.cs",
+        "Assets/Game/Tests/EditMode/EntityViewAddressTests.cs",
+        "Assets/Game/Tests/EditMode/SessionManagerTests.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/AnalyticTerrain.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/CheckList.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/MovementArbitrationScenarioTests.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/MovementTraceRecorder.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/Scenario.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/ScenarioLoop.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/ScenarioRunner.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/SimulatedEntityView.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/TestMotionRig.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/TestMotionRigPool.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S01PositionOwnership.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S02PathIndexMerge.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S03PathReplan.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S04IndexBeforePath.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S05AtomicLockPending.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S06SkillWithinThreshold.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S07SkillBeyondThreshold.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S08SkillWhileLocked.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S09VisualPositionIsCurrent.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S11TerrainHeight.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S12PoolReset.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S13StrongSync.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S14StalePath.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S15NoView.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S16ReplanBehind.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S17ReplanBendDuplicate.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S18SuffixPath.cs",
+        "Assets/Game/Tests/EditMode/MovementArbitration/S19ReplanLoop.cs",
+        "Assets/Game/Tests/PlayMode/EntitySessionTests*.cs"
+      ],
+      "status": "legacy",
+      "dependencies": [
+        "framework-core",
+        "framework-resource",
+        "game-views"
+      ]
+    },
+    {
+      "id": "game-views",
+      "title": "通用 View、Prefab 表现与特效播放器",
+      "sourcePaths": [
+        "Assets/Game/Runtime/Features/Views/**"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/Views.md",
+        "Docs/Entities/fx-player-design.md",
+        "Docs/Entities/fx-player-implementation-plan.md",
+        "Docs/Entities/fx-player-change-log.md",
+        "Docs/Entities/fx-lifetime-ownership-handoff.md",
+        "Docs/Entities/fx-aoi-simulation-validation.md",
+        "Docs/Entities/fx-particle-aoi-acceptance.md",
+        "Docs/Entities/fx-regression-material-matrix.md",
+        "Docs/Entities/stars-fx-architecture-reference.md",
+        "Docs/Entities/stars-fx-baseline-mapping.md",
+        "Docs/Entities/stars-fx-parameter-requirements.md",
+        "Docs/Entities/stars-fx-parameter-review-dog.md",
+        "Docs/Entities/stars-fx-parameter-review-qiangzi.md",
+        "Docs/Entities/fx-player-package-a-review-dog.md",
+        "Docs/Entities/fx-config-lint-todo.md"
+      ],
+      "testPaths": [
+        "Assets/Game/Tests/EditMode/ViewFactoryTests.cs",
+        "Assets/Game/Tests/EditMode/FxPlayerPlaybackTests.cs",
+        "Assets/Game/Tests/EditMode/FxPresentationBindingTests.cs",
+        "Assets/Game/Tests/EditMode/FxStarsConfigurationTests.cs",
+        "Assets/Game/Tests/PlayMode/FxActivationProbe.cs",
+        "Assets/Game/Tests/PlayMode/FxPresentationLazyCreateProbe.cs",
+        "Assets/Game/Tests/PlayMode/FxStagingStartupTests.cs",
+        "Assets/Game/Tests/PlayMode/FxWorldScopeTests.cs",
+        "Assets/Game/Tests/Support/FxPlayerActivationProbe.cs"
+      ],
+      "status": "legacy",
+      "dependencies": [
+        "framework-core",
+        "framework-resource",
+        "game-entities"
+      ]
+    },
+    {
+      "id": "game-editor",
+      "title": "Game 编辑器工具与测试监听器",
+      "sourcePaths": [
+        "Assets/Game/Editor/LGame.Game.Editor.asmdef",
+        "Assets/Game/Editor/Addressing/**",
+        "Assets/Game/Editor/MovementTestRunner/**"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/GameEditor.md",
+        "Assets/Game/Editor/README.md"
+      ],
+      "testPaths": [],
+      "status": "legacy",
+      "dependencies": [
+        "game-bootstrap"
+      ]
+    },
+    {
+      "id": "framework-core",
+      "title": "框架核心：模块、对象池、回收、异常与帧驱动",
+      "sourcePaths": [
+        "Assets/LGameFramework/Runtime/Core/**",
+        "Assets/LGameFramework/Runtime/LGameFramework.Runtime.asmdef"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/FrameworkCore.md",
+        "Docs/Entities/recycle-lint.md",
+        "Docs/Stars/README.md"
+      ],
+      "testPaths": [
+        "Assets/LGameFramework/Tests/EditMode/ExceptionServiceTests.cs",
+        "Assets/Game/Tests/PlayMode/RecycleFrameDriverTests.cs"
+      ],
+      "status": "legacy",
+      "dependencies": []
+    },
+    {
+      "id": "framework-resource",
+      "title": "框架资源服务与 AddressableResources 运行时",
+      "sourcePaths": [
+        "Assets/LGameFramework/Runtime/Resource/**",
+        "Assets/LGameFramework/AddressableResources-Source/Runtime/**"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/FrameworkResource.md",
+        "Docs/ResourceSystem/current-design.md",
+        "Docs/ResourceSystem/next-round.md",
+        "Assets/LGameFramework/AddressableResources-Source/DESIGN.md",
+        "Assets/LGameFramework/AddressableResources-Source/HANDOFF.md"
+      ],
+      "testPaths": [
+        "Assets/LGameFramework/Tests/EditMode/ResourceServiceTests.cs",
+        "Tools/test_resource_lifecycle.py"
+      ],
+      "status": "legacy",
+      "dependencies": [
+        "framework-core"
+      ]
+    },
+    {
+      "id": "framework-editor",
+      "title": "框架资源编辑器工具",
+      "sourcePaths": [
+        "Assets/LGameFramework/Editor/**"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/FrameworkEditor.md"
+      ],
+      "testPaths": [],
+      "status": "legacy",
+      "dependencies": [
+        "framework-core"
+      ]
+    },
+    {
+      "id": "framework-samples",
+      "title": "框架资源示例（ResourceDemo）",
+      "sourcePaths": [
+        "Assets/LGameFramework/Samples/**"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/FrameworkSamples.md"
+      ],
+      "testPaths": [],
+      "status": "legacy",
+      "dependencies": [
+        "framework-core",
+        "framework-resource"
+      ]
+    },
+    {
+      "id": "starfall-windows",
+      "title": "Starfall（Windows 本地工作区，legacy）",
+      "sourcePaths": [
+        "Assets/Game/Runtime/Features/Starfall/**",
+        "Assets/Game/Editor/Starfall/**",
+        "Assets/Game/StarfallAudio/**",
+        "Assets/Game/Content/Modules/Starfall/**",
+        "Assets/Scenes/Starfall/**"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/StarfallWindows.md",
+        "Docs/Starfall/README.md",
+        "Docs/Starfall/phase4.md",
+        "Docs/Starfall/next-round.md",
+        "Docs/Starfall/module-plan.md",
+        "Docs/Starfall/module-review.md",
+        "Docs/Starfall/module-tests.md",
+        "Docs/Starfall/module-changes.md",
+        "Docs/Starfall/source-map.md"
+      ],
+      "testPaths": [],
+      "status": "legacy",
+      "dependencies": []
+    },
+    {
+      "id": "stars-compatibility-windows",
+      "title": "Stars 表现兼容适配（Windows 本地工作区，legacy）",
+      "sourcePaths": [
+        "Assets/StarsCompatibility/**"
+      ],
+      "docsPaths": [
+        "Docs/Engineering/Modules/StarsCompatibilityWindows.md",
+        "Docs/StarsMigration/Starfall-ArtParity-Integration.md",
+        "Docs/StarsMigration/final-validation-summary.md"
+      ],
+      "testPaths": [],
+      "status": "legacy",
+      "dependencies": []
+    }
+  ],
+  "ignoredPaths": [
+    "Docs/Engineering/MODULE_DELIVERY.md",
+    "Docs/Engineering/MODULES.md",
+    "Docs/Engineering/MODULES.json",
+    "Docs/Engineering/MODULE_TEMPLATE.md",
+    "Docs/Standards/**",
+    "Docs/CodexReview/**",
+    "Docs/旧版本设计/**",
+    "Tools/ModuleCI/**",
+    "Tools/RecycleLint/**",
+    "Tools/ArtToolsMigration/**",
+    "Tools/git-hooks/**",
+    "Tools/recycle_lint.py",
+    "Tools/validate_framework.py",
+    "Tools/run_unity_tests.sh",
+    "Tools/generate_resource_config.py",
+    "Tools/sync_agent_standards.py",
+    "Tools/AgentStandards.md",
+    ".github/workflows/recycle-lint.yml",
+    ".github/workflows/module-contract.yml",
+    ".agents/skills/project3d-module-documentation/SKILL.md",
+    "Docs/References/Official/Unity-OpenProject-Architecture.md",
+    "Assets/Readme.asset",
+    "Assets/UniversalRenderPipelineGlobalSettings.asset",
+    "Assets/Plugins/**",
+    "Assets/ThirdParty/**",
+    "Assets/TutorialInfo/**",
+    "Assets/Settings/**",
+    "Assets/ArtWorkSpace/**",
+    "Assets/Res/**",
+    "Assets/Scripts/**",
+    "Assets/ThirdParts/**",
+    "Assets/Game/Runtime/Features/README.md",
+    "Assets/Scenes/SampleScene.unity",
+    "Assets/Game/Tests/EditMode/LGame.Game.Tests.EditMode.asmdef",
+    "Assets/Game/Tests/PlayMode/LGame.Game.Tests.PlayMode.asmdef",
+    "Assets/Game/Tests/Support/LGame.Game.Tests.Support.asmdef",
+    "Assets/LGameFramework/Tests/EditMode/LGameFramework.Tests.EditMode.asmdef"
+  ]
+}
